@@ -308,3 +308,52 @@ button, a, input, textarea, select, summary {
 .more-links button strong { font-size:14px; }
 .more-links button small { margin-top:3px; color:var(--muted,#9693a7); font-size:11px; }
 .more-links button:hover { background:rgba(127,160,147,.07); }
+
+:root[data-theme="light"] .room-card,
+:root[data-theme="light"] .owner-card,
+:root[data-theme="light"] .queue-panel { color:#26312e; background:#fff; border-color:#dfe7e4; }
+:root[data-theme="light"] .room-card h2,
+:root[data-theme="light"] .owner-card h3,
+:root[data-theme="light"] .results-head h2,
+:root[data-theme="light"] .queue-item-copy strong { color:#25312d; }
+:root[data-theme="light"] .room-card p,
+:root[data-theme="light"] .room-card .eyebrow,
+:root[data-theme="light"] .results-head p,
+:root[data-theme="light"] .owner-card p { color:#687773; }
+:root[data-theme="light"] .room-metrics>div { color:#26312e; border:1px solid #e1e9e6; }
+:root[data-theme="light"] .person-pill { color:#34423d; background:#edf4f1; border-color:#dce9e3; }
+:root[data-theme="light"] .chat-box { color:#26312e; background:#f7faf8; border-color:#dce6e1; }
+:root[data-theme="light"] .chat-head strong,
+:root[data-theme="light"] .chat-message strong { color:#26312e; }
+:root[data-theme="light"] .chat-head span,
+:root[data-theme="light"] .chat-message time { color:#77837f; }
+:root[data-theme="light"] .chat-message { color:#394641; border-color:#e4ebe8; }
+:root[data-theme="light"] .chat-placeholder { color:#7b8883; }
+:root[data-theme="light"] .playlist-import-card { background:#eaf5f0; border-color:#d2e8de; }
+:root[data-theme="light"] .import-copy h2,
+:root[data-theme="light"] .import-hint strong { color:#263d34; }
+:root[data-theme="light"] .import-copy p,
+:root[data-theme="light"] .import-hint span { color:#64766e; }
+:root[data-theme="light"] .import-icon { color:#246b58; background:#d9eee5; border-color:#c6e4d7; }
+:root[data-theme="light"] .bulk-queue-builder { background:#fff; border-color:#dfe7e4; }
+:root[data-theme="light"] .bulk-queue-builder summary { color:#36554a; }
+:root[data-theme="light"] .bulk-queue-form label,
+:root[data-theme="light"] .bulk-queue-footer>span { color:#718079; }
+:root[data-theme="light"] .bulk-queue-form textarea { color:#26312e; background:#fbfdfc; border-color:#dce6e1; }
+:root[data-theme="light"] .transport-btn { color:#26312e; background:#edf4f1; border-color:#d5e5dd; }
+:root[data-theme="light"] .transport-primary { color:#fff; background:#28765f; }
+:root[data-theme="light"] .host-playback-controls { background:#f0f7f4; border-color:#d6e9df; }
+:root[data-theme="light"] .seek-row { color:#65756e; }
+:root[data-theme="light"] .room-status { color:#66756f; }
+:root[data-theme="light"] .room-code-row strong { color:#26312e; }
+:root[data-theme="light"] .room-foot { color:#687773; }
+:root[data-theme="light"] .modal-card { color:#26312e; background:#fff; border-color:#dfe7e4; }
+:root[data-theme="light"] .modal-card h2 { color:#26312e; }
+:root[data-theme="light"] .modal-card p { color:#687773; }
+:root[data-theme="light"] .modal-card .field-wrap { color:#52615b; }
+:root[data-theme="light"] .modal-card input { color:#26312e; background:#f8fbf9; border-color:#dce6e1; }
+:root[data-theme="light"] .owner-card input { color:#26312e; background:#f8fbf9; border-color:#dce6e1; }
+:root[data-theme="light"] .content-footer { color:#73817b; }
+:root[data-theme="light"] .room-chip { color:#42534b; background:#edf4f1; border-color:#dce8e2; }
+:root[data-theme="light"] .icon-btn,
+:root[data-theme="light"] .player-tool-btn { color:#33443c; background:#f1f6f3; border-color:#dce7e1; }
