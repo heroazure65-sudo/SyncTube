@@ -113,6 +113,162 @@ function importIncomingShare() {
 }
 
 
+
+function makeAppView(id, title, description) {
+  const view = document.createElement("section");
+  view.className = "app-view";
+  view.id = id + "View";
+  view.dataset.appViewPanel = id;
+  const head = document.createElement("header");
+  head.className = "view-heading";
+  const h = document.createElement("h1");
+  h.textContent = title;
+  const p = document.createElement("p");
+  p.textContent = description;
+  head.append(h, p);
+  view.append(head);
+  return view;
+}
+function setupAppScreens() {
+  const workspace = $(".workspace"), discover = $(".discover-column"), watch = $(".watch-column");
+  if (!workspace || !discover || !watch || $("#homeView")) return;
+  const welcome = discover.querySelector(".welcome-row");
+  const importCard = discover.querySelector(".playlist-import-card");
+  const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
+  const footer = discover.querySelector(".content-footer");
+  const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
+  const playlistForm = $("#playlistForm");
+  const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
+
+  const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
+  const explore = makeAppView("explore", "Explore", "Find your next watch party or bring a link into SyncTube.");
+  const rooms = makeAppView("rooms", "My rooms", "Your current watch party, invite code and room status.");
+  const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
+  const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
+  const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
+  const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
+  const profile = makeAppView("profile", "Profile & settings", "Manage your SyncTube account and appearance.");
+  const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
+
+  const homeActions = document.createElement("div");
+  homeActions.className = "home-actions";
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Join with invite code</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Open watch room</button>';
+  home.append(welcome, homeActions, importCard);
+
+  const exploreCard = document.createElement("section");
+  exploreCard.className = "feature-card explore-empty";
+  exploreCard.innerHTML = '<div class="feature-card-icon">⌕</div><h2>Bring your next watch party here</h2><p>This release uses private invite codes. Public room discovery is not enabled, so SyncTube will not show made-up rooms or activity.</p><button class="btn btn-primary" id="exploreJoinRoomBtn" type="button">Join with invite code</button>';
+  explore.append(exploreCard);
+
+  rooms.append(roomPanel);
+  watchView.append(playerCard);
+  if (playlistForm) library.append(playlistForm);
+  library.append(bulkBuilder, queuePanel, footer);
+
+  const chatContent = document.createElement("div");
+  chatContent.id = "chatPageContent";
+  chatContent.className = "room-page-content";
+  const chatEmpty = document.createElement("div");
+  chatEmpty.id = "chatPageEmpty";
+  chatEmpty.className = "feature-card room-page-empty";
+  chatEmpty.innerHTML = "<h2>Join a room to open chat</h2><p>Room conversations appear here once you join a watch party.</p>";
+  if (chatBox) chatContent.append(chatBox);
+  chat.append(chatEmpty, chatContent);
+
+  const memberContent = document.createElement("div");
+  memberContent.id = "membersPageContent";
+  memberContent.className = "room-page-content";
+  const membersEmpty = document.createElement("div");
+  membersEmpty.id = "membersPageEmpty";
+  membersEmpty.className = "feature-card room-page-empty";
+  membersEmpty.innerHTML = "<h2>No room members yet</h2><p>Join or create a room to see its participants.</p>";
+  if (roomMetrics) memberContent.append(roomMetrics);
+  if (roomPeople) {
+    const peopleCard = document.createElement("section");
+    peopleCard.className = "feature-card members-card";
+    const peopleTitle = document.createElement("h2");
+    peopleTitle.textContent = "People in this room";
+    peopleCard.append(peopleTitle, roomPeople);
+    memberContent.append(peopleCard);
+  }
+  members.append(membersEmpty, memberContent);
+
+  const accountCard = document.createElement("section");
+  accountCard.className = "feature-card profile-card";
+  accountCard.innerHTML = '<div class="profile-summary"><div class="account-avatar" id="profileAvatar">S</div><div><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p></div></div><div class="profile-setting-row"><div><strong>Appearance</strong><small>Choose how SyncTube looks on this device.</small></div><select id="themeModeSelect" aria-label="Appearance"><option value="system">Use device setting</option><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="profile-setting-row"><div><strong>Account</strong><small>Google sign-in and approved membership stay unchanged.</small></div><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button></div><button class="btn btn-outline" id="profileSignOutBtn" type="button">Sign out</button>';
+  profile.append(accountCard);
+  if (ownerPanel) profile.append(ownerPanel);
+
+  const moreCard = document.createElement("section");
+  moreCard.className = "feature-card more-links";
+  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore</strong><small>Shared links and room discovery</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Invite code and room status</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
+  more.append(moreCard);
+
+  workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, more);
+  setupThemeControl();
+  $("#homeCreateRoomBtn").addEventListener("click", () => openRoomModal("create"));
+  $("#homeJoinRoomBtn").addEventListener("click", () => openRoomModal("join"));
+  $("#homeOpenWatchBtn").addEventListener("click", () => navigateAppView("watch"));
+  $("#exploreJoinRoomBtn").addEventListener("click", () => openRoomModal("join"));
+  $("#profileAccountDetailsBtn").addEventListener("click", openAccountSheet);
+  $("#profileSignOutBtn").addEventListener("click", handleSignOut);
+  document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
+  updateRoomPageAvailability();
+}
+function navigateAppView(view) {
+  const allowed = ["home","explore","rooms","watch","library","chat","members","profile","more"];
+  const next = allowed.includes(view) ? view : "home";
+  document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
+    const active = panel.dataset.appViewPanel === next;
+    panel.hidden = !active;
+    panel.classList.toggle("active", active);
+  });
+  document.querySelectorAll("[data-app-view]").forEach((button) => {
+    const active = button.dataset.appView === next;
+    button.classList.toggle("active", active);
+    if (button.classList.contains("nav-item")) button.classList.toggle("selected", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
+  try { sessionStorage.setItem("synctube-active-view", next); } catch {}
+  if (next === "watch") {
+    if (!ytPlayer) loadYouTubeApi();
+    else if (playerReady) requestAnimationFrame(() => { try { ytPlayer.setSize?.("100%", "100%"); } catch {} });
+  }
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+function updateRoomPageAvailability() {
+  const joined = Boolean(activeRoomCode);
+  ["chatPageContent","membersPageContent"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.classList.toggle("hidden", !joined);
+  });
+  ["chatPageEmpty","membersPageEmpty"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.classList.toggle("hidden", joined);
+  });
+}
+function setupThemeControl() {
+  const select = $("#themeModeSelect");
+  if (!select) return;
+  let mode = "system";
+  try { mode = localStorage.getItem("synctube-theme") || "system"; } catch {}
+  select.value = ["system","dark","light"].includes(mode) ? mode : "system";
+  applyTheme(select.value);
+  select.addEventListener("change", () => {
+    try { localStorage.setItem("synctube-theme", select.value); } catch {}
+    applyTheme(select.value);
+  });
+}
+function applyTheme(mode) {
+  const resolved = mode === "system" ? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === "light" ? "#f4f6f7" : "#10151c";
+}
+document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
+setupAppScreens();
+navigateAppView("home");
+
 // Firebase is initialized only after the user adds their own public web-app configuration.
 if (configReady) {
   app = initializeApp(firebaseConfig);
@@ -235,12 +391,14 @@ async function openApp() {
   showGate("app");
   const name = userName();
   $("#sidebarName").textContent = name;
+  if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
+  if ($("#profileEmail")) $("#profileEmail").textContent = currentUser?.email || "Signed-in account";
+  if ($("#profileAvatar")) $("#profileAvatar").textContent = initials(name);
   $("#sidebarRole").textContent = isOwner ? "ROOM OWNER" : "MEMBER";
   $("#sidebarAvatar").textContent = initials(name);
   $("#topAvatar").textContent = initials(name);
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
   if (isOwner) listenOwnerMembers();
-  loadYouTubeApi();
   updateHostControls();
   setRoomControlsBusy(true);
   try { await restoreSavedRoom(); }
@@ -324,7 +482,7 @@ $("#bulkQueueForm").addEventListener("submit", (event) => {
   $("#bulkQueueBuilder").open = false;
   toast(`Shared ${ids.length} videos with the room`);
 });
-$("#scrollQueueBtn").addEventListener("click", () => $("#queuePanel").scrollIntoView({ behavior: "smooth", block: "start" }));
+$("#scrollQueueBtn")?.addEventListener("click", () => navigateAppView("library"));
 
 // Official YouTube IFrame Player. YouTube hosts the media and owns its playback controls.
 function loadYouTubeApi() {
@@ -335,7 +493,7 @@ function loadYouTubeApi() {
   script.dataset.youtubeIframeApi = "1";
   script.onerror = () => toast("YouTube player could not load. Check your connection.");
   document.head.append(script);
-  window.onYouTubeIframeAPIReady = createPlayer;
+  window.onYouTubeIframeAPIReady = () => { if (!$("#watchView")?.hidden) createPlayer(); };
 }
 function createPlayer() {
   if (ytPlayer || !window.YT?.Player) return;
@@ -715,6 +873,7 @@ function resetRoomUi() {
   $("#playingChannel").textContent = "The host starts one shared playlist for everyone";
   $("#playingModeLabel").textContent = "ROOM PLAYBACK";
   $("#roomActive").classList.add("hidden");
+  updateRoomPageAvailability();
   $("#roomEmpty").classList.remove("hidden");
   $("#roomTitle").textContent = "No room active";
   $("#roomChip").classList.remove("active");
@@ -813,6 +972,7 @@ async function enterRoom(code) {
   updateHostControls();
   $("#roomEmpty").classList.add("hidden");
   $("#roomActive").classList.remove("hidden");
+  updateRoomPageAvailability();
   $("#roomChip").classList.add("active");
   $("#roomChipText").textContent = `Room ${code}`;
   $("#roomStatus").classList.add("active");
@@ -820,6 +980,7 @@ async function enterRoom(code) {
   if (playerReady && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
   saveLastRoom(code);
   importIncomingShare();
+  navigateAppView("rooms");
   toast(`Joined room ${code}`);
 }
 async function createRoom(name) {
@@ -1050,7 +1211,7 @@ function scrollToSection(id) {
 }
 $$('[data-scroll-target]').forEach((button) => button.addEventListener("click", () => scrollToSection(button.dataset.scrollTarget)));
 $("#mobileCreateRoomBtn").addEventListener("click", () => openRoomModal("create"));
-$("#mobileProfileBtn").addEventListener("click", openAccountSheet);
+
 function openPlayerSettings() {
   settingsReturnFocus = document.activeElement;
   $("#settingsHostHint").textContent = roomIsHost() ? "You control playback for everyone in this room." : "The room host controls play, pause and seeking.";

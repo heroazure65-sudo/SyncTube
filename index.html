@@ -67,9 +67,16 @@
         <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandGradient2" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ad83ff"/><stop offset="1" stop-color="#52e6ed"/></linearGradient></defs><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="url(#brandGradient2)" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="url(#brandGradient2)"/></svg></span>
         <span class="brand-word">sync<span>tube</span></span>
       </a>
-      <div class="side-label">ROOM PLAYLIST</div>
-      <nav class="side-nav" aria-label="Playlist tools">
-        <button id="scrollQueueBtn" class="nav-item selected"><span class="nav-icon">♫</span> Playlist queue <span class="nav-arrow">›</span></button>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="side-nav app-primary-nav" aria-label="Main navigation">
+        <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon">⌂</span> Home</button>
+        <button class="nav-item" type="button" data-app-view="explore"><span class="nav-icon">⌕</span> Explore</button>
+        <button class="nav-item" type="button" data-app-view="rooms"><span class="nav-icon">▣</span> My rooms</button>
+        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▶</span> Watch</button>
+        <button class="nav-item" type="button" data-app-view="library"><span class="nav-icon">♫</span> Library & queue</button>
+        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Room chat</button>
+        <button class="nav-item" type="button" data-app-view="members"><span class="nav-icon">♙</span> Members</button>
+        <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile & settings</button>
       </nav>
       <div class="side-divider"></div>
       <div class="side-label">WATCH PARTY</div>
@@ -97,13 +104,6 @@
           <div class="top-avatar" id="topAvatar">S</div><button id="topSignOutBtn" class="icon-btn top-signout" aria-label="Sign out" title="Sign out">↪</button>
         </div>
       </header>
-
-      <nav class="mobile-categories" aria-label="Quick sections">
-        <button class="category-chip active" type="button" data-scroll-target="top">For you</button>
-        <button class="category-chip" type="button" data-scroll-target="playerCard">Now playing</button>
-        <button class="category-chip" type="button" data-scroll-target="queuePanel">Playlist</button>
-        <button class="category-chip" type="button" data-scroll-target="roomPanel">Room & chat</button>
-      </nav>
 
       <div class="workspace">
         <section class="discover-column">
@@ -181,11 +181,11 @@
   </div>
 
   <nav class="mobile-bottom-nav" aria-label="Main navigation">
-    <button class="bottom-nav-item active" type="button" data-scroll-target="top"><span>⌂</span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-scroll-target="queuePanel"><span>♫</span><small>Playlist</small></button>
+    <button class="bottom-nav-item active" type="button" data-app-view="home"><span>⌂</span><small>Home</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="watch"><span>▶</span><small>Watch</small></button>
     <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create a room">＋</button>
-    <button class="bottom-nav-item" type="button" data-scroll-target="roomPanel"><span>▣</span><small>Room</small></button>
-    <button class="bottom-nav-item" type="button" id="mobileProfileBtn"><span>●</span><small>You</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="library"><span>♫</span><small>Library</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="more"><span>•••</span><small>More</small></button>
   </nav>
 
   <div id="playerSettingsSheet" class="settings-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="playerSettingsTitle">
