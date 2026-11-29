@@ -259,6 +259,7 @@ function applyTheme(mode) {
 }
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 setupAppScreens();
+navigateAppView("home");
 
 // Firebase is initialized only after the user adds their own public web-app configuration.
 if (configReady) {
@@ -382,6 +383,9 @@ async function openApp() {
   showGate("app");
   const name = userName();
   $("#sidebarName").textContent = name;
+  if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
+  if ($("#profileEmail")) $("#profileEmail").textContent = currentUser?.email || "Signed-in account";
+  if ($("#profileAvatar")) $("#profileAvatar").textContent = initials(name);
   $("#sidebarRole").textContent = isOwner ? "ROOM OWNER" : "MEMBER";
   $("#sidebarAvatar").textContent = initials(name);
   $("#topAvatar").textContent = initials(name);
@@ -969,6 +973,7 @@ async function enterRoom(code) {
   if (playerReady && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
   saveLastRoom(code);
   importIncomingShare();
+  navigateAppView("rooms");
   toast(`Joined room ${code}`);
 }
 async function createRoom(name) {
