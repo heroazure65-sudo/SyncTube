@@ -230,8 +230,9 @@ function navigateAppView(view) {
     button.setAttribute("aria-current", active ? "page" : "false");
   });
   try { sessionStorage.setItem("synctube-active-view", next); } catch {}
-  if (next === "watch" && playerReady && ytPlayer) {
-    requestAnimationFrame(() => { try { ytPlayer.setSize?.("100%", "100%"); } catch {} });
+  if (next === "watch") {
+    if (!ytPlayer) loadYouTubeApi();
+    else if (playerReady) requestAnimationFrame(() => { try { ytPlayer.setSize?.("100%", "100%"); } catch {} });
   }
   window.scrollTo({ top: 0, behavior: "instant" });
 }
@@ -398,7 +399,6 @@ async function openApp() {
   $("#topAvatar").textContent = initials(name);
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
   if (isOwner) listenOwnerMembers();
-  loadYouTubeApi();
   updateHostControls();
   setRoomControlsBusy(true);
   try { await restoreSavedRoom(); }
