@@ -234,7 +234,7 @@ function navigateAppView(view) {
     if (!ytPlayer) loadYouTubeApi();
     else if (playerReady) requestAnimationFrame(() => { try { ytPlayer.setSize?.("100%", "100%"); } catch {} });
   }
-  window.scrollTo({ top: 0, behavior: "instant" });
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 function updateRoomPageAvailability() {
   const joined = Boolean(activeRoomCode);
@@ -493,7 +493,7 @@ function loadYouTubeApi() {
   script.dataset.youtubeIframeApi = "1";
   script.onerror = () => toast("YouTube player could not load. Check your connection.");
   document.head.append(script);
-  window.onYouTubeIframeAPIReady = createPlayer;
+  window.onYouTubeIframeAPIReady = () => { if (!$("#watchView")?.hidden) createPlayer(); };
 }
 function createPlayer() {
   if (ytPlayer || !window.YT?.Player) return;
