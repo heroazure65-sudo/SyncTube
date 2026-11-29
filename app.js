@@ -232,7 +232,7 @@ function navigateAppView(view) {
   try { sessionStorage.setItem("synctube-active-view", next); } catch {}
   if (next === "watch") {
     if (!ytPlayer) loadYouTubeApi();
-    else if (playerReady) requestAnimationFrame(() => { try { ytPlayer.setSize?.("100%", "100%"); } catch {} });
+    else resizeYouTubePlayer();
   }
   window.scrollTo({ top: 0, behavior: "auto" });
 }
@@ -495,13 +495,32 @@ function loadYouTubeApi() {
   document.head.append(script);
   window.onYouTubeIframeAPIReady = () => { if (!$("#watchView")?.hidden) createPlayer(); };
 }
+function getPlayerFrameSize() {
+  const frame = $("#playerFrame");
+  if (!frame) return null;
+  const rect = frame.getBoundingClientRect();
+  if (rect.width < 200 || rect.height < 200) return null;
+  return { width: Math.round(rect.width), height: Math.round(rect.height) };
+}
+function resizeYouTubePlayer() {
+  if (!ytPlayer || !playerReady) return;
+  requestAnimationFrame(() => {
+    const size = getPlayerFrameSize();
+    if (!size) return;
+    try { ytPlayer.setSize?.(size.width, size.height); }
+    catch (error) { console.warn("Could not resize the YouTube player", error); }
+  });
+}
 function createPlayer() {
   if (ytPlayer || !window.YT?.Player) return;
+  const size = getPlayerFrameSize();
+  if (!size) return;
   ytPlayer = new window.YT.Player("player", {
-    width: "100%", height: "100%", videoId: "",
+    width: size.width, height: size.height, videoId: "",
     playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
     events: { onReady: () => {
       playerReady = true;
+      resizeYouTubePlayer();
       if (activeRoomCode && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
       else {
         showPlayerEmpty(true);
@@ -1270,10 +1289,12 @@ document.addEventListener("fullscreenchange", () => {
   button.textContent = active ? "⤢" : "⛶";
   button.title = active ? "Exit fullscreen" : "Fullscreen landscape player";
   button.setAttribute("aria-label", button.title);
+  resizeYouTubePlayer();
   if (!active) {
     try { screen.orientation?.unlock?.(); } catch { /* optional API */ }
   }
 });
+window.addEventListener("resize", resizeYouTubePlayer, { passive: true });
 $("#closeAccountSheetBtn").addEventListener("click", closeAccountSheet);
 $("#accountSheet").addEventListener("click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
 $("#accountCopyUidBtn").addEventListener("click", async () => {
