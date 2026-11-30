@@ -68,6 +68,10 @@ function parseYouTubeLink(input) {
   try {
     const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
     const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "instagram.com" || host === "instagr.am" || host.endsWith(".instagram.com")) {
+      const match = url.pathname.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)\/?$/);
+      return match ? { kind: "instagram", url: `https://www.instagram.com/${url.pathname.split("/").filter(Boolean)[0]}/${match[1]}/` } : null;
+    }
     if (!(host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com"))) return null;
     const playlistId = safePlaylistId(url.searchParams.get("list") || "");
     if (playlistId) return { kind: "playlist", playlistId };
@@ -449,7 +453,7 @@ function splitSafeQueue(value) {
   return value.split(",").map(safeVideoId).filter(Boolean).slice(0, 100);
 }
 function hasPlaylistPlayback(playback) {
-  return Boolean(safePlaylistId(playback?.playlistId || "") || splitSafeQueue(playback?.queueIds).length || safeVideoId(playback?.videoId || ""));
+  return Boolean(playback?.provider === "instagram" || safePlaylistId(playback?.playlistId || "") || splitSafeQueue(playback?.queueIds).length || safeVideoId(playback?.videoId || ""));
 }
 function hasActivePlaylist() { return Boolean(currentPlaylistId || currentQueueIds.length); }
 function canHostEditRoom() { return Boolean(activeRoomCode && roomIsHost()); }
@@ -477,6 +481,7 @@ function requestSharedPlayback(resource) {
   if (!roomIsHost()) return toast("Only the room host can change the shared playlist.");
   if (resource.kind === "playlist") setSharedPlaylist(resource);
   else if (resource.kind === "queue") setSharedQueue(resource);
+  else if (resource.kind === "instagram") setSharedInstagram(resource.url);
   else setSharedVideo({ videoId: resource.videoId, title: "YouTube video", channel: "Added to the shared room" });
 }
 $("#playlistForm").addEventListener("submit", (event) => {
@@ -513,13 +518,16 @@ $("#scrollQueueBtn")?.addEventListener("click", () => navigateAppView("library")
 // Official YouTube IFrame Player. YouTube hosts the media and owns its playback controls.
 function loadYouTubeApi() {
   if (window.YT?.Player) return createPlayer();
+  // Register callback before checking/inserting the script: it may already be downloading.
+  window.onYouTubeIframeAPIReady = () => {
+    if (!$("#watchView")?.hidden) createPlayer();
+  };
   if (document.querySelector('script[data-youtube-iframe-api="1"]')) return;
   const script = document.createElement("script");
   script.src = "https://www.youtube.com/iframe_api";
   script.dataset.youtubeIframeApi = "1";
-  script.onerror = () => toast("YouTube player could not load. Check your connection.");
+  script.onerror = () => toast("YouTube could not load. Check your connection, then reopen Watch.");
   document.head.append(script);
-  window.onYouTubeIframeAPIReady = () => { if (!$("#watchView")?.hidden) createPlayer(); };
 }
 function getPlayerFrameSize() {
   const frame = $("#playerFrame");
@@ -554,6 +562,47 @@ function createPlayer() {
       }
     }, onStateChange: onPlayerStateChange, onError: onPlayerError }
   });
+}
+function showInstagramEmbed(url) {
+  const target = $("#instagramEmbed");
+  const player = $("#player");
+  if (!target || !player) return;
+  player.hidden = true;
+  target.hidden = false;
+  target.replaceChildren();
+  const quote = document.createElement("blockquote");
+  quote.className = "instagram-media";
+  quote.dataset.instgrmPermalink = url;
+  quote.dataset.instgrmVersion = "14";
+  quote.style.cssText = "background:#fff;border:0;border-radius:12px;margin:0 auto;max-width:540px;min-width:280px;padding:0;width:calc(100% - 2px)";
+  const link = document.createElement("a");
+  link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+  link.textContent = "View this Instagram post or Reel";
+  quote.append(link); target.append(quote);
+  if (!document.querySelector('script[data-instagram-embed="1"]')) {
+    const script = document.createElement("script");
+    script.async = true; script.src = "https://www.instagram.com/embed.js";
+    script.dataset.instagramEmbed = "1";
+    script.onerror = () => toast("Instagram embed could not load. Open the Reel on Instagram instead.");
+    document.body.append(script);
+  } else if (window.instgrm?.Embeds?.process) window.instgrm.Embeds.process();
+}
+function hideInstagramEmbed() {
+  const target = $("#instagramEmbed");
+  if (target) { target.hidden = true; target.replaceChildren(); }
+  const player = $("#player");
+  if (player) player.hidden = false;
+}
+function setSharedInstagram(url) {
+  if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can share content.");
+  const payload = { provider: "instagram", instagramUrl: url, videoId: "", videoTitle: "Instagram Reel", channelTitle: "Instagram · external embed", playlistId: "", queueIds: "", playlistIndex: 0, state: "external", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
+    sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
+    currentVideoId = ""; currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0;
+    updateNowPlaying({ title: "Instagram Reel", channel: "Public Instagram embed · not synchronized" });
+    showInstagramEmbed(url); showPlayerEmpty(false); setPlayerState("external");
+    toast("Instagram Reel shared with the room");
+  }).catch(error => toast(`Could not share Instagram link: ${error.message}`));
 }
 function showPlayerEmpty(show) { $("#playerEmpty").classList.toggle("hidden", !show); }
 function updateNowPlaying(video) {
@@ -798,7 +847,15 @@ function publishPlayback(state, positionSec) {
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).catch((error) => toast(`Sync update failed: ${error.message}`));
 }
 function applyRemotePlayback(playback) {
-  if (!playerReady || !ytPlayer || !activeRoomCode || !playback) return;
+  if (!activeRoomCode || !playback) return;
+  if (playback.provider === "instagram" && /^https:\/\/www\.instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+\/$/.test(playback.instagramUrl || "")) {
+    currentVideoId = ""; currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0;
+    updateNowPlaying({ title: "Instagram Reel", channel: "Public Instagram embed · not synchronized" });
+    showInstagramEmbed(playback.instagramUrl); showPlayerEmpty(false); setPlayerState("external");
+    return;
+  }
+  hideInstagramEmbed();
+  if (!playerReady || !ytPlayer) return;
   const nativePlaylistId = safePlaylistId(playback.playlistId || "");
   const remoteQueueIds = splitSafeQueue(playback.queueIds);
   const isQueue = Boolean(nativePlaylistId || remoteQueueIds.length);
