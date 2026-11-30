@@ -401,3 +401,12 @@ button, a, input, textarea, select, summary {
 .getting-started-card li span { margin-top:4px; color:var(--muted,#9693a7); font-size:11px; line-height:1.5; }
 @media(max-width:560px) { .getting-started-card ol { grid-template-columns:1fr; gap:13px; } }
 :root[data-theme="light"] .getting-started-card li::before { background:#e3f3ed; color:#246b58; }
+
+
+/* Official Instagram public post / Reel embed surface */
+.instagram-player { width:100%; min-height:300px; max-height:78vh; overflow:auto; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:10px; padding:12px; border-radius:14px; background:#fff; color:#262626; }
+.instagram-player.hidden { display:none !important; }
+.instagram-player .instagram-embed-note { width:100%; margin:0; color:#656565; font-size:11px; line-height:1.45; text-align:center; }
+.instagram-player .instagram-media { width:100% !important; max-width:540px !important; min-width:0 !important; margin:0 auto !important; }
+.player-frame:has(.instagram-player:not(.hidden)) { height:auto; min-height:360px; max-height:80vh; overflow:auto; background:#fff; }
+#player.hidden { display:none !important; }
