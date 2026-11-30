@@ -153,7 +153,10 @@ function setupAppScreens() {
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Join with invite code</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Open watch room</button>';
-  home.append(welcome, homeActions, importCard);
+  const gettingStarted = document.createElement("section");
+  gettingStarted.className = "feature-card getting-started-card";
+  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Share the room code. Friends must have approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
+  home.append(welcome, homeActions, gettingStarted, importCard);
 
   const exploreCard = document.createElement("section");
   exploreCard.className = "feature-card explore-empty";
@@ -209,6 +212,7 @@ function setupAppScreens() {
   $("#homeCreateRoomBtn").addEventListener("click", () => openRoomModal("create"));
   $("#homeJoinRoomBtn").addEventListener("click", () => openRoomModal("join"));
   $("#homeOpenWatchBtn").addEventListener("click", () => navigateAppView("watch"));
+  $("#homeOpenLibraryBtn").addEventListener("click", () => navigateAppView("library"));
   $("#exploreJoinRoomBtn").addEventListener("click", () => openRoomModal("join"));
   $("#profileAccountDetailsBtn").addEventListener("click", openAccountSheet);
   $("#profileSignOutBtn").addEventListener("click", handleSignOut);
@@ -717,7 +721,7 @@ $("#playbackSeek").addEventListener("change", (event) => {
 });
 setInterval(syncHostPlaybackControls, 1000);
 function onPlayerError(event) {
-  const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive a valid referrer. Open SyncTube using your GitHub Pages URL." };
+  const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open SyncTube directly in Chrome (not inside another app), then reload. If it still fails, send the error code to the host." };
   toast(messages[event.data] || `YouTube player error (${event.data}).`);
   setPlayerState("unavailable");
 }
