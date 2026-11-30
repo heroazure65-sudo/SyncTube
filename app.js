@@ -16,7 +16,7 @@ const requiredFirebaseValues = [firebaseConfig.apiKey, firebaseConfig.authDomain
 const configReady = requiredFirebaseValues.every((value) => typeof value === "string" && value && !value.includes("YOUR_"));
 let app = null, auth = null, db = null, currentUser = null, memberProfile = null;
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
-let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false;
+let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 let activePresenceRef = null, activePresenceRoomCode = null, roomActionBusy = false, lastChatSentAt = 0;
 let settingsReturnFocus = null, accountReturnFocus = null;
@@ -62,6 +62,21 @@ function activeMember() { return Boolean(currentUser && memberProfile?.active ==
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
 function safePlaylistId(value) { return /^[A-Za-z0-9_-]{10,80}$/.test(value || "") ? value : ""; }
+function parseInstagramLink(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
+    const host = url.hostname.toLowerCase().replace(/^www\\./, "").replace(/^m\\./, "");
+    if (host !== "instagram.com") return null;
+    const match = url.pathname.match(/^\\/(reel|reels|p|tv)\\/([A-Za-z0-9_-]+)\\/?$/i);
+    if (!match) return null;
+    return { kind: "instagram", instagramUrl: `https://www.instagram.com/${match[1].toLowerCase()}/${match[2]}/` };
+  } catch { return null; }
+}
+function parseSharedMediaLink(input) {
+  return parseYouTubeLink(input) || parseInstagramLink(input);
+}
 function parseYouTubeLink(input) {
   const raw = String(input || "").trim();
   if (safeVideoId(raw)) return { kind: "video", videoId: raw };
@@ -86,12 +101,13 @@ function extractYouTubeUrl(value) {
 }
 function processIncomingShare() {
   const params = new URLSearchParams(window.location.search);
-  const sharedLink = extractYouTubeUrl(params.get("url")) || extractYouTubeUrl(params.get("text")) || extractYouTubeUrl(params.get("title")) || (parseYouTubeLink(params.get("url")) ? params.get("url") : "");
+  const rawShare = params.get("url") || params.get("text") || params.get("title") || "";
+  const sharedLink = extractYouTubeUrl(rawShare) || (parseSharedMediaLink(rawShare) ? rawShare : "");
   if (!sharedLink) return;
   // Remove the share payload from the address bar immediately to prevent re-import on refresh.
   window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.hash}`);
-  const resource = parseYouTubeLink(sharedLink);
-  if (!resource) return toast("The shared link was not a recognised YouTube video or playlist");
+  const resource = parseSharedMediaLink(sharedLink);
+  if (!resource) return toast("The shared link was not a supported YouTube or Instagram link");
   pendingIncomingShare = resource;
   if (activeRoomCode && roomIsHost()) importIncomingShare();
   else if (!activeRoomCode) toast("YouTube link received. Create or join a room; the host can add it to the shared playlist.");
@@ -109,6 +125,7 @@ function importIncomingShare() {
     toast("YouTube playlist received and shared with the room");
     return;
   }
+  if (resource.kind === "instagram") return setSharedInstagram(resource);
   appendVideoToSharedQueue(resource.videoId);
 }
 
@@ -449,7 +466,7 @@ function splitSafeQueue(value) {
   return value.split(",").map(safeVideoId).filter(Boolean).slice(0, 100);
 }
 function hasPlaylistPlayback(playback) {
-  return Boolean(safePlaylistId(playback?.playlistId || "") || splitSafeQueue(playback?.queueIds).length || safeVideoId(playback?.videoId || ""));
+  return Boolean(playback?.provider === "instagram" && parseInstagramLink(playback.instagramUrl) || safePlaylistId(playback?.playlistId || "") || splitSafeQueue(playback?.queueIds).length || safeVideoId(playback?.videoId || ""));
 }
 function hasActivePlaylist() { return Boolean(currentPlaylistId || currentQueueIds.length); }
 function canHostEditRoom() { return Boolean(activeRoomCode && roomIsHost()); }
@@ -465,7 +482,7 @@ function updateHostControls() {
   if (!canEdit) $("#bulkQueueBuilder").open = false;
   $("#hostNotice").classList.toggle("hidden", !activeRoomCode || roomIsHost());
   $("#hostNotice").textContent = "You are watching the room's shared playlist. Only the host can load videos, change the queue, or control playback.";
-  $("#playlistInput").placeholder = canEdit ? "Add a YouTube playlist or video to the room…" : "Only the room host can load videos";
+  $("#playlistInput").placeholder = canEdit ? "Add a YouTube or Instagram link to the room…" : "Only the room host can load videos";
 }
 function requestSharedPlayback(resource) {
   if (!activeRoomCode) {
@@ -477,15 +494,16 @@ function requestSharedPlayback(resource) {
   if (!roomIsHost()) return toast("Only the room host can change the shared playlist.");
   if (resource.kind === "playlist") setSharedPlaylist(resource);
   else if (resource.kind === "queue") setSharedQueue(resource);
+  else if (resource.kind === "instagram") setSharedInstagram(resource);
   else setSharedVideo({ videoId: resource.videoId, title: "YouTube video", channel: "Added to the shared room" });
 }
 $("#playlistForm").addEventListener("submit", (event) => {
   event.preventDefault();
   if (!canHostEditRoom()) return toast(activeRoomCode ? "Only the room host can load videos." : "Create or join a room first.");
   const value = $("#playlistInput").value.trim();
-  if (!value) return toast("Paste a YouTube playlist or video link first");
-  const resource = parseYouTubeLink(value);
-  if (!resource) return toast("That link is not recognised. Use a YouTube video or playlist URL.");
+  if (!value) return toast("Paste a YouTube video, playlist, or public Instagram link first");
+  const resource = parseSharedMediaLink(value);
+  if (!resource) return toast("That link isn't supported. Paste a YouTube video/playlist or a public Instagram Reel/post URL.");
   $("#playlistInput").value = "";
   requestSharedPlayback(resource);
   toast(resource.kind === "playlist" ? "Loading the shared playlist" : "Loading shared video");
@@ -564,10 +582,81 @@ function updateNowPlaying(video) {
   $("#playingTitle").textContent = video.title || "YouTube video";
   $("#playingChannel").textContent = video.channel || "YouTube";
   $("#playingModeLabel").textContent = "SHARED ROOM PLAYBACK";
-  $("#openOnYoutubeBtn").disabled = !(video.videoId || currentPlaylistId);
+  $("#openOnYoutubeBtn").disabled = !(video.videoId || currentPlaylistId || currentInstagramUrl);
+  $("#openOnYoutubeBtn").setAttribute("aria-label", currentInstagramUrl ? "Open current post on Instagram" : "Open current video on YouTube");
+  $("#openOnYoutubeBtn").title = currentInstagramUrl ? "Open on Instagram" : "Open on YouTube";
   $("#playerStateBadge").classList.remove("playing");
   $("#playerStateBadge").innerHTML = "<span></span> READY";
   showPlayerEmpty(false);
+}
+function hideInstagramEmbed() {
+  currentInstagramUrl = "";
+  const container = $("#instagramPlayer");
+  if (container) { container.replaceChildren(); container.classList.add("hidden"); }
+  $("#player").classList.remove("hidden");
+}
+function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
+  const resource = parseInstagramLink(instagramUrl);
+  if (!resource) return toast("That Instagram link isn't a supported public Reel or post.");
+  const container = $("#instagramPlayer");
+  if (!container) return toast("Instagram player container is missing. Reload SyncTube.");
+  if (currentInstagramUrl === resource.instagramUrl && container.childElementCount) return;
+  currentInstagramUrl = resource.instagramUrl;
+  if (playerReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch { /* player may not be ready to stop */ } }
+  $("#player").classList.add("hidden");
+  container.classList.remove("hidden");
+  container.replaceChildren();
+  const note = document.createElement("p");
+  note.className = "instagram-embed-note";
+  note.textContent = "Instagram video · Playback is provided by Instagram. Use Instagram's own controls.";
+  const embed = document.createElement("blockquote");
+  embed.className = "instagram-media";
+  embed.setAttribute("data-instgrm-permalink", resource.instagramUrl);
+  embed.setAttribute("data-instgrm-version", "14");
+  embed.setAttribute("data-instgrm-captioned", "");
+  embed.style.cssText = "background:#fff;border:0;border-radius:12px;margin:0 auto;max-width:540px;min-width:0;padding:0;width:100%;";
+  container.append(note, embed);
+  showPlayerEmpty(false);
+  updateNowPlaying({ title, channel: "Instagram · Public post" });
+  $("#playerStateBadge").innerHTML = "<span></span> INSTAGRAM";
+  $("#hostPlaybackControls").classList.add("hidden");
+  $("#memberStartOverlay").classList.add("hidden");
+  const processEmbeds = () => {
+    if (window.instgrm?.Embeds?.process) window.instgrm.Embeds.process();
+  };
+  if (window.instgrm?.Embeds?.process) processEmbeds();
+  else if (!document.querySelector('script[data-instagram-embed="1"]')) {
+    const script = document.createElement("script");
+    script.src = "https://www.instagram.com/embed.js";
+    script.async = true;
+    script.dataset.instagramEmbed = "1";
+    script.onload = processEmbeds;
+    script.onerror = () => toast("Instagram embed couldn't load. Check your connection and try again.");
+    document.body.append(script);
+  } else {
+    const script = document.querySelector('script[data-instagram-embed="1"]');
+    script.addEventListener("load", processEmbeds, { once: true });
+  }
+}
+function setSharedInstagram(resource) {
+  if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can load content into the shared room.");
+  const parsed = parseInstagramLink(resource.instagramUrl);
+  if (!parsed) return toast("Paste a public Instagram Reel or post link.");
+  currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
+  const payload = {
+    provider: "instagram",
+    instagramUrl: parsed.instagramUrl,
+    videoId: "", videoTitle: "Instagram video", channelTitle: "Instagram · Public post",
+    playlistId: "", queueIds: "", playlistIndex: 0,
+    state: "embedded", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid
+  };
+  set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
+    sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
+    renderInstagramEmbed(parsed.instagramUrl, payload.videoTitle);
+    showQueueMessage("Instagram video shared", "The public Instagram post is embedded above. Instagram controls playback; SyncTube synchronizes the shared link, not the play/pause position.");
+    $("#queueCount").textContent = "1 post";
+    toast("Instagram post shared with the room");
+  }).catch((error) => toast(`Could not share the Instagram link: ${error.message}`));
 }
 
 function setPlayerState(state) {
@@ -731,8 +820,9 @@ function setSharedVideo(video) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
   const id = safeVideoId(video.videoId);
   if (!id) return toast("That video ID is not valid");
+  hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0;
-  const payload = { videoId: id, videoTitle: boundedText(video.title, 150, "Shared room video"), channelTitle: boundedText(video.channel, 100, "YouTube"), playlistId: "", queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: id, videoTitle: boundedText(video.title, 150, "Shared room video"), channelTitle: boundedText(video.channel, 100, "YouTube"), playlistId: "", queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     currentVideoId = id;
@@ -745,8 +835,9 @@ function setSharedPlaylist(playlist) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
   const id = safePlaylistId(playlist.playlistId);
   if (!id) return toast("That YouTube playlist link is not valid");
+  hideInstagramEmbed();
   currentPlaylistId = id; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
-  const payload = { videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading episodes from YouTube" });
@@ -762,8 +853,9 @@ function setSharedQueue(queue) {
   const playlistIndex = Math.min(ids.length - 1, Math.max(0, Math.floor(Number(queue.playlistIndex) || 0)));
   const positionSec = Math.max(0, Number(queue.positionSec) || 0);
   const playbackState = queue.state === "paused" ? "paused" : "playing";
+  hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = ids; currentPlaylistIndex = playlistIndex; currentVideoId = "";
-  const payload = { videoId: "", videoTitle: boundedText(queue.title, 150, "Shared custom queue"), channelTitle: "SyncTube playlist", playlistId: "", queueIds: ids.join(","), playlistIndex, state: playbackState, positionSec, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(queue.title, 150, "Shared custom queue"), channelTitle: "SyncTube playlist", playlistId: "", queueIds: ids.join(","), playlistIndex, state: playbackState, positionSec, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: queue.title || "Shared custom queue", channel: `${ids.length} videos · shared queue` });
@@ -800,7 +892,18 @@ function publishPlayback(state, positionSec) {
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).catch((error) => toast(`Sync update failed: ${error.message}`));
 }
 function applyRemotePlayback(playback) {
-  if (!playerReady || !ytPlayer || !activeRoomCode || !playback) return;
+  if (!activeRoomCode || !playback) return;
+  if (playback.provider === "instagram") {
+    const parsed = parseInstagramLink(playback.instagramUrl);
+    if (!parsed) return toast("The room has an invalid Instagram link.");
+    currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
+    renderInstagramEmbed(parsed.instagramUrl, playback.videoTitle || "Instagram video");
+    showQueueMessage("Instagram video shared", "Instagram controls playback inside its official embed. SyncTube shares the post with everyone in the room.");
+    $("#queueCount").textContent = "1 post";
+    return;
+  }
+  if (!playerReady || !ytPlayer) return;
+  if (currentInstagramUrl) hideInstagramEmbed();
   const nativePlaylistId = safePlaylistId(playback.playlistId || "");
   const remoteQueueIds = splitSafeQueue(playback.queueIds);
   const isQueue = Boolean(nativePlaylistId || remoteQueueIds.length);
@@ -848,7 +951,7 @@ function applyRemotePlayback(playback) {
   updateMemberStartOverlay();
 }
 setInterval(() => {
-  if (!activeRoomCode || !hasPlaylistPlayback(sharedPlayback) || !playerReady) return;
+  if (!activeRoomCode || !hasPlaylistPlayback(sharedPlayback) || !playerReady || sharedPlayback?.provider === "instagram") return;
   const serverNow = Date.now() + serverTimeOffset;
   const expected = Math.max(0, Number(sharedPlayback.positionSec || 0) + (sharedPlayback.state === "playing" ? Math.max(0, serverNow - Number(sharedPlayback.updatedAt || serverNow)) / 1000 : 0));
   const actual = safeCurrentTime();
@@ -863,7 +966,8 @@ setInterval(() => {
   } else if (drift > 2.8) applyRemotePlayback(sharedPlayback);
 }, 3500);
 $("#openOnYoutubeBtn").addEventListener("click", () => {
-  if (currentPlaylistId) window.open(`https://www.youtube.com/playlist?list=${encodeURIComponent(currentPlaylistId)}`, "_blank", "noopener,noreferrer");
+  if (currentInstagramUrl) window.open(currentInstagramUrl, "_blank", "noopener,noreferrer");
+  else if (currentPlaylistId) window.open(`https://www.youtube.com/playlist?list=${encodeURIComponent(currentPlaylistId)}`, "_blank", "noopener,noreferrer");
   else if (currentVideoId) window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(currentVideoId)}`, "_blank", "noopener,noreferrer");
 });
 
@@ -913,6 +1017,7 @@ function resetRoomUi() {
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null;
   latestParticipants = {}; latestPresence = {};
+  hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = ""; currentVideoMeta = null;
   if (playerReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch { /* player may already be unavailable */ } }
   showPlayerEmpty(true);
