@@ -99,10 +99,15 @@ function extractYouTubeUrl(value) {
   const match = text.match(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/[^\s<>"']+/i);
   return match ? match[0].replace(/[),.;!?]+$/, "") : "";
 }
+function extractInstagramUrl(value) {
+  const text = String(value || "");
+  const match = text.match(/https?:\\/\\/(?:www\\.|m\\.)?instagram\\.com\\/(?:reel|reels|p|tv)\\/[A-Za-z0-9_-]+\\/?(?:\\?[^\\s<>"']*)?/i);
+  return match ? match[0].replace(/[),.;!?]+$/, "") : "";
+}
 function processIncomingShare() {
   const params = new URLSearchParams(window.location.search);
   const rawShare = params.get("url") || params.get("text") || params.get("title") || "";
-  const sharedLink = extractYouTubeUrl(rawShare) || (parseSharedMediaLink(rawShare) ? rawShare : "");
+  const sharedLink = extractYouTubeUrl(rawShare) || extractInstagramUrl(rawShare) || (parseSharedMediaLink(rawShare) ? rawShare : "");
   if (!sharedLink) return;
   // Remove the share payload from the address bar immediately to prevent re-import on refresh.
   window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.hash}`);
