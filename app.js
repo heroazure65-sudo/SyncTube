@@ -67,9 +67,9 @@ function parseInstagramLink(input) {
   if (!raw) return null;
   try {
     const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
-    const host = url.hostname.toLowerCase().replace(/^www\\./, "").replace(/^m\\./, "");
+    const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
     if (host !== "instagram.com") return null;
-    const match = url.pathname.match(/^\\/(reel|reels|p|tv)\\/([A-Za-z0-9_-]+)\\/?$/i);
+    const match = url.pathname.match(/^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)\/?$/i);
     if (!match) return null;
     return { kind: "instagram", instagramUrl: `https://www.instagram.com/${match[1].toLowerCase()}/${match[2]}/` };
   } catch { return null; }
@@ -477,7 +477,7 @@ function updateHostControls() {
   $("#bulkVideoInput").disabled = !canEdit;
   $("#bulkQueueForm button[type=submit]").disabled = !canEdit;
   $("#bulkQueueBuilder").classList.toggle("host-disabled", !canEdit);
-  $("#hostPlaybackControls").classList.toggle("hidden", !canEdit);
+  $("#hostPlaybackControls").classList.toggle("hidden", !canEdit || Boolean(currentInstagramUrl));
   updateMemberStartOverlay();
   if (!canEdit) $("#bulkQueueBuilder").open = false;
   $("#hostNotice").classList.toggle("hidden", !activeRoomCode || roomIsHost());
@@ -594,6 +594,7 @@ function hideInstagramEmbed() {
   const container = $("#instagramPlayer");
   if (container) { container.replaceChildren(); container.classList.add("hidden"); }
   $("#player").classList.remove("hidden");
+  $("#hostPlaybackControls").classList.toggle("hidden", !canHostEditRoom());
 }
 function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
   const resource = parseInstagramLink(instagramUrl);
@@ -723,6 +724,7 @@ function renderPlaylistQueue() {
   }
 }
 function onPlayerStateChange(event) {
+  if (currentInstagramUrl) return;
   if (event.data === window.YT.PlayerState.PLAYING) setPlayerState("playing");
   else if (event.data === window.YT.PlayerState.PAUSED) setPlayerState("paused");
   else if (event.data === window.YT.PlayerState.ENDED) setPlayerState("ended");
