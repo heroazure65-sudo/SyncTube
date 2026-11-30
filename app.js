@@ -512,14 +512,16 @@ $("#scrollQueueBtn")?.addEventListener("click", () => navigateAppView("library")
 
 // Official YouTube IFrame Player. YouTube hosts the media and owns its playback controls.
 function loadYouTubeApi() {
+  // Always register the callback, even when another part of the app inserted the API script.
+  window.onYouTubeIframeAPIReady = () => createPlayer();
   if (window.YT?.Player) return createPlayer();
   if (document.querySelector('script[data-youtube-iframe-api="1"]')) return;
   const script = document.createElement("script");
   script.src = "https://www.youtube.com/iframe_api";
+  script.async = true;
   script.dataset.youtubeIframeApi = "1";
   script.onerror = () => toast("YouTube player could not load. Check your connection.");
   document.head.append(script);
-  window.onYouTubeIframeAPIReady = () => { if (!$("#watchView")?.hidden) createPlayer(); };
 }
 function getPlayerFrameSize() {
   const frame = $("#playerFrame");
@@ -539,10 +541,10 @@ function resizeYouTubePlayer() {
 }
 function createPlayer() {
   if (ytPlayer || !window.YT?.Player) return;
-  const size = getPlayerFrameSize();
-  if (!size) return;
+  // Match the known-working production player: create it even if its app view
+  // is currently hidden. The iframe API replaces #player during construction.
   ytPlayer = new window.YT.Player("player", {
-    width: size.width, height: size.height, videoId: "",
+    width: "100%", height: "100%", videoId: "",
     playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
     events: { onReady: () => {
       playerReady = true;
