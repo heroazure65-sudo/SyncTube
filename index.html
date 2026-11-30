@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="origin">
   <meta name="theme-color" content="#0b0b12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="SyncTube — private, synchronized YouTube watch rooms with shared playlists and room chat.">
@@ -141,6 +142,7 @@
             <div class="player-card-head"><div><span class="eyebrow">NOW WATCHING</span><h2>Shared screen</h2></div><div class="player-head-actions"><button id="playerSettingsBtn" class="player-tool-btn" type="button" aria-label="Player settings" title="Player settings">⚙</button><button id="playerFullscreenBtn" class="player-tool-btn" type="button" aria-label="Fullscreen player" title="Fullscreen">⛶</button><span id="playerStateBadge" class="state-badge"><span></span> READY</span></div></div>
             <div class="player-frame" id="playerFrame">
               <div id="player"></div>
+              <div id="instagramEmbed" class="instagram-embed" hidden></div>
               <div id="playerEmpty" class="player-empty"><div class="player-empty-art"><div class="orbit-ring ring-a"></div><div class="orbit-ring ring-b"></div><div class="play-glyph">▶</div></div><strong>Join a room to get started</strong><span>The host starts one shared playlist for everyone.</span></div>
               <div id="memberStartOverlay" class="member-start-overlay hidden"><strong>Ready to watch together?</strong><span>Your browser may need one tap to start the shared stream.</span><button id="enablePlaybackBtn" class="btn btn-primary btn-small" type="button">Start synced playback</button></div>
             </div>
