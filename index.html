@@ -100,7 +100,7 @@
         <div class="mobile-brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#a98aff" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#6ee7f0"/></svg></span><span class="brand-word">sync<span>tube</span></span></div>
         <form id="playlistForm" class="search-bar playlist-bar">
           <span class="search-icon">↗</span>
-          <input id="playlistInput" type="url" maxlength="500" placeholder="Add a YouTube playlist or video to the room…" aria-label="YouTube playlist or video URL for the shared room" autocomplete="off" required>
+          <input id="playlistInput" type="url" maxlength="500" placeholder="Add a YouTube or Instagram link to the room…" aria-label="YouTube or Instagram URL for the shared room" autocomplete="off" required>
           <kbd>LINK</kbd>
           <button type="submit" aria-label="Load into shared room">Load</button>
         </form>
@@ -142,6 +142,7 @@
             <div class="player-card-head"><div><span class="eyebrow">NOW WATCHING</span><h2>Shared screen</h2></div><div class="player-head-actions"><button id="playerSettingsBtn" class="player-tool-btn" type="button" aria-label="Player settings" title="Player settings">⚙</button><button id="playerFullscreenBtn" class="player-tool-btn" type="button" aria-label="Fullscreen player" title="Fullscreen">⛶</button><span id="playerStateBadge" class="state-badge"><span></span> READY</span></div></div>
             <div class="player-frame" id="playerFrame">
               <div id="player"></div>
+              <div id="instagramPlayer" class="instagram-player hidden" aria-live="polite"></div>
               <div id="playerEmpty" class="player-empty"><div class="player-empty-art"><div class="orbit-ring ring-a"></div><div class="orbit-ring ring-b"></div><div class="play-glyph">▶</div></div><strong>Join a room to get started</strong><span>The host starts one shared playlist for everyone.</span></div>
               <div id="memberStartOverlay" class="member-start-overlay hidden"><strong>Ready to watch together?</strong><span>Your browser may need one tap to start the shared stream.</span><button id="enablePlaybackBtn" class="btn btn-primary btn-small" type="button">Start synced playback</button></div>
             </div>
