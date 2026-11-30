@@ -348,7 +348,7 @@ $("#googleSignInBtn").addEventListener("click", async () => {
 $("#pendingProfileForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!auth || !currentUser) return;
-  const displayName = $("#pendingDisplayNameInput").value.trim().replace(/\\s+/g, " ").slice(0, 32);
+  const displayName = $("#pendingDisplayNameInput").value.trim().replace(/\s+/g, " ").slice(0, 32);
   if (displayName.length < 2) {
     setMessage("#pendingMessage", "Choose a display name with at least 2 characters.", "error");
     return;
