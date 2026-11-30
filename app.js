@@ -85,7 +85,7 @@ function parseYouTubeLink(input) {
 
 function extractYouTubeUrl(value) {
   const text = String(value || "");
-  const match = text.match(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/[^\s<>"']+/i);
+  const match = text.match(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be|instagram\.com|instagr\.am)\/[^\s<>"']+/i);
   return match ? match[0].replace(/[),.;!?]+$/, "") : "";
 }
 function processIncomingShare() {
