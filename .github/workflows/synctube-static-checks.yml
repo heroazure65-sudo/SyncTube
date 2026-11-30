@@ -69,3 +69,15 @@ jobs:
               raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
           print(f"Checked {len(parser.ids)} unique HTML IDs.")
           PY
+      - name: Validate Firebase presence-session rules
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("database.rules.json", encoding="utf-8") as source:
+              rules = json.load(source)["rules"]
+          presence = rules["rooms"]["$roomCode"]["presence"]["$uid"]
+          assert "$sessionId" in presence, "Presence rules must validate per-tab session children."
+          assert ".validate" not in presence, "Legacy flat presence validation conflicts with per-tab sessions."
+          assert ".validate" in presence["$sessionId"], "Presence session validation is missing."
+          print("Firebase presence-session rules match the app's per-tab data shape.")
+          PY
