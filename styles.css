@@ -401,3 +401,9 @@ button, a, input, textarea, select, summary {
 .getting-started-card li span { margin-top:4px; color:var(--muted,#9693a7); font-size:11px; line-height:1.5; }
 @media(max-width:560px) { .getting-started-card ol { grid-template-columns:1fr; gap:13px; } }
 :root[data-theme="light"] .getting-started-card li::before { background:#e3f3ed; color:#246b58; }
+
+
+/* Official Instagram embeds are external content, not synchronized player media. */
+.instagram-embed { width:100%; min-height:360px; max-height:720px; overflow:auto; border-radius:12px; background:#fff; }
+.instagram-embed[hidden] { display:none !important; }
+#player[hidden] { display:none !important; }
