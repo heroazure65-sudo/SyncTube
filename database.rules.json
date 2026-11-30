@@ -20,7 +20,7 @@
         },
         "participants": {
           "$uid": {
-            ".write": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && ((auth.uid === $uid && newData.val() === true && root.child('rooms').child($roomCode).child('meta').exists()) || root.child('rooms').child($roomCode).child('meta').child('ownerUid').val() === auth.uid)",
+            ".write": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && ((auth.uid === $uid && ((newData.val() === true && root.child('rooms').child($roomCode).child('meta').exists()) || !newData.exists())) || root.child('rooms').child($roomCode).child('meta').child('ownerUid').val() === auth.uid)",
             ".validate": "newData.val() === true && root.child('members').child($uid).child('active').val() === true"
           }
         },
