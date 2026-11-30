@@ -40,7 +40,9 @@
         "presence": {
           "$uid": {
             ".write": "auth !== null && auth.uid === $uid && root.child('members').child(auth.uid).child('active').val() === true && root.child('rooms').child($roomCode).child('participants').child(auth.uid).val() === true",
-            ".validate": "newData.hasChildren(['name', 'online', 'seenAt']) && newData.child('name').isString() && newData.child('name').val().length <= 32 && newData.child('online').val() === true && newData.child('seenAt').isNumber()"
+            "$sessionId": {
+              ".validate": "newData.hasChildren(['name', 'online', 'seenAt']) && newData.child('name').isString() && newData.child('name').val().length <= 32 && newData.child('online').val() === true && newData.child('seenAt').isNumber()"
+            }
           }
         }
       }
