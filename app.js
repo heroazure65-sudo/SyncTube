@@ -55,6 +55,18 @@ function showGate(which) {
   $("#authGate").classList.toggle("hidden", which !== "auth");
   $("#pendingGate").classList.toggle("hidden", which !== "pending");
   $("#appShell").classList.toggle("hidden", which !== "app");
+
+  // The mobile navigation sits outside #appShell for fixed positioning.
+  // Hide it explicitly until the account is approved and the app is available.
+  const mobileNav = document.querySelector(".mobile-bottom-nav");
+  if (mobileNav) {
+    const appAvailable = which === "app";
+    mobileNav.classList.toggle("hidden", !appAvailable);
+    mobileNav.setAttribute("aria-hidden", String(!appAvailable));
+    mobileNav.querySelectorAll("button").forEach((button) => {
+      button.tabIndex = appAvailable ? 0 : -1;
+    });
+  }
 }
 function setBusy(button, busy, label = "Working…") {
   if (!button) return;
