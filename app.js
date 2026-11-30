@@ -345,6 +345,25 @@ $("#googleSignInBtn").addEventListener("click", async () => {
     setMessage("#authMessage", friendly, "error");
   } finally { setBusy(button, false); }
 });
+$("#pendingProfileForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!auth || !currentUser) return;
+  const displayName = $("#pendingDisplayNameInput").value.trim().replace(/\\s+/g, " ").slice(0, 32);
+  if (displayName.length < 2) {
+    setMessage("#pendingMessage", "Choose a display name with at least 2 characters.", "error");
+    return;
+  }
+  const button = $("#savePendingProfileBtn");
+  setBusy(button, true, "Saving name…");
+  try {
+    await updateProfile(currentUser, { displayName });
+    memberProfile = { ...(memberProfile || {}), displayName };
+    $("#sidebarName").textContent = displayName;
+    setMessage("#pendingMessage", "Display name saved. Share your UID above with the SyncTube owner; approval is still required.");
+  } catch (error) {
+    setMessage("#pendingMessage", `Could not save your display name: ${error.message}`, "error");
+  } finally { setBusy(button, false); }
+});
 $("#pendingSignOut").addEventListener("click", () => auth && signOut(auth));
 async function handleSignOut() {
   if (!auth) return;
@@ -374,7 +393,10 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     const snapshot = await get(ref(db, `members/${user.uid}`));
     memberProfile = snapshot.exists() ? snapshot.val() : null;
     if (!memberProfile || memberProfile.active !== true) {
-      setMessage("#pendingMessage", "Your account is waiting for the owner to approve this UID.");
+      $("#pendingDisplayNameInput").value = user.displayName || "";
+      setMessage("#pendingMessage", user.displayName
+        ? `Signed in as ${user.displayName}. Save or edit your display name, then share your UID for approval.`
+        : "Choose a display name, save it, then share your UID for approval.");
       showGate("pending");
       return;
     }
