@@ -79,5 +79,9 @@ jobs:
           assert "$sessionId" in presence, "Presence rules must validate per-tab session children."
           assert ".validate" not in presence, "Legacy flat presence validation conflicts with per-tab sessions."
           assert ".validate" in presence["$sessionId"], "Presence session validation is missing."
-          print("Firebase presence-session rules match the app's per-tab data shape.")
+          participants = rules["rooms"]["$roomCode"]["participants"]["$uid"]
+          participant_write = participants[".write"]
+          assert "auth.uid === $uid" in participant_write, "Members must only change their own participant record."
+          assert "!newData.exists()" in participant_write, "Members must be allowed to leave their own room."
+          print("Firebase presence and participant rules match the app's per-tab and leave-room flows.")
           PY
