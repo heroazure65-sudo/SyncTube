@@ -355,7 +355,7 @@ $("#authForm").addEventListener("submit", async (event) => {
 // and popup on desktop. Redirect completion is handled after the page returns.
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
-getRedirectResult(auth).catch((error) => {
+if (auth) getRedirectResult(auth).catch((error) => {
   const friendly = ({
     "auth/unauthorized-domain": "This website domain is not authorised in Firebase Authentication settings.",
     "auth/account-exists-with-different-credential": "An account already exists with this email. Sign in using its original method.",
