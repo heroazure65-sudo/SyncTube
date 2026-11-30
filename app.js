@@ -11,7 +11,17 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const $ = (selector) => document.querySelector(selector);
-const $$ = (selector) => [...document.querySelectorAll(selector)];
+const $ = (selector) => [...document.querySelectorAll(selector)];
+// Bind defensively: one missing optional control must never abort the entire app module.
+function bind(selector, eventName, handler, options) {
+  const element = $(selector);
+  if (!element) {
+    console.warn(`[SyncTube] Skipped missing control: ${selector}`);
+    return null;
+  }
+  element.addEventListener(eventName, handler, options);
+  return element;
+}
 const requiredFirebaseValues = [firebaseConfig.apiKey, firebaseConfig.authDomain, firebaseConfig.databaseURL, firebaseConfig.projectId, firebaseConfig.appId];
 const configReady = requiredFirebaseValues.every((value) => typeof value === "string" && value && !value.includes("YOUR_"));
 let app = null, auth = null, db = null, currentUser = null, memberProfile = null;
@@ -231,13 +241,13 @@ function setupAppScreens() {
 
   workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, more);
   setupThemeControl();
-  $("#homeCreateRoomBtn").addEventListener("click", () => openRoomModal("create"));
-  $("#homeJoinRoomBtn").addEventListener("click", () => openRoomModal("join"));
-  $("#homeOpenWatchBtn").addEventListener("click", () => navigateAppView("watch"));
-  $("#homeOpenLibraryBtn").addEventListener("click", () => navigateAppView("library"));
-  $("#exploreJoinRoomBtn").addEventListener("click", () => openRoomModal("join"));
-  $("#profileAccountDetailsBtn").addEventListener("click", openAccountSheet);
-  $("#profileSignOutBtn").addEventListener("click", handleSignOut);
+  bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
+  bind("#homeJoinRoomBtn", "click", () => openRoomModal("join"));
+  bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
+  bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
+  bind("#exploreJoinRoomBtn", "click", () => openRoomModal("join"));
+  bind("#profileAccountDetailsBtn", "click", openAccountSheet);
+  bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
   updateRoomPageAvailability();
 }
@@ -286,14 +296,21 @@ function setupThemeControl() {
   });
 }
 function applyTheme(mode) {
-  const resolved = mode === "system" ? (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
+  const prefersLight = window.matchMedia?.("(prefers-color-scheme: light)")?.matches === true;
+  const resolved = mode === "system" ? (prefersLight ? "light" : "dark") : mode;
   document.documentElement.dataset.theme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = resolved === "light" ? "#f4f6f7" : "#10151c";
 }
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
-setupAppScreens();
-navigateAppView("home");
+try {
+  setupAppScreens();
+  navigateAppView("home");
+} catch (error) {
+  // Keep the authentication and core controls alive even if an optional screen fails to mount.
+  console.error("[SyncTube] Screen setup failed:", error);
+  setMessage("#authMessage", "Some screens could not initialise. Reload SyncTube; sign-in is still available.", "error");
+}
 
 // Firebase is initialized only after the user adds their own public web-app configuration.
 if (configReady) {
@@ -322,9 +339,9 @@ function updateAuthMode(mode) {
   $("#authTitle").innerHTML = signIn ? 'Your people.<br><span>Your watch party.</span>' : 'Make it a<br><span>shared moment.</span>';
   setMessage("#authMessage", "");
 }
-$("#signInTab").addEventListener("click", () => updateAuthMode("signin"));
-$("#signUpTab").addEventListener("click", () => updateAuthMode("signup"));
-$("#authForm").addEventListener("submit", async (event) => {
+bind("#signInTab", "click", () => updateAuthMode("signin"));
+bind("#signUpTab", "click", () => updateAuthMode("signup"));
+bind("#authForm", "submit", async (event) => {
   event.preventDefault();
   if (!auth) return setMessage("#authMessage", "Firebase is not configured yet. See README.md.", "error");
   const email = $("#emailInput").value.trim();
@@ -363,7 +380,7 @@ if (auth) getRedirectResult(auth).catch((error) => {
   })[error.code] || error.message || "Google sign-in could not be completed.";
   setMessage("#authMessage", friendly, "error");
 });
-$("#googleSignInBtn").addEventListener("click", async () => {
+bind("#googleSignInBtn", "click", async () => {
   if (!auth) return setMessage("#authMessage", "Firebase is not configured. Please contact the SyncTube owner.", "error");
   const button = $("#googleSignInBtn");
   setBusy(button, true, "Opening Google…");
@@ -387,7 +404,7 @@ $("#googleSignInBtn").addEventListener("click", async () => {
     setBusy(button, false);
   }
 });
-$("#pendingProfileForm").addEventListener("submit", async (event) => {
+bind("#pendingProfileForm", "submit", async (event) => {
   event.preventDefault();
   if (!auth || !currentUser) return;
   const displayName = $("#pendingDisplayNameInput").value.trim().replace(/\s+/g, " ").slice(0, 32);
@@ -406,14 +423,14 @@ $("#pendingProfileForm").addEventListener("submit", async (event) => {
     setMessage("#pendingMessage", `Could not save your display name: ${error.message}`, "error");
   } finally { setBusy(button, false); }
 });
-$("#pendingSignOut").addEventListener("click", () => auth && signOut(auth));
+bind("#pendingSignOut", "click", () => auth && signOut(auth));
 async function handleSignOut() {
   if (!auth) return;
   if (activeRoomCode) await leaveRoom(false);
   await signOut(auth);
 }
-$("#topSignOutBtn").addEventListener("click", handleSignOut);
-$("#copyUidBtn").addEventListener("click", async () => {
+bind("#topSignOutBtn", "click", handleSignOut);
+bind("#copyUidBtn", "click", async () => {
   const uid = currentUser?.uid || $("#pendingUid").textContent;
   try { await navigator.clipboard.writeText(uid); toast("Firebase UID copied"); }
   catch { toast("Select and copy your UID manually"); }
@@ -518,7 +535,7 @@ function requestSharedPlayback(resource) {
   else if (resource.kind === "instagram") setSharedInstagram(resource);
   else setSharedVideo({ videoId: resource.videoId, title: "YouTube video", channel: "Added to the shared room" });
 }
-$("#playlistForm").addEventListener("submit", (event) => {
+bind("#playlistForm", "submit", (event) => {
   event.preventDefault();
   if (!canHostEditRoom()) return toast(activeRoomCode ? "Only the room host can load videos." : "Create or join a room first.");
   const value = $("#playlistInput").value.trim();
@@ -529,7 +546,7 @@ $("#playlistForm").addEventListener("submit", (event) => {
   requestSharedPlayback(resource);
   toast(resource.kind === "playlist" ? "Loading the shared playlist" : "Loading shared video");
 });
-$("#bulkQueueForm").addEventListener("submit", (event) => {
+bind("#bulkQueueForm", "submit", (event) => {
   event.preventDefault();
   if (!canHostEditRoom()) return toast(activeRoomCode ? "Only the room host can change the shared queue." : "Create or join a room first.");
   const lines = $("#bulkVideoInput").value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -775,7 +792,7 @@ function updateMemberStartOverlay() {
   const needsTap = Boolean(activeRoomCode && !roomIsHost() && sharedPlayback?.state === "playing" && safePlayerState() !== window.YT?.PlayerState?.PLAYING);
   $("#memberStartOverlay").classList.toggle("hidden", !needsTap);
 }
-$("#enablePlaybackBtn").addEventListener("click", () => {
+bind("#enablePlaybackBtn", "click", () => {
   if (!activeRoomCode || !playerReady || !ytPlayer || !sharedPlayback) return;
   if (sharedPlayback.state === "playing") ytPlayer.playVideo();
   else applyRemotePlayback(sharedPlayback);
@@ -804,12 +821,12 @@ function syncHostPlaybackControls() {
   $("#previousVideoBtn").disabled = playlistLength < 2;
   $("#nextVideoBtn").disabled = playlistLength < 2;
 }
-$("#hostPlayPauseBtn").addEventListener("click", () => {
+bind("#hostPlayPauseBtn", "click", () => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   if (safePlayerState() === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
   else ytPlayer.playVideo();
 });
-$("#previousVideoBtn").addEventListener("click", () => {
+bind("#previousVideoBtn", "click", () => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   if (safeCurrentTime() > 3) {
     ytPlayer.seekTo(0, true);
@@ -819,12 +836,12 @@ $("#previousVideoBtn").addEventListener("click", () => {
     window.setTimeout(refreshCurrentPlaylistPosition, 500);
   }
 });
-$("#nextVideoBtn").addEventListener("click", () => {
+bind("#nextVideoBtn", "click", () => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   ytPlayer.nextVideo();
   window.setTimeout(refreshCurrentPlaylistPosition, 500);
 });
-$("#playbackSeek").addEventListener("change", (event) => {
+bind("#playbackSeek", "change", (event) => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   const duration = Math.max(0, Number(ytPlayer.getDuration?.() || 0));
   if (!duration) return;
@@ -988,7 +1005,7 @@ setInterval(() => {
     }
   } else if (drift > 2.8) applyRemotePlayback(sharedPlayback);
 }, 3500);
-$("#openOnYoutubeBtn").addEventListener("click", () => {
+bind("#openOnYoutubeBtn", "click", () => {
   if (currentInstagramUrl) window.open(currentInstagramUrl, "_blank", "noopener,noreferrer");
   else if (currentPlaylistId) window.open(`https://www.youtube.com/playlist?list=${encodeURIComponent(currentPlaylistId)}`, "_blank", "noopener,noreferrer");
   else if (currentVideoId) window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(currentVideoId)}`, "_blank", "noopener,noreferrer");
@@ -1322,7 +1339,7 @@ function renderChat(messages) {
   });
   box.scrollTop = box.scrollHeight;
 }
-$("#chatForm").addEventListener("submit", async (event) => {
+bind("#chatForm", "submit", async (event) => {
   event.preventDefault();
   if (!activeRoomCode) return toast("Join a room before chatting");
   const textValue = $("#chatInput").value.trim().slice(0, 240);
@@ -1339,8 +1356,8 @@ $("#chatForm").addEventListener("submit", async (event) => {
   } catch (error) { toast(`Message was not sent: ${error.message}`); }
   finally { sendButton.disabled = false; }
 });
-$("#leaveRoomBtn").addEventListener("click", () => leaveRoom());
-$("#copyRoomCodeBtn").addEventListener("click", async () => {
+bind("#leaveRoomBtn", "click", () => leaveRoom());
+bind("#copyRoomCodeBtn", "click", async () => {
   try { await navigator.clipboard.writeText(activeRoomCode || ""); toast("Room code copied"); }
   catch { toast(`Room code: ${activeRoomCode}`); }
 });
@@ -1360,12 +1377,12 @@ function openRoomModal(mode) {
   setTimeout(() => (create ? $("#roomNameInput") : $("#roomCodeInput")).focus(), 20);
 }
 function closeRoomModal() { $("#roomModal").classList.add("hidden"); }
-$("#createRoomBtn").addEventListener("click", () => openRoomModal("create"));
-$("#joinRoomBtn").addEventListener("click", () => openRoomModal("join"));
-$("#roomJoinInline").addEventListener("click", () => openRoomModal("join"));
+bind("#createRoomBtn", "click", () => openRoomModal("create"));
+bind("#joinRoomBtn", "click", () => openRoomModal("join"));
+bind("#roomJoinInline", "click", () => openRoomModal("join"));
 $$("[data-close-modal]").forEach((button) => button.addEventListener("click", closeRoomModal));
-$("#roomModal").addEventListener("click", (event) => { if (event.target === $("#roomModal")) closeRoomModal(); });
-$("#roomModalForm").addEventListener("submit", async (event) => {
+bind("#roomModal", "click", (event) => { if (event.target === $("#roomModal")) closeRoomModal(); });
+bind("#roomModalForm", "submit", async (event) => {
   event.preventDefault();
   const button = $("#roomModalSubmit"); setBusy(button, true);
   try {
@@ -1385,7 +1402,7 @@ function scrollToSection(id) {
   $$(".category-chip").forEach((item) => item.classList.toggle("active", item.dataset.scrollTarget === id));
 }
 $$('[data-scroll-target]').forEach((button) => button.addEventListener("click", () => scrollToSection(button.dataset.scrollTarget)));
-$("#mobileCreateRoomBtn").addEventListener("click", () => openRoomModal("create"));
+bind("#mobileCreateRoomBtn", "click", () => openRoomModal("create"));
 
 function openPlayerSettings() {
   settingsReturnFocus = document.activeElement;
@@ -1416,10 +1433,10 @@ function closeAccountSheet() {
   accountReturnFocus?.focus?.();
   accountReturnFocus = null;
 }
-$("#playerSettingsBtn").addEventListener("click", openPlayerSettings);
-$("#closePlayerSettingsBtn").addEventListener("click", closePlayerSettings);
-$("#playerSettingsSheet").addEventListener("click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
-$("#playerFullscreenBtn").addEventListener("click", async () => {
+bind("#playerSettingsBtn", "click", openPlayerSettings);
+bind("#closePlayerSettingsBtn", "click", closePlayerSettings);
+bind("#playerSettingsSheet", "click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
+bind("#playerFullscreenBtn", "click", async () => {
   const playerCard = $("#playerCard");
   try {
     if (document.fullscreenElement) {
@@ -1451,15 +1468,15 @@ document.addEventListener("fullscreenchange", () => {
   }
 });
 window.addEventListener("resize", resizeYouTubePlayer, { passive: true });
-$("#closeAccountSheetBtn").addEventListener("click", closeAccountSheet);
-$("#accountSheet").addEventListener("click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
-$("#accountCopyUidBtn").addEventListener("click", async () => {
+bind("#closeAccountSheetBtn", "click", closeAccountSheet);
+bind("#accountSheet", "click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
+bind("#accountCopyUidBtn", "click", async () => {
   const uid = currentUser?.uid || "";
   if (!uid) return;
   try { await navigator.clipboard.writeText(uid); toast("Firebase UID copied"); }
   catch { toast(`UID: ${uid}`); }
 });
-$("#accountSignOutBtn").addEventListener("click", async () => { closeAccountSheet(); await handleSignOut(); });
+bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await handleSignOut(); });
 
 
 // Owner-only global allowlist management. New users register first, then share their UID.
@@ -1477,7 +1494,7 @@ async function listenOwnerMembers() {
     });
   }, (error) => setMessage("#ownerMessage", `Member list error: ${error.message}`, "error"));
 }
-$("#addMemberForm").addEventListener("submit", async (event) => {
+bind("#addMemberForm", "submit", async (event) => {
   event.preventDefault();
   if (!isOwner) return;
   const uid = $("#memberUidInput").value.trim();
@@ -1499,7 +1516,7 @@ window.addEventListener("beforeinstallprompt", (event) => {
   deferredInstallPrompt = event;
   $("#installAppBtn").classList.remove("hidden");
 });
-$("#installAppBtn").addEventListener("click", async () => {
+bind("#installAppBtn", "click", async () => {
   if (!deferredInstallPrompt) return toast("Open the browser menu and choose Install app or Add to Home screen");
   deferredInstallPrompt.prompt();
   await deferredInstallPrompt.userChoice;
