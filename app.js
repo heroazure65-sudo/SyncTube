@@ -113,7 +113,8 @@ function importIncomingShare() {
     toast("YouTube playlist received and shared with the room");
     return;
   }
-  appendVideoToSharedQueue(resource.videoId);
+  if (resource.kind === "instagram") setSharedInstagram(resource.url);
+  else appendVideoToSharedQueue(resource.videoId);
 }
 
 
@@ -770,9 +771,12 @@ $("#playbackSeek").addEventListener("change", (event) => {
 });
 setInterval(syncHostPlaybackControls, 1000);
 function onPlayerError(event) {
-  const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open SyncTube directly in Chrome (not inside another app), then reload. If it still fails, send the error code to the host." };
+  const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open the preview directly in Chrome, not inside another app, then reload." };
   toast(messages[event.data] || `YouTube player error (${event.data}).`);
   setPlayerState("unavailable");
+  showPlayerEmpty(true);
+  $("#playerEmpty strong").textContent = "This video could not be played";
+  $("#playerEmpty span").textContent = messages[event.data] || `YouTube error ${event.data}. Try another public video.`;
 }
 function setSharedVideo(video) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
