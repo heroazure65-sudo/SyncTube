@@ -69,6 +69,18 @@ jobs:
               raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
           print(f"Checked {len(parser.ids)} unique HTML IDs.")
           PY
+      - name: Check pending display-name onboarding is wired
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          app = Path("app.js").read_text(encoding="utf-8")
+          for element_id in ("pendingProfileForm", "pendingDisplayNameInput", "savePendingProfileBtn"):
+              assert f'id="{element_id}"' in html, f"Missing onboarding element: {element_id}"
+          assert '$("#pendingProfileForm").addEventListener("submit"' in app, "Pending profile form has no submit handler."
+          assert "updateProfile(currentUser, { displayName })" in app, "Display name is not saved to Firebase Authentication."
+          print("Pending display-name form and Firebase Auth update are connected.")
+          PY
       - name: Validate Firebase presence-session rules
         run: |
           python3 - <<'PY'
