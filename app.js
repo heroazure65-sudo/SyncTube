@@ -3,7 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, updateProfile, signOut,
-  GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult
+  GoogleAuthProvider, signInWithPopup
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   getDatabase, ref, get, set, update, push, onValue, query,
@@ -380,39 +380,27 @@ bind("#authForm", "submit", async (event) => {
   } finally { setBusy(button, false); }
 });
 
-// Google sign-in: use redirect on mobile (more reliable in Android browsers/WebViews)
-// and popup on desktop. Redirect completion is handled after the page returns.
+// Google sign-in follows the proven live-site flow: Firebase popup on all browsers.
+// Keep the newer defensive event binding and visible error reporting.
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
-if (auth) getRedirectResult(auth).catch((error) => {
-  const friendly = ({
-    "auth/unauthorized-domain": "This website domain is not authorised in Firebase Authentication settings.",
-    "auth/account-exists-with-different-credential": "An account already exists with this email. Sign in using its original method.",
-    "auth/network-request-failed": "Network error. Check your internet connection."
-  })[error.code] || error.message || "Google sign-in could not be completed.";
-  setMessage("#authMessage", friendly, "error");
-});
 bind("#googleSignInBtn", "click", async () => {
-  if (!auth) return setMessage("#authMessage", "Firebase is not configured. Please contact the SyncTube owner.", "error");
+  if (!auth) return setMessage("#authMessage", "Firebase is not configured yet. See README.md.", "error");
   const button = $("#googleSignInBtn");
-  setBusy(button, true, "Opening Google…");
+  setBusy(button, true, "Connecting to Google…");
   try {
-    const mobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (mobileBrowser) {
-      await signInWithRedirect(auth, googleProvider);
-      return;
-    }
     await signInWithPopup(auth, googleProvider);
   } catch (error) {
     const friendly = ({
-      "auth/popup-closed-by-user": "Google sign-in was closed before it finished. Tap Continue with Google to try again.",
-      "auth/popup-blocked": "Your browser blocked the sign-in popup. Please allow pop-ups or try Chrome.",
+      "auth/popup-closed-by-user": "Google sign-in was closed before it finished.",
+      "auth/popup-blocked": "Your browser blocked the Google sign-in window. Allow pop-ups and try again.",
       "auth/unauthorized-domain": "This website domain is not authorised in Firebase Authentication settings.",
       "auth/account-exists-with-different-credential": "An account already exists with this email. Sign in using its original method.",
       "auth/network-request-failed": "Network error. Check your internet connection.",
       "auth/operation-not-allowed": "Google sign-in is disabled in Firebase Authentication → Sign-in method."
-    })[error.code] || error.message || "Google sign-in failed. Please try again.";
+    })[error.code] || error.message || "Google sign-in failed.";
     setMessage("#authMessage", friendly, "error");
+  } finally {
     setBusy(button, false);
   }
 });
