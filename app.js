@@ -11,7 +11,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const $ = (selector) => document.querySelector(selector);
-const $ = (selector) => [...document.querySelectorAll(selector)];
+const $$ = (selector) => [...document.querySelectorAll(selector)];
 // Bind defensively: one missing optional control must never abort the entire app module.
 function bind(selector, eventName, handler, options) {
   const element = $(selector);
