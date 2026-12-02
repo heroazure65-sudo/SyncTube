@@ -12,6 +12,8 @@ on:
       - "sw.js"
       - "manifest.webmanifest"
       - "firebase.json"
+      - ".firebaserc"
+      - "functions/**"
       - ".github/workflows/synctube-static-checks.yml"
   push:
     branches: [main]
@@ -24,6 +26,8 @@ on:
       - "sw.js"
       - "manifest.webmanifest"
       - "firebase.json"
+      - ".firebaserc"
+      - "functions/**"
       - ".github/workflows/synctube-static-checks.yml"
 
 # Keep only the newest validation for a PR/ref. A newer commit cancels stale checks.
@@ -46,6 +50,7 @@ jobs:
         run: |
           node --check app.js
           node --check sw.js
+          node --check functions/index.js
       - name: Check HTML IDs are unique
         run: |
           python3 - <<'PY'
@@ -81,21 +86,43 @@ jobs:
           assert "updateProfile(currentUser, { displayName })" in app, "Display name is not saved to Firebase Authentication."
           print("Pending display-name form and Firebase Auth update are connected.")
           PY
-      - name: Validate Firebase presence-session rules
+      - name: Validate room access, playback and lifecycle rules
         run: |
           python3 - <<'PY'
           import json
-          with open("database.rules.json", encoding="utf-8") as source:
-              rules = json.load(source)["rules"]
-          presence = rules["rooms"]["$roomCode"]["presence"]["$uid"]
-          assert "$sessionId" in presence, "Presence rules must validate per-tab session children."
-          assert ".validate" not in presence, "Legacy flat presence validation conflicts with per-tab sessions."
-          assert ".validate" in presence["$sessionId"], "Presence session validation is missing."
-          playback_state = rules["rooms"]["$roomCode"]["playback"]["state"][".validate"]
-          assert "embedded" in playback_state, "Playback rules must allow the Instagram embedded state."
-          participants = rules["rooms"]["$roomCode"]["participants"]["$uid"]
-          participant_write = participants[".write"]
-          assert "auth.uid === $uid" in participant_write, "Members must only change their own participant record."
-          assert "!newData.exists()" in participant_write, "Members must be allowed to leave their own room."
-          print("Firebase presence and participant rules match the app's per-tab and leave-room flows.")
+          from pathlib import Path
+
+          rules = json.loads(Path("database.rules.json").read_text(encoding="utf-8"))["rules"]
+          rooms = rules["rooms"]["$roomId"]
+          assert rooms[".read"] == "false", "Room root must not expose private access data."
+          assert ".read" in rooms["meta"], "Room metadata needs visibility-aware read rules."
+          assert ".read" in rooms["participants"], "Participants need participant-scoped reads."
+          assert ".read" in rooms["playback"], "Playback needs participant-scoped reads."
+          assert ".read" in rooms["chat"], "Chat needs participant-scoped reads."
+          assert ".read" in rooms["presence"], "Presence needs participant-scoped reads."
+          assert ".read" in rooms["ownerPresence"], "Owner presence needs participant-scoped reads."
+          assert ".read" in rooms["access"], "The owner needs a private-access directory read."
+          assert "ownerUid" in rooms["access"][".read"], "Private access list must be owner-only."
+          participant = rooms["participants"]["$uid"][".write"]
+          assert "auth.uid === $uid" in participant, "A member may only add their own participant record."
+          assert "!newData.exists()" in participant, "A member must be able to leave their room."
+          assert "visibility" in participant and "access" in participant, "Joining must be gated by public visibility or an explicit private invite."
+          playback = rooms["playback"]
+          assert "provider" in playback[".validate"], "Playback provider must be validated."
+          assert "instagramUrl" in playback[".validate"], "Instagram URL must be validated."
+          assert "embedded" in playback["state"][".validate"], "Instagram embedded state is missing."
+          assert "$other" in playback and playback["$other"][".validate"] == "false", "Unknown playback fields must remain rejected."
+          assert "publicRooms" in rules and "memberRooms" in rules, "Public/private directory indexes are missing."
+          assert "auth !== null" in rules["publicRooms"][".read"], "Public directory must require sign-in."
+
+          presence = rooms["presence"]["$uid"]
+          assert "$sessionId" in presence and ".validate" not in presence, "Presence must use one validated child per tab."
+
+          function = Path("functions/index.js").read_text(encoding="utf-8")
+          assert "onValueDeleted" in function, "Owner-presence deletion trigger is missing."
+          assert "wait(10_000)" in function, "The owner grace period must be exactly 10 seconds."
+          assert ".transaction(" in function, "Owner return must be checked atomically before room closure."
+          assert "db.ref().update(updates)" in function, "Directory indexes must be removed during shutdown."
+          assert function.count(".transaction(") + function.count(".update(") <= 2, "The 10-second cleanup must not exceed two RTDB writes."
+          print("Room visibility, private access, media validation and 10-second shutdown checks passed.")
           PY
