@@ -121,7 +121,8 @@
             ".read": "auth !== null && (auth.uid === $uid || root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid)",
             ".write": "auth !== null && root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid",
             ".validate": "newData.val() === true"
-          }
+          },
+          ".read": "auth !== null && root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid"
         },
         "participants": {
           "$uid": {
