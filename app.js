@@ -7,7 +7,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   getDatabase, ref, get, set, update, push, onValue, query,
-  limitToLast, onDisconnect, remove, serverTimestamp
+  limitToLast, onDisconnect, remove, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -28,7 +28,11 @@ let app = null, auth = null, db = null, currentUser = null, memberProfile = null
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
-let activePresenceRef = null, activePresenceRoomCode = null, roomActionBusy = false, lastChatSentAt = 0;
+let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
+let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
+let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
+let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
+let roomActionBusy = false, lastChatSentAt = 0;
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
 
@@ -185,7 +189,7 @@ function setupAppScreens() {
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
 
   const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
-  const explore = makeAppView("explore", "Explore", "Find your next watch party or bring a link into SyncTube.");
+  const explore = makeAppView("explore", "New rooms", "Find a public watch party hosted by an approved SyncTube member.");
   const rooms = makeAppView("rooms", "My rooms", "Your watch parties and invitations, all in one place.");
   const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
   const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
@@ -236,12 +240,14 @@ function setupAppScreens() {
   gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Choose public discovery or invite-only access. Friends need approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
   home.append(welcome, homeActions, gettingStarted, importCard);
 
-  const exploreCard = document.createElement("section");
-  exploreCard.className = "feature-card explore-empty";
-  exploreCard.innerHTML = '<div class="feature-card-icon">⌕</div><h2>Bring your next watch party here</h2><p>Public rooms will appear here when the room directory and access rules are connected. Private rooms never appear in discovery.</p><button class="btn btn-primary" id="exploreJoinRoomBtn" type="button">Join with invite code</button>';
-  explore.append(exploreCard);
-
-  rooms.append(roomPanel);
+  const publicRoomsCard = document.createElement("section");
+  publicRoomsCard.className = "feature-card room-directory-section";
+  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">OPEN WATCH PARTIES</span><h2>Public rooms</h2><p>Browse rooms created by approved SyncTube members.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
+  explore.append(publicRoomsCard);
+  const privateRoomsCard = document.createElement("section");
+  privateRoomsCard.className = "feature-card room-directory-section";
+  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR WATCH PARTIES</span><h2>Your rooms and invitations</h2><p>Public rooms you have joined and private rooms shared with your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Older room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
+  rooms.append(privateRoomsCard, roomPanel);
   watchView.append(playerCard);
   if (playlistForm) library.append(playlistForm);
   library.append(bulkBuilder, queuePanel, footer);
@@ -292,10 +298,11 @@ function setupAppScreens() {
   workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, admin, more);
   setupThemeControl();
   bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#homeJoinRoomBtn", "click", () => openRoomModal("join"));
+  bind("#homeJoinRoomBtn", "click", () => navigateAppView("explore"));
   bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
   bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
-  bind("#exploreJoinRoomBtn", "click", () => navigateAppView("rooms"));
+  bind("#exploreJoinRoomBtn", "click", () => navigateAppView("explore"));
+  bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
   bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
@@ -502,6 +509,12 @@ if (auth) onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   if (!user) {
     cleanupRoomListeners();
+    clearOwnerOfflineTimer();
+    if (publicRoomsUnsub) { publicRoomsUnsub(); publicRoomsUnsub = null; }
+    if (privateRoomsUnsub) { privateRoomsUnsub(); privateRoomsUnsub = null; }
+    if (memberDirectoryUnsub) { memberDirectoryUnsub(); memberDirectoryUnsub = null; }
+    latestPublicRooms = {}; latestPrivateRooms = {}; latestMemberDirectory = {}; latestOwnerPresence = {}; latestPrivateRoomAccess = {};
+    activeOwnerPresenceRef = null; activeOwnerPresenceRoomCode = null;
     if (ownerMembersUnsub) { ownerMembersUnsub(); ownerMembersUnsub = null; }
     if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
     if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
@@ -562,11 +575,294 @@ async function openApp() {
   if (adminNav) adminNav.hidden = !isOwner;
   if (adminMoreLink) adminMoreLink.hidden = !isOwner;
   if (isOwner) listenOwnerMembers();
+  listenRoomDirectoryAndMembers();
   updateHostControls();
   setRoomControlsBusy(true);
   try { await restoreSavedRoom(); }
   finally { setRoomControlsBusy(false); }
   processIncomingShare();
+}
+
+
+function listenRoomDirectory() {
+  if (!currentUser) return;
+  if (publicRoomsUnsub) publicRoomsUnsub();
+  if (privateRoomsUnsub) privateRoomsUnsub();
+  publicRoomsUnsub = onValue(ref(db, "publicRooms"), (snapshot) => {
+    latestPublicRooms = snapshot.val() || {};
+    renderRoomDirectory();
+  }, (error) => {
+    console.warn("Public room directory unavailable", error);
+    const list = $("#publicRoomList");
+    if (list) list.textContent = "Public rooms could not be loaded. Check your connection and room rules.";
+  });
+  privateRoomsUnsub = onValue(ref(db, `memberRooms/${currentUser.uid}`), (snapshot) => {
+    latestPrivateRooms = snapshot.val() || {};
+    renderRoomDirectory();
+  }, (error) => {
+    console.warn("Your rooms could not be loaded", error);
+    const list = $("#privateRoomList");
+    if (list) list.textContent = "Your rooms and invitations could not be loaded.";
+  });
+}
+function listenMemberDirectory() {
+  if (!currentUser) return;
+  if (memberDirectoryUnsub) memberDirectoryUnsub();
+  memberDirectoryUnsub = onValue(ref(db, "memberDirectory"), (snapshot) => {
+    latestMemberDirectory = snapshot.val() || {};
+    renderPrivateInvitePickers();
+    renderPrivateRoomAccess(latestPrivateRoomAccess);
+  }, (error) => {
+    console.warn("Approved member directory unavailable", error);
+    const picker = $("#privateInvitePicker");
+    if (picker) picker.textContent = "Approved accounts could not be loaded.";
+  });
+}
+async function ensureMemberDirectoryEntry() {
+  if (!currentUser || !activeMember()) return;
+  const displayName = boundedText(userName(), 32, "Member");
+  const profileRef = ref(db, `memberDirectory/${currentUser.uid}`);
+  try {
+    const snapshot = await get(profileRef);
+    if (snapshot.val()?.displayName !== displayName) {
+      await set(profileRef, { displayName, updatedAt: serverTimestamp() });
+    }
+  } catch (error) {
+    console.warn("Could not refresh approved member profile", error);
+  }
+}
+function renderPrivateInvitePickers() {
+  const directory = Object.entries(latestMemberDirectory || {})
+    .filter(([uid, member]) => uid !== currentUser?.uid && member && typeof member.displayName === "string")
+    .sort((a, b) => a[1].displayName.localeCompare(b[1].displayName));
+  const picker = $("#privateInvitePicker");
+  if (picker) {
+    picker.replaceChildren();
+    if (!directory.length) {
+      const empty = document.createElement("p");
+      empty.className = "directory-empty";
+      empty.textContent = "No other approved accounts are available yet.";
+      picker.append(empty);
+    } else {
+      directory.slice(0, 100).forEach(([uid, member]) => {
+        const label = document.createElement("label");
+        label.className = "invite-person";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = uid;
+        const name = document.createElement("span");
+        name.textContent = member.displayName;
+        label.append(input, name);
+        picker.append(label);
+      });
+    }
+  }
+  const select = $("#roomAccessMemberSelect");
+  if (select) {
+    const previous = select.value;
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Choose an approved account";
+    select.append(placeholder);
+    directory.forEach(([uid, member]) => {
+      const option = document.createElement("option");
+      option.value = uid;
+      option.textContent = member.displayName;
+      select.append(option);
+    });
+    if (directory.some(([uid]) => uid === previous)) select.value = previous;
+  }
+}
+function listenRoomDirectoryAndMembers() {
+  listenRoomDirectory();
+  listenMemberDirectory();
+  void ensureMemberDirectoryEntry();
+}
+function makeRoomDirectoryCard(room, visibility) {
+  const card = document.createElement("article");
+  card.className = "room-directory-card";
+  const head = document.createElement("div");
+  head.className = "room-directory-card-head";
+  const titleWrap = document.createElement("div");
+  const title = document.createElement("h3");
+  title.textContent = boundedText(room.name, 40, "Watch room");
+  const owner = document.createElement("p");
+  owner.textContent = `Hosted by ${boundedText(room.ownerName, 32, "SyncTube member")}`;
+  titleWrap.append(title, owner);
+  const tag = document.createElement("span");
+  tag.className = "room-privacy-tag";
+  tag.textContent = visibility === "public" ? "PUBLIC" : "PRIVATE";
+  head.append(titleWrap, tag);
+  const join = document.createElement("button");
+  join.type = "button";
+  join.className = "btn btn-primary btn-small";
+  const alreadyInside = activeRoomCode === room.roomId;
+  join.textContent = alreadyInside ? "You're here" : "Open room";
+  join.disabled = alreadyInside;
+  join.addEventListener("click", async () => {
+    if (!room.roomId) return;
+    join.disabled = true;
+    const oldLabel = join.textContent;
+    join.textContent = "Opening…";
+    try {
+      await joinRoom(room.roomId);
+    } catch (error) {
+      if (/closed|no longer available|not found/i.test(error.message || "")) {
+        try { await remove(ref(db, `memberRooms/${currentUser.uid}/${room.roomId}`)); } catch {}
+      }
+      toast(error.message || "Could not open this room.");
+      join.disabled = false;
+      join.textContent = oldLabel;
+    }
+  });
+  card.append(head, join);
+  return card;
+}
+function renderRoomDirectory() {
+  const publicList = $("#publicRoomList");
+  const privateList = $("#privateRoomList");
+  if (publicList) {
+    publicList.replaceChildren();
+    const rooms = Object.values(latestPublicRooms || {})
+      .filter((room) => room && room.visibility === "public" && room.roomId)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "directory-empty";
+      empty.textContent = "No public rooms are live right now. Create one and start a watch party.";
+      publicList.append(empty);
+    } else rooms.forEach((room) => publicList.append(makeRoomDirectoryCard(room, "public")));
+  }
+  if (privateList) {
+    privateList.replaceChildren();
+    const rooms = Object.values(latestPrivateRooms || {})
+      .filter((room) => room && (room.visibility === "private" || room.visibility === "public") && room.roomId)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "directory-empty";
+      empty.textContent = "Your rooms and private invitations will appear here.";
+      privateList.append(empty);
+    } else rooms.forEach((room) => privateList.append(makeRoomDirectoryCard(room, room.visibility === "private" ? "private" : "public")));
+  }
+}
+function renderPrivateRoomAccess(access) {
+  latestPrivateRoomAccess = access || {};
+  const list = $("#roomAccessList");
+  if (!list) return;
+  list.replaceChildren();
+  const uids = Object.keys(latestPrivateRoomAccess);
+  if (!uids.length) {
+    const empty = document.createElement("span");
+    empty.className = "room-access-person";
+    empty.textContent = "No invited accounts yet";
+    list.append(empty);
+    return;
+  }
+  uids.slice(0, 30).forEach((uid) => {
+    const item = document.createElement("span");
+    item.className = "room-access-person";
+    item.textContent = uid === currentUser?.uid ? "You (owner)" : (latestMemberDirectory?.[uid]?.displayName || "Approved member");
+    list.append(item);
+  });
+}
+async function addPrivateRoomMember(uidValue) {
+  if (!canHostEditRoom() || roomMeta?.visibility !== "private") throw new Error("Only the owner can manage a private room.");
+  const uid = String(uidValue || "").trim();
+  if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid)) throw new Error("Choose an approved SyncTube account.");
+  if (uid === currentUser.uid) throw new Error("You already own this room.");
+  if (!latestMemberDirectory?.[uid]) throw new Error("That account is not in the approved member directory.");
+  const entry = roomDirectoryEntry(activeRoomCode, roomMeta);
+  await set(ref(db, `rooms/${activeRoomCode}/access/${uid}`), true);
+  try { await set(ref(db, `memberRooms/${uid}/${activeRoomCode}`), entry); }
+  catch (error) {
+    try { await remove(ref(db, `rooms/${activeRoomCode}/access/${uid}`)); } catch {}
+    throw error;
+  }
+}
+function roomDirectoryEntry(roomId, meta) {
+  return {
+    roomId, name: boundedText(meta?.name, 40, "Watch room"),
+    ownerUid: meta?.ownerUid || "", ownerName: boundedText(meta?.ownerName, 32, "SyncTube member"),
+    createdAt: Number(meta?.createdAt) || Date.now(),
+    visibility: meta?.visibility === "public" ? "public" : "private"
+  };
+}
+function clearOwnerOfflineTimer(hideDialog = true) {
+  if (ownerOfflineTimer) { clearInterval(ownerOfflineTimer); ownerOfflineTimer = null; }
+  ownerOfflineRoomCode = null;
+  ownerOfflineStartAt = 0;
+  if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
+}
+function currentMediaShareLink() {
+  const playback = sharedPlayback || {};
+  if (playback.provider === "instagram" && playback.instagramUrl) return { url: playback.instagramUrl, label: "Open the last shared Instagram post" };
+  const queue = splitSafeQueue(playback.queueIds);
+  const queuedVideo = queue[Math.max(0, Math.min(queue.length - 1, Number(playback.playlistIndex) || 0))] || "";
+  const videoId = safeVideoId(playback.videoId || "") || safeVideoId(queuedVideo);
+  if (videoId) return { url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, label: "Open the last shared YouTube video" };
+  if (playback.playlistId) return { url: `https://www.youtube.com/playlist?list=${encodeURIComponent(playback.playlistId)}`, label: "Open the last shared YouTube playlist" };
+  return null;
+}
+function startOwnerOfflineCountdown(roomCode) {
+  if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || ownerOfflineTimer || !roomMeta?.ownerOfflineAt) return;
+  ownerOfflineRoomCode = roomCode;
+  const startAt = Number(roomMeta.ownerOfflineAt);
+  const remaining = () => Math.max(0, 10 - Math.floor(((Date.now() + serverTimeOffset) - startAt) / 1000));
+  const seconds = $("#ownerLeftSeconds"), status = $("#ownerLeftStatus");
+  const link = $("#ownerLeftMediaLink"), noMedia = $("#ownerLeftNoMedia");
+  const media = currentMediaShareLink();
+  if (media) {
+    link.href = media.url; link.textContent = `${media.label} ↗`;
+    link.classList.remove("hidden"); noMedia.classList.add("hidden");
+  } else { link.classList.add("hidden"); noMedia.classList.remove("hidden"); }
+  seconds.textContent = String(remaining());
+  status.textContent = "Waiting 10 seconds in case the owner reconnects…";
+  $("#ownerLeftModal").classList.remove("hidden");
+  ownerOfflineTimer = window.setInterval(async () => {
+    if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) {
+      clearOwnerOfflineTimer(); return;
+    }
+    const left = remaining(); seconds.textContent = String(left);
+    if (left > 0) return;
+    clearInterval(ownerOfflineTimer); ownerOfflineTimer = null;
+    status.textContent = "Closing this room…";
+    try {
+      const result = await runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
+        const now = Date.now() + serverTimeOffset;
+        if (!current || current.status !== "active" || !Number(current.ownerOfflineAt) || now - Number(current.ownerOfflineAt) < 10000) return;
+        return { ...current, status: "closed", closedAt: now };
+      });
+      if (result.committed) {
+        const cleanup = {};
+        if (roomMeta?.visibility === "public") cleanup[`publicRooms/${roomCode}`] = null;
+        cleanup[`memberRooms/${currentUser.uid}/${roomCode}`] = null;
+        await update(ref(db), cleanup);
+        status.textContent = "The owner did not return. This room has closed.";
+      } else status.textContent = "The room is no longer active.";
+    } catch (error) {
+      console.warn("Could not close owner-offline room", error);
+      status.textContent = "The room could not be closed automatically. Leave the room and report this issue.";
+    }
+  }, 1000);
+}
+function syncOwnerOfflineState(roomCode) {
+  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status === "closed") return;
+  const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
+  if (roomIsHost() || ownerOnline) { if (ownerOfflineTimer) clearOwnerOfflineTimer(); return; }
+  if (Number(roomMeta.ownerOfflineAt) > 0) { startOwnerOfflineCountdown(roomCode); return; }
+  if (ownerOfflineStartAt) return;
+  ownerOfflineStartAt = Date.now() + serverTimeOffset;
+  runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
+    if (!current || current.status !== "active" || current.ownerOfflineAt) return;
+    if (Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
+    return { ...current, ownerOfflineAt: Date.now() + serverTimeOffset };
+  }).then((result) => {
+    if (!activeRoomCode || activeRoomCode !== roomCode) return;
+    ownerOfflineStartAt = 0;
+    if (result.committed) { roomMeta = result.snapshot.val(); startOwnerOfflineCountdown(roomCode); }
+  }).catch((error) => { ownerOfflineStartAt = 0; console.warn("Could not record owner-offline time", error); });
 }
 
 // Import a YouTube playlist directly. No YouTube Data API key or search quota is used.
@@ -1136,6 +1432,7 @@ function cleanupRoomListeners() {
   roomUnsubs = [];
 }
 function resetRoomUi() {
+  clearOwnerOfflineTimer();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null;
   latestParticipants = {}; latestPresence = {};
@@ -1160,26 +1457,37 @@ function resetRoomUi() {
   $("#roomPeople").replaceChildren();
   $("#chatMessages").replaceChildren();
   updateHostControls();
+  renderRoomDirectory();
   showQueueMessage("No shared playlist yet", "Create or join a room to start watching together.");
 }
 async function removePresenceSession(code) {
-  if (!activePresenceRef || activePresenceRoomCode !== code) return;
-  const presenceRef = activePresenceRef;
-  try { await onDisconnect(presenceRef).cancel(); } catch { /* connection may already be closing */ }
-  try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
-  activePresenceRef = null;
-  activePresenceRoomCode = null;
+  if (activeOwnerPresenceRef && activeOwnerPresenceRoomCode === code) {
+    const ownerRef = activeOwnerPresenceRef;
+    try { await onDisconnect(ownerRef).cancel(); } catch { /* the socket may already be closing */ }
+    try { await remove(ownerRef); } catch { /* onDisconnect is the fallback */ }
+    activeOwnerPresenceRef = null;
+    activeOwnerPresenceRoomCode = null;
+  }
+  if (activePresenceRef && activePresenceRoomCode === code) {
+    const presenceRef = activePresenceRef;
+    try { await onDisconnect(presenceRef).cancel(); } catch { /* connection may already be closing */ }
+    try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
+    activePresenceRef = null;
+    activePresenceRoomCode = null;
+  }
 }
 function handleRoomListenerError(code, error) {
   console.warn("SyncTube room listener error", error);
   if (activeRoomCode !== code) return;
   if (String(error?.code || "").toUpperCase().includes("PERMISSION_DENIED")) {
+    const ownerLeftClosure = ownerOfflineRoomCode === code;
     clearLastRoom();
     cleanupRoomListeners();
+    clearOwnerOfflineTimer();
     void removePresenceSession(code).finally(async () => {
       try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* access may already be revoked */ }
       if (activeRoomCode === code) resetRoomUi();
-      toast("Your access to this room has ended. Ask the host for a new invite if needed.");
+      toast(ownerLeftClosure ? "The room closed because its owner left." : "Your access to this room has ended.");
     });
   } else {
     toast(`Room connection issue: ${error?.message || "Check your connection."}`);
@@ -1188,30 +1496,50 @@ function handleRoomListenerError(code, error) {
 async function enterRoom(code) {
   cleanupRoomListeners();
   sharedPlayback = null;
+  latestOwnerPresence = {};
   const base = `rooms/${code}`;
   const metaSnap = await get(ref(db, `${base}/meta`));
   const nextRoomMeta = metaSnap.val() || null;
-  if (!nextRoomMeta) throw new Error("This room no longer exists.");
+  if (!nextRoomMeta || (nextRoomMeta.status && nextRoomMeta.status !== "active")) throw new Error("This room has closed or is no longer available.");
 
-  // A separate presence session per tab prevents one tab's disconnect from marking
-  // another open tab as offline.
+  // A session per tab means closing one tab does not mark another as offline.
   const sessionKey = push(ref(db, `${base}/presence/${currentUser.uid}`)).key;
   if (!sessionKey) throw new Error("Could not create a presence session. Try again.");
   const presenceRef = ref(db, `${base}/presence/${currentUser.uid}/${sessionKey}`);
   activePresenceRef = presenceRef;
   activePresenceRoomCode = code;
-  // Register disconnect cleanup before publishing this session as online.
   await onDisconnect(presenceRef).remove();
   await set(presenceRef, { name: userName(), online: true, seenAt: serverTimestamp() });
+
+  // Clear an expired marker before this owner publishes a fresh presence session.
+  if (nextRoomMeta.ownerUid === currentUser.uid) {
+    await runTransaction(ref(db, `${base}/meta`), (current) => {
+      if (!current || current.ownerUid !== currentUser.uid || current.status !== "active" || !current.ownerOfflineAt) return current;
+      const next = { ...current }; delete next.ownerOfflineAt; return next;
+    });
+    const ownerRef = ref(db, `${base}/ownerPresence/${sessionKey}`);
+    activeOwnerPresenceRef = ownerRef;
+    activeOwnerPresenceRoomCode = code;
+    await onDisconnect(ownerRef).remove();
+    await set(ownerRef, { online: true, seenAt: serverTimestamp() });
+  }
 
   activeRoomCode = code;
   roomMeta = nextRoomMeta;
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
+    if (!roomMeta || roomMeta.status === "closed") {
+      const ownerLeftClosure = ownerOfflineRoomCode === code || Boolean(roomMeta?.closedAt);
+      clearLastRoom(); cleanupRoomListeners(); clearOwnerOfflineTimer();
+      if (activeRoomCode === code) resetRoomUi();
+      toast(ownerLeftClosure ? "The owner did not return. This room has closed." : "This room is no longer available.");
+      return;
+    }
     renderRoomMeta();
+    if (!roomIsHost() && !Object.values(latestOwnerPresence || {}).some((session) => session && session.online === true)) syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
 
-  // Wait for the first playback snapshot so a shared-link import cannot overwrite the queue mid-load.
+  // Wait for the first playback snapshot before applying room state.
   await new Promise((resolve, reject) => {
     let initialSnapshot = true;
     let timeoutId = window.setTimeout(() => {
@@ -1239,98 +1567,189 @@ async function enterRoom(code) {
     });
     roomUnsubs.push(unsubscribe);
   });
+
   roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/ownerPresence`), (snap) => {
+    latestOwnerPresence = snap.val() || {};
+    syncOwnerOfflineState(code);
+  }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  if (roomIsHost() && nextRoomMeta.visibility === "private") {
+    roomUnsubs.push(onValue(ref(db, `${base}/access`), (snap) => renderPrivateRoomAccess(snap.val() || {}), (error) => toast(`Private room access could not be loaded: ${error.message}`)));
+  }
+
   renderRoomMeta();
   updateHostControls();
   $("#roomEmpty").classList.add("hidden");
   $("#roomActive").classList.remove("hidden");
   updateRoomPageAvailability();
+  renderRoomDirectory();
   $("#roomChip").classList.add("active");
-  $("#roomChipText").textContent = `Room ${code}`;
+  $("#roomChipText").textContent = nextRoomMeta.visibility === "public" ? "Public room" : "Private room";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
+  $("#roomFootPrivacy").textContent = nextRoomMeta.visibility === "public" ? "Anyone signed in can join" : "Only invited accounts can join";
   if (playerReady && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
   saveLastRoom(code);
   importIncomingShare();
-  navigateAppView("rooms");
-  toast(`Joined room ${code}`);
+  toast(`Joined ${nextRoomMeta.visibility} room`);
 }
-async function createRoom(name) {
-  if (!activeMember()) throw new Error("Your account is not approved.");
+
+
+async function createRoom(name, visibility = "private", invitedUids = []) {
+  if (!activeMember()) throw new Error("Sign in before creating a room.");
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-  roomActionBusy = true; setRoomControlsBusy(true);
-  let code = "", metaCreated = false, participantAdded = false;
+
+  const roomVisibility = visibility === "public" ? "public" : "private";
+  const roomName = String(name || "The Watch Lounge").trim().replace(/\s+/g, " ").slice(0, 40) || "The Watch Lounge";
+  const inviteIds = roomVisibility === "private"
+    ? [...new Set(invitedUids.map((uid) => String(uid).trim()).filter(Boolean))].filter((uid) => uid !== currentUser.uid)
+    : [];
+
+  if (inviteIds.length > 30) throw new Error("A private room can start with up to 30 invited accounts.");
+  for (const uid of inviteIds) {
+    if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid)) {
+      throw new Error("One of the private account UIDs is not valid. Paste one Firebase UID per line.");
+    }
+  }
+
+  roomActionBusy = true;
+  setRoomControlsBusy(true);
+  const code = makeRoomCode(); // Internal room identifier; never displayed or shared as a join code.
+  let metaCreated = false;
+  let participantAdded = false;
+  let playbackCreated = false;
+  const accessAdded = [];
+  const indexAdded = [];
+  const createdAt = Date.now();
+  const entry = {
+    roomId: code,
+    name: roomName,
+    ownerUid: currentUser.uid,
+    ownerName: userName(),
+    createdAt,
+    visibility: roomVisibility
+  };
+
   try {
     if (activeRoomCode) await leaveRoom(false);
-    for (let attempt = 0; attempt < 8; attempt++) {
-      code = makeRoomCode();
-      const existing = await get(ref(db, `rooms/${code}/meta`));
-      if (!existing.exists()) break;
-      code = "";
-    }
-    if (!code) throw new Error("Could not reserve a room code. Try again.");
-    const safeRoomName = String(name || "The Watch Lounge").trim().slice(0, 40) || "The Watch Lounge";
-    await set(ref(db, `rooms/${code}/meta`), { ownerUid: currentUser.uid, name: safeRoomName, createdAt: serverTimestamp() });
+
+    await set(ref(db, `rooms/${code}/meta`), {
+      ownerUid: currentUser.uid,
+      ownerName: userName(),
+      name: roomName,
+      createdAt: serverTimestamp(),
+      visibility: roomVisibility,
+      status: "active"
+    });
     metaCreated = true;
+
+    await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), entry);
+    indexAdded.push(currentUser.uid);
+
+    if (roomVisibility === "private") {
+      for (const uid of inviteIds) {
+        await set(ref(db, `rooms/${code}/access/${uid}`), true);
+        accessAdded.push(uid);
+        await set(ref(db, `memberRooms/${uid}/${code}`), entry);
+        indexAdded.push(uid);
+      }
+    }
+
     await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
-    await set(ref(db, `rooms/${code}/playback`), { videoId: "", videoTitle: "", channelTitle: "", playlistId: "", queueIds: "", playlistIndex: 0, state: "paused", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid });
-    await enterRoom(code);
-  } catch (error) {
-    if (code) {
-      cleanupRoomListeners();
-      await removePresenceSession(code);
-      if (metaCreated) {
-        // Playback deletion is owner-only and also requires the host to remain a
-        // participant, so remove it before removing the participant record.
-        try { await remove(ref(db, `rooms/${code}/playback`)); } catch { /* playback may not have been created */ }
-      }
-      if (participantAdded) { try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* report original failure */ } }
-      if (metaCreated) {
-        try { await remove(ref(db, `rooms/${code}/meta`)); } catch { /* owner cleanup may be blocked by stale rules */ }
-      }
-      if (activeRoomCode === code) resetRoomUi();
+
+    await set(ref(db, `rooms/${code}/playback`), {
+      provider: "youtube",
+      videoId: "",
+      videoTitle: "",
+      channelTitle: "",
+      playlistId: "",
+      queueIds: "",
+      playlistIndex: 0,
+      state: "paused",
+      positionSec: 0,
+      updatedAt: serverTimestamp(),
+      updatedBy: currentUser.uid
+    });
+    playbackCreated = true;
+
+    if (roomVisibility === "public") {
+      await set(ref(db, `publicRooms/${code}`), entry);
     }
+
+    await enterRoom(code);
+    navigateAppView("watch");
+    toast(`${roomVisibility === "public" ? "Public" : "Private"} room created`);
+  } catch (error) {
+    // Roll back only the paths created by this attempt; production data is untouched.
+    if (playbackCreated) { try { await remove(ref(db, `rooms/${code}/playback`)); } catch {} }
+    if (participantAdded) { try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch {} }
+    if (roomVisibility === "public") { try { await remove(ref(db, `publicRooms/${code}`)); } catch {} }
+    for (const uid of indexAdded) { try { await remove(ref(db, `memberRooms/${uid}/${code}`)); } catch {} }
+    for (const uid of accessAdded) { try { await remove(ref(db, `rooms/${code}/access/${uid}`)); } catch {} }
+    if (metaCreated) { try { await remove(ref(db, `rooms/${code}/meta`)); } catch {} }
     throw error;
   } finally {
-    roomActionBusy = false; setRoomControlsBusy(false);
+    roomActionBusy = false;
+    setRoomControlsBusy(false);
   }
 }
-async function joinRoom(codeValue) {
-  if (!activeMember()) throw new Error("Your account is not approved.");
+
+
+async function joinRoom(roomIdValue) {
+  if (!activeMember()) throw new Error("Sign in before joining a room.");
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-  const code = String(codeValue || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/.test(code)) throw new Error("Enter a valid 6- or 8-character room code.");
-  roomActionBusy = true; setRoomControlsBusy(true);
+  const code = String(roomIdValue || "").trim();
+  if (!/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/.test(code)) throw new Error("That older room code is not valid. Open a room from New Rooms or My Rooms.");
+
+  roomActionBusy = true;
+  setRoomControlsBusy(true);
   let participantAdded = false;
   try {
     const metaSnap = await get(ref(db, `rooms/${code}/meta`));
-    if (!metaSnap.exists()) throw new Error("Room not found. Check the code with your friend.");
-    if (activeRoomCode === code) { toast(`You're already in room ${code}`); return; }
+    if (!metaSnap.exists()) throw new Error("This room has closed or is no longer available.");
+    const meta = metaSnap.val();
+    if (meta.status && meta.status !== "active") throw new Error("This room is closing or has already closed.");
+
+    if (meta.visibility === "private" && meta.ownerUid !== currentUser.uid) {
+      const accessSnap = await get(ref(db, `rooms/${code}/access/${currentUser.uid}`));
+      if (!accessSnap.exists() || accessSnap.val() !== true) {
+        throw new Error("This is a private room. Ask the owner to add your account.");
+      }
+    }
+    if (activeRoomCode === code) {
+      toast("You're already in this room.");
+      return;
+    }
     if (activeRoomCode) await leaveRoom(false);
+
     await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
+    await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), roomDirectoryEntry(code, meta));
     await enterRoom(code);
+    navigateAppView("watch");
   } catch (error) {
-    // Do not tear down listeners for an already-active room when validation of a different
-    // target room fails before the current room has been left.
     if (activeRoomCode === code) cleanupRoomListeners();
     await removePresenceSession(code);
     if (participantAdded) {
       try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); }
-      catch { /* New database rules allow members to remove their own participant record. */ }
+      catch { /* The room may have been deleted while joining. */ }
     }
     if (activeRoomCode === code) resetRoomUi();
     throw error;
   } finally {
-    roomActionBusy = false; setRoomControlsBusy(false);
+    roomActionBusy = false;
+    setRoomControlsBusy(false);
   }
 }
+
+
 async function leaveRoom(showToast = true) {
   if (!activeRoomCode) return;
   const oldCode = activeRoomCode;
+  const oldVisibility = roomMeta?.visibility;
   clearLastRoom();
   cleanupRoomListeners();
   await removePresenceSession(oldCode);
@@ -1351,7 +1770,10 @@ async function leaveRoom(showToast = true) {
   }
   if (membershipRemoved && !anotherTabIsPresent) {
     try { await remove(ref(db, `rooms/${oldCode}/participants/${currentUser.uid}`)); }
-    catch (error) { membershipRemoved = false; console.warn("Could not revoke participant record; publish the included database rules.", error); }
+    catch (error) { membershipRemoved = false; console.warn("Could not revoke participant record; check the room rules.", error); }
+    if (oldVisibility === "public") {
+      try { await remove(ref(db, `memberRooms/${currentUser.uid}/${oldCode}`)); } catch { /* The room may have closed. */ }
+    }
   }
   resetRoomUi();
   if (showToast) {
@@ -1362,7 +1784,7 @@ async function leaveRoom(showToast = true) {
 function renderRoomMeta() {
   if (!activeRoomCode) return;
   $("#roomTitle").textContent = roomMeta?.name || "Watch room";
-  $("#roomCodeDisplay").textContent = activeRoomCode;
+  $("#roomVisibilityLabel").textContent = roomMeta?.visibility === "public" ? "PUBLIC ROOM" : "PRIVATE ROOM";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
   $("#roomRoleValue").textContent = roomIsHost() ? "HOST" : "MEMBER";
@@ -1445,31 +1867,54 @@ bind("#copyRoomCodeBtn", "click", async () => {
 });
 
 // Room modal actions.
+
 let roomModalMode = "create";
-function openRoomModal(mode) {
-  roomModalMode = mode;
-  const create = mode === "create";
-  $("#roomModalTitle").textContent = create ? "Create your room" : "Join your crew";
-  $("#roomModalCopy").textContent = create ? "Give your room a name your friends will recognise." : "Enter the invite code shared by your host (new codes have 8 characters).";
-  $("#roomNameWrap").classList.toggle("hidden", !create);
-  $("#roomCodeWrap").classList.toggle("hidden", create);
-  $("#roomModalSubmit").innerHTML = create ? 'Create room <span>↗</span>' : 'Join room <span>↗</span>';
+function openRoomModal(mode = "create") {
+  roomModalMode = mode === "legacy" ? "legacy" : "create";
+  const legacy = roomModalMode === "legacy";
+  $("#roomModalTitle").textContent = legacy ? "Open an older room" : "Create a room";
+  $("#roomModalCopy").textContent = legacy
+    ? "Room codes are kept only for older watch parties created before the new room directory."
+    : "Choose a public room anyone approved can find, or invite selected approved accounts to a private room.";
+  $("#roomNameWrap").classList.toggle("hidden", legacy);
+  $("#roomVisibilityWrap").classList.toggle("hidden", legacy);
+  $("#privateInviteWrap").classList.toggle("hidden", legacy || $("#roomVisibilitySelect").value !== "private");
+  $("#roomCodeWrap").classList.toggle("hidden", !legacy);
+  $("#roomModalSubmit").textContent = legacy ? "Open room" : "Create room";
   setMessage("#roomModalMessage", "");
   $("#roomModal").classList.remove("hidden");
-  setTimeout(() => (create ? $("#roomNameInput") : $("#roomCodeInput")).focus(), 20);
+  setTimeout(() => (legacy ? $("#roomCodeInput") : $("#roomNameInput")).focus(), 20);
 }
 function closeRoomModal() { $("#roomModal").classList.add("hidden"); }
 bind("#createRoomBtn", "click", () => openRoomModal("create"));
-bind("#joinRoomBtn", "click", () => openRoomModal("join"));
-bind("#roomJoinInline", "click", () => openRoomModal("join"));
+bind("#joinRoomBtn", "click", () => navigateAppView("explore"));
+bind("#roomJoinInline", "click", () => navigateAppView("explore"));
+bind("#roomVisibilitySelect", "change", () => {
+  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private");
+});
+bind("#roomAccessForm", "submit", async (event) => {
+  event.preventDefault();
+  const select = $("#roomAccessMemberSelect");
+  const button = $("#roomAccessForm button[type=submit]");
+  setBusy(button, true, "Inviting…");
+  try {
+    await addPrivateRoomMember(select.value);
+    select.value = "";
+    toast("Approved account invited to this private room.");
+  } catch (error) { toast(error.message || "Could not invite this account."); }
+  finally { setBusy(button, false); }
+});
 $$("[data-close-modal]").forEach((button) => button.addEventListener("click", closeRoomModal));
 bind("#roomModal", "click", (event) => { if (event.target === $("#roomModal")) closeRoomModal(); });
 bind("#roomModalForm", "submit", async (event) => {
   event.preventDefault();
   const button = $("#roomModalSubmit"); setBusy(button, true);
   try {
-    if (roomModalMode === "create") await createRoom($("#roomNameInput").value.trim());
-    else await joinRoom($("#roomCodeInput").value.trim());
+    if (roomModalMode === "legacy") await joinRoom($("#roomCodeInput").value.trim().toUpperCase());
+    else {
+      const invited = $$("#privateInvitePicker input[type=checkbox]:checked").map((input) => input.value);
+      await createRoom($("#roomNameInput").value.trim(), $("#roomVisibilitySelect").value, invited);
+    }
     closeRoomModal();
   } catch (error) { setMessage("#roomModalMessage", error.message || "Room action failed.", "error"); }
   finally { setBusy(button, false); }
