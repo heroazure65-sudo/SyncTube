@@ -55,12 +55,12 @@
       <div class="pending-icon">⌁</div>
       <div class="gate-eyebrow">ACCOUNT CREATED</div>
       <h1>You're on<br><span>the guest list.</span></h1>
-      <p class="gate-copy">Choose the name your friends will see, then share your Firebase UID with the SyncTube owner for approval.</p>
+      <p class="gate-copy">Choose the name your friends will see and send an approval request to the SyncTube owner.</p>
       <form id="pendingProfileForm" class="auth-form">
         <label class="field-wrap">Your display name<input id="pendingDisplayNameInput" type="text" maxlength="32" autocomplete="nickname" required placeholder="What should friends call you?"></label>
         <button class="btn btn-primary btn-wide" id="savePendingProfileBtn" type="submit">Save display name</button>
       </form>
-      <div class="uid-box"><span id="pendingUid">Loading UID…</span><button id="copyUidBtn" class="icon-btn" title="Copy user ID" aria-label="Copy user ID">▣</button></div>
+      <div class="approval-status" id="approvalStatus" role="status">Approval has not been requested yet.</div><button class="btn btn-outline btn-wide" id="requestApprovalBtn" type="button">Request account approval</button>
       <p id="pendingMessage" class="form-message" role="status">Once approved, sign in again to enter.</p>
       <button id="pendingSignOut" class="btn btn-quiet btn-wide">Sign out</button>
     </div>
@@ -176,10 +176,7 @@
 
           <section id="ownerPanel" class="owner-card hidden">
             <div class="owner-card-head"><span class="eyebrow">OWNER TOOLS</span><span class="owner-tag">OWNER</span></div>
-            <h3>Manage the guest list</h3><p>Add a member using their Firebase Authentication UID.</p>
-            <form id="addMemberForm" class="add-member-form"><input id="memberUidInput" type="text" maxlength="128" placeholder="Paste member UID" autocomplete="off" required><button class="btn btn-primary btn-small" type="submit">Approve</button></form>
-            <p id="ownerMessage" class="form-message"></p>
-            <div id="memberList" class="member-list"></div>
+            <h3>Account approval requests</h3><p>Review new requests here. Only approved accounts can enter SyncTube.</p><p id="ownerMessage" class="form-message" role="status"></p><div id="approvalRequestList" class="member-list"><p class="muted">Loading requests…</p></div><h3>Approved members</h3><div id="memberList" class="member-list"></div>
           </section>
         </aside>
       </div>
