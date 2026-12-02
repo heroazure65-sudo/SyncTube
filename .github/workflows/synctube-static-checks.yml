@@ -91,6 +91,8 @@ jobs:
           assert "$sessionId" in presence, "Presence rules must validate per-tab session children."
           assert ".validate" not in presence, "Legacy flat presence validation conflicts with per-tab sessions."
           assert ".validate" in presence["$sessionId"], "Presence session validation is missing."
+          playback_state = rules["rooms"]["$roomCode"]["playback"]["state"][".validate"]
+          assert "embedded" in playback_state, "Playback rules must allow the Instagram embedded state."
           participants = rules["rooms"]["$roomCode"]["participants"]["$uid"]
           participant_write = participants[".write"]
           assert "auth.uid === $uid" in participant_write, "Members must only change their own participant record."
