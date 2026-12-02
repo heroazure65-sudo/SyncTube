@@ -1284,37 +1284,47 @@ function handleRoomListenerError(code, error) {
 async function enterRoom(code) {
   cleanupRoomListeners();
   sharedPlayback = null;
-  const base = `rooms/${code}`;
-  const metaSnap = await get(ref(db, `${base}/meta`));
+  latestOwnerPresence = {};
+  const base = \`rooms/\${code}\`;
+  const metaSnap = await get(ref(db, \`\${base}/meta\`));
   const nextRoomMeta = metaSnap.val() || null;
-  if (!nextRoomMeta) throw new Error("This room no longer exists.");
+  if (!nextRoomMeta || nextRoomMeta.status !== "active") throw new Error("This room has closed or is no longer available.");
 
-  // A separate presence session per tab prevents one tab's disconnect from marking
-  // another open tab as offline.
-  const sessionKey = push(ref(db, `${base}/presence/${currentUser.uid}`)).key;
+  // A session per tab means closing one tab does not mark another as offline.
+  const sessionKey = push(ref(db, \`\${base}/presence/\${currentUser.uid}\`)).key;
   if (!sessionKey) throw new Error("Could not create a presence session. Try again.");
-  const presenceRef = ref(db, `${base}/presence/${currentUser.uid}/${sessionKey}`);
+  const presenceRef = ref(db, \`\${base}/presence/\${currentUser.uid}/\${sessionKey}\`);
   activePresenceRef = presenceRef;
   activePresenceRoomCode = code;
-  // Register disconnect cleanup before publishing this session as online.
   await onDisconnect(presenceRef).remove();
   await set(presenceRef, { name: userName(), online: true, seenAt: serverTimestamp() });
 
+  // Only the room owner writes ownerPresence. The final session deletion triggers
+  // the server-side 10-second room shutdown; multiple owner tabs are supported.
+  if (nextRoomMeta.ownerUid === currentUser.uid) {
+    const ownerRef = ref(db, \`\${base}/ownerPresence/\${sessionKey}\`);
+    activeOwnerPresenceRef = ownerRef;
+    activeOwnerPresenceRoomCode = code;
+    await onDisconnect(ownerRef).remove();
+    await set(ownerRef, { online: true, seenAt: serverTimestamp() });
+  }
+
   activeRoomCode = code;
   roomMeta = nextRoomMeta;
-  roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
+  roomUnsubs.push(onValue(ref(db, \`\${base}/meta\`), (snap) => {
     roomMeta = snap.val() || null;
+    if (!roomMeta) return;
     renderRoomMeta();
   }, (error) => handleRoomListenerError(code, error)));
 
-  // Wait for the first playback snapshot so a shared-link import cannot overwrite the queue mid-load.
+  // Wait for the first playback snapshot before applying room state.
   await new Promise((resolve, reject) => {
     let initialSnapshot = true;
     let timeoutId = window.setTimeout(() => {
       unsubscribe();
       reject(new Error("Timed out while loading room playback. Check your connection and retry."));
     }, 15000);
-    const unsubscribe = onValue(ref(db, `${base}/playback`), (snap) => {
+    const unsubscribe = onValue(ref(db, \`\${base}/playback\`), (snap) => {
       sharedPlayback = snap.val() || null;
       if (hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
       else if (playerReady) {
@@ -1335,24 +1345,35 @@ async function enterRoom(code) {
     });
     roomUnsubs.push(unsubscribe);
   });
-  roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+
+  roomUnsubs.push(onValue(ref(db, \`\${base}/participants\`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, \`\${base}/presence\`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, \`\${base}/ownerPresence\`), (snap) => {
+    latestOwnerPresence = snap.val() || {};
+    syncOwnerOfflineState(code);
+  }, (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(query(ref(db, \`\${base}/chat\`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  if (roomIsHost() && nextRoomMeta.visibility === "private") {
+    roomUnsubs.push(onValue(ref(db, \`\${base}/access\`), (snap) => renderPrivateRoomAccess(snap.val() || {}), (error) => toast(\`Private room access could not be loaded: \${error.message}\`)));
+  }
+
   renderRoomMeta();
   updateHostControls();
   $("#roomEmpty").classList.add("hidden");
   $("#roomActive").classList.remove("hidden");
   updateRoomPageAvailability();
   $("#roomChip").classList.add("active");
-  $("#roomChipText").textContent = `Room ${code}`;
+  $("#roomChipText").textContent = nextRoomMeta.visibility === "public" ? "Public room" : "Private room";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
+  $("#roomFootPrivacy").textContent = nextRoomMeta.visibility === "public" ? "Anyone signed in can join" : "Only invited accounts can join";
   if (playerReady && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
   saveLastRoom(code);
   importIncomingShare();
-  navigateAppView("rooms");
-  toast(`Joined room ${code}`);
+  toast(\`Joined \${nextRoomMeta.visibility} room\`);
 }
+
+
 async function createRoom(name, visibility = "private", invitedUids = []) {
   if (!activeMember()) throw new Error("Sign in before creating a room.");
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
