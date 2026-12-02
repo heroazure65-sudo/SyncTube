@@ -193,6 +193,33 @@ test("a new account can submit only its own approval request", async () => {
   await assertSucceeds(get(pathFor("owner-user-2026", "approvalRequests")));
 });
 
+test("only the owner can approve a request and create active membership", async () => {
+  const pendingUid = "review-pending-2026";
+  await set(pathFor(pendingUid, `approvalRequests/${pendingUid}`), requestFor(pendingUid));
+
+  await assertFails(update(pathFor(pendingUid, `approvalRequests/${pendingUid}`), {
+    status: "approved",
+    reviewedAt: now,
+    reviewedBy: pendingUid
+  }));
+  await assertFails(set(pathFor(pendingUid, `members/${pendingUid}`), member("member", true)));
+
+  await assertSucceeds(update(pathFor("owner-user-2026", `approvalRequests/${pendingUid}`), {
+    status: "approved",
+    reviewedAt: now,
+    reviewedBy: "owner-user-2026"
+  }));
+  await assertSucceeds(set(pathFor("owner-user-2026", `members/${pendingUid}`), {
+    active: true,
+    role: "member",
+    displayName: "Waiting Member",
+    addedBy: "owner-user-2026",
+    createdAt: now
+  }));
+  await assertSucceeds(get(pathFor(pendingUid, `members/${pendingUid}`)));
+  await assertFails(set(pathFor(pendingUid, `members/${pendingUid}`), member("owner", true)));
+});
+
 test("public rooms can be read and joined only by approved accounts", async () => {
   await assertSucceeds(get(pathFor("member-user-2026", "rooms/PUBLIC01/meta")));
   await assertSucceeds(set(pathFor("member-user-2026", "rooms/PUBLIC01/participants/member-user-2026"), true));
