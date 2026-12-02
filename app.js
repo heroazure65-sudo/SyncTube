@@ -197,24 +197,35 @@ function setupAppScreens() {
   adminIntro.className = "feature-card admin-console-intro";
   adminIntro.innerHTML = '<span class="eyebrow">OWNER WORKSPACE</span><h2>Administration</h2><p>Member approvals and account management live here, separately from the everyday watch-party experience. Changes are protected by Firebase rules as well as this owner-only interface.</p>';
   admin.append(adminIntro);
+  const primaryNav = document.querySelector(".app-primary-nav");
+  if (primaryNav) {
+    primaryNav.replaceChildren();
+    const destinations = [["home", "⌂", "Home"], ["explore", "⌕", "New rooms"], ["rooms", "▣", "My rooms"], ["profile", "●", "Profile"]];
+    for (const [id, icon, label] of destinations) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "nav-item"; button.dataset.appView = id;
+      button.innerHTML = `<span class="nav-icon">${icon}</span> ${label}`;
+      primaryNav.append(button);
+    }
+  }
   const adminNav = document.createElement("button");
   adminNav.type = "button"; adminNav.id = "adminNavButton"; adminNav.className = "nav-item"; adminNav.dataset.appView = "admin";
   adminNav.innerHTML = '<span class="nav-icon">⚙</span> Owner console';
-  adminNav.addEventListener("click", () => navigateAppView("admin"));
   document.querySelector(".app-primary-nav")?.append(adminNav);
+  adminNav.addEventListener("click", () => navigateAppView("admin"));
   const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
 
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Join with invite code</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Open watch room</button>';
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Continue watching</button>';
   const gettingStarted = document.createElement("section");
   gettingStarted.className = "feature-card getting-started-card";
-  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Share the room code. Friends must have approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
+  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Choose public discovery or invite-only access. Friends need approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
   home.append(welcome, homeActions, gettingStarted, importCard);
 
   const exploreCard = document.createElement("section");
   exploreCard.className = "feature-card explore-empty";
-  exploreCard.innerHTML = '<div class="feature-card-icon">⌕</div><h2>Bring your next watch party here</h2><p>This release uses private invite codes. Public room discovery is not enabled, so SyncTube will not show made-up rooms or activity.</p><button class="btn btn-primary" id="exploreJoinRoomBtn" type="button">Join with invite code</button>';
+  exploreCard.innerHTML = '<div class="feature-card-icon">⌕</div><h2>Bring your next watch party here</h2><p>Public rooms will appear here when the room directory and access rules are connected. Private rooms never appear in discovery.</p><button class="btn btn-primary" id="exploreJoinRoomBtn" type="button">Join with invite code</button>';
   explore.append(exploreCard);
 
   rooms.append(roomPanel);
@@ -271,7 +282,7 @@ function setupAppScreens() {
   bind("#homeJoinRoomBtn", "click", () => openRoomModal("join"));
   bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
   bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
-  bind("#exploreJoinRoomBtn", "click", () => openRoomModal("join"));
+  bind("#exploreJoinRoomBtn", "click", () => navigateAppView("rooms"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
   bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
