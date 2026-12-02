@@ -1268,6 +1268,7 @@ function cleanupRoomListeners() {
   roomUnsubs = [];
 }
 function resetRoomUi() {
+  clearOwnerOfflineTimer();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null;
   latestParticipants = {}; latestPresence = {};
@@ -1359,7 +1360,15 @@ async function enterRoom(code) {
   roomMeta = nextRoomMeta;
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
-    if (!roomMeta) return;
+    if (!roomMeta) {
+      const ownerLeftClosure = ownerOfflineRoomCode === code;
+      clearLastRoom();
+      cleanupRoomListeners();
+      clearOwnerOfflineTimer();
+      if (activeRoomCode === code) resetRoomUi();
+      toast(ownerLeftClosure ? "The room closed because its owner left." : "This room is no longer available.");
+      return;
+    }
     renderRoomMeta();
   }, (error) => handleRoomListenerError(code, error)));
 
