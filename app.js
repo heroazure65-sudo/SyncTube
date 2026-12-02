@@ -904,7 +904,7 @@ function requestSharedPlayback(resource) {
   if (!activeRoomCode) {
     pendingIncomingShare = resource;
     toast("Create or join a room before loading a playlist.");
-    openRoomModal("join");
+    navigateAppView("explore");
     return;
   }
   if (!roomIsHost()) return toast("Only the room host can change the shared playlist.");
@@ -1536,7 +1536,6 @@ async function enterRoom(code) {
       return;
     }
     renderRoomMeta();
-    if (!roomIsHost() && !Object.values(latestOwnerPresence || {}).some((session) => session && session.online === true)) syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
 
   // Wait for the first playback snapshot before applying room state.
@@ -1609,8 +1608,8 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
 
   if (inviteIds.length > 30) throw new Error("A private room can start with up to 30 invited accounts.");
   for (const uid of inviteIds) {
-    if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid)) {
-      throw new Error("One of the private account UIDs is not valid. Paste one Firebase UID per line.");
+    if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid) || !latestMemberDirectory?.[uid]) {
+      throw new Error("Choose only accounts shown in the approved member list.");
     }
   }
 
