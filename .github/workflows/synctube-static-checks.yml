@@ -77,7 +77,7 @@ jobs:
           app = Path("app.js").read_text(encoding="utf-8")
           for element_id in ("pendingProfileForm", "pendingDisplayNameInput", "savePendingProfileBtn"):
               assert f'id="{element_id}"' in html, f"Missing onboarding element: {element_id}"
-          assert '$("#pendingProfileForm").addEventListener("submit"' in app, "Pending profile form has no submit handler."
+          assert ('bind("#pendingProfileForm", "submit"' in app or '$("#pendingProfileForm").addEventListener("submit"' in app), "Pending profile form has no submit handler."
           assert "updateProfile(currentUser, { displayName })" in app, "Display name is not saved to Firebase Authentication."
           print("Pending display-name form and Firebase Auth update are connected.")
           PY
