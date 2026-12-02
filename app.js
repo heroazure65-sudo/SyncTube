@@ -123,7 +123,7 @@ function extractYouTubeUrl(value) {
 }
 function extractInstagramUrl(value) {
   const text = String(value || "");
-  const match = text.match(/https?:\\/\\/(?:www\\.|m\\.)?instagram\\.com\\/(?:reel|reels|p|tv)\\/[A-Za-z0-9_-]+\\/?(?:\\?[^\\s<>"']*)?/i);
+  const match = text.match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+\/?(?:\?[^\s<>"']*)?/i);
   return match ? match[0].replace(/[),.;!?]+$/, "") : "";
 }
 function processIncomingShare() {
