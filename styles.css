@@ -432,6 +432,9 @@ button, a, input, textarea, select, summary {
 .mobile-bottom-nav .bottom-nav-item { min-width:0; }
 .mobile-bottom-nav .bottom-nav-item small { white-space:nowrap; font-size:9px; }
 #adminNavButton { margin-top:8px; border-top:1px solid var(--line); padding-top:14px; }
+.owner-approval-count { margin-left:auto; min-width:19px; height:19px; padding:0 6px; display:inline-grid; place-items:center; border-radius:999px; border:1px solid rgba(165,139,255,.28); background:rgba(139,92,246,.16); color:#c9b8ff; font-size:10px; line-height:1; font-weight:850; font-variant-numeric:tabular-nums; }
+:root[data-theme="light"] .owner-approval-count { color:#5c438f; background:#f0eaff; border-color:#ddd0ff; }
+.more-links button .owner-approval-count { margin-left:auto; flex:0 0 auto; }
 @media(max-width:760px) { #appShell .side-action-list { display:none; } }
 
 /* Room-only navigation is shown inside room workspaces, not global navigation. */
