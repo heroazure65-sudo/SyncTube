@@ -192,6 +192,15 @@ function setupAppScreens() {
   const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
   const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
   const profile = makeAppView("profile", "Profile & settings", "Manage your SyncTube account and appearance.");
+  const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
+  const adminIntro = document.createElement("section");
+  adminIntro.className = "feature-card admin-console-intro";
+  adminIntro.innerHTML = '<span class="eyebrow">OWNER WORKSPACE</span><h2>Administration</h2><p>Member approvals and account management live here, separately from the everyday watch-party experience. Changes are protected by Firebase rules as well as this owner-only interface.</p>';
+  admin.append(adminIntro);
+  const adminNav = document.createElement("button");
+  adminNav.type = "button"; adminNav.id = "adminNavButton"; adminNav.className = "nav-item"; adminNav.dataset.appView = "admin";
+  adminNav.innerHTML = '<span class="nav-icon">⚙</span> Owner console';
+  document.querySelector(".app-primary-nav")?.append(adminNav);
   const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
 
   const homeActions = document.createElement("div");
@@ -244,14 +253,14 @@ function setupAppScreens() {
   accountCard.className = "feature-card profile-card";
   accountCard.innerHTML = '<div class="profile-summary"><div class="account-avatar" id="profileAvatar">S</div><div><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p></div></div><div class="profile-setting-row"><div><strong>Appearance</strong><small>Choose how SyncTube looks on this device.</small></div><select id="themeModeSelect" aria-label="Appearance"><option value="system">Use device setting</option><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="profile-setting-row"><div><strong>Account</strong><small>Google sign-in and approved membership stay unchanged.</small></div><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button></div><button class="btn btn-outline" id="profileSignOutBtn" type="button">Sign out</button>';
   profile.append(accountCard);
-  if (ownerPanel) profile.append(ownerPanel);
+  if (ownerPanel) admin.append(ownerPanel);
 
   const moreCard = document.createElement("section");
   moreCard.className = "feature-card more-links";
   moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore</strong><small>Shared links and room discovery</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Invite code and room status</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
   more.append(moreCard);
 
-  workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, more);
+  workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, admin, more);
   setupThemeControl();
   bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
   bind("#homeJoinRoomBtn", "click", () => openRoomModal("join"));
@@ -264,8 +273,8 @@ function setupAppScreens() {
   updateRoomPageAvailability();
 }
 function navigateAppView(view) {
-  const allowed = ["home","explore","rooms","watch","library","chat","members","profile","more"];
-  const next = allowed.includes(view) ? view : "home";
+  const allowed = ["home","explore","rooms","watch","library","chat","members","profile","admin","more"];
+  const next = allowed.includes(view) && (view !== "admin" || isOwner) ? view : "home";
   document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
     const active = panel.dataset.appViewPanel === next;
     panel.hidden = !active;
@@ -479,6 +488,8 @@ async function openApp() {
   $("#sidebarAvatar").textContent = initials(name);
   $("#topAvatar").textContent = initials(name);
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
+  const adminNav = $("#adminNavButton");
+  if (adminNav) adminNav.hidden = !isOwner;
   if (isOwner) listenOwnerMembers();
   updateHostControls();
   setRoomControlsBusy(true);
