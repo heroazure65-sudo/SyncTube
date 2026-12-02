@@ -170,7 +170,9 @@ Never publish Firebase Admin service-account credentials, private keys, or datab
 
 ## Android app status
 
-The current repository is the web/PWA application. The previously shared Android APK is not a native Android source project. Do not claim that a new APK can be rebuilt until the editable Android project and signing configuration are available. WebView/TWA login persistence and YouTube playback need device-level testing.
+The main app at the repository root is the web/PWA application. A separate editable Android TWA/Gradle project is preserved on branch `android/ghost-app-preview` and in the uploaded `SyncTube-Android-Ghost-App-Preview-Project(1).zip` archive. The shared APK is a packaged launcher, not editable source. The uploaded Dec 2 APK was byte-identical to the earlier uploaded APK; it has not been verified as a build of that exact Gradle branch.
+
+Before producing a replacement APK, verify that the Gradle source builds reproducibly, identify the matching application ID/version and signing configuration, and confirm access to the original signing key. WebView/TWA Google login persistence, app lifecycle, share intents, landscape playback and YouTube playback still need device-level testing. Do not change the package identity or signing key casually, because that can prevent updates from installing over the existing app.
 
 ## Cost policy
 
