@@ -1701,6 +1701,24 @@ function closeRoomModal() { $("#roomModal").classList.add("hidden"); }
 bind("#createRoomBtn", "click", () => openRoomModal("create"));
 bind("#joinRoomBtn", "click", () => navigateAppView("explore"));
 bind("#roomJoinInline", "click", () => navigateAppView("explore"));
+bind("#roomVisibilitySelect", "change", () => {
+  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private");
+});
+bind("#roomAccessForm", "submit", async (event) => {
+  event.preventDefault();
+  const input = $("#roomAccessUidInput");
+  const button = $("#roomAccessForm button[type=submit]");
+  setBusy(button, true, "Adding…");
+  try {
+    await addPrivateRoomMember(input.value);
+    input.value = "";
+    toast("Account added to this private room.");
+  } catch (error) {
+    toast(error.message || "Could not add this account.");
+  } finally {
+    setBusy(button, false);
+  }
+});
 $$("[data-close-modal]").forEach((button) => button.addEventListener("click", closeRoomModal));
 bind("#roomModal", "click", (event) => { if (event.target === $("#roomModal")) closeRoomModal(); });
 bind("#roomModalForm", "submit", async (event) => {
