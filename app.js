@@ -186,13 +186,26 @@ function setupAppScreens() {
 
   const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
   const explore = makeAppView("explore", "Explore", "Find your next watch party or bring a link into SyncTube.");
-  const rooms = makeAppView("rooms", "My rooms", "Your current watch party, invite code and room status.");
+  const rooms = makeAppView("rooms", "My rooms", "Your watch parties and invitations, all in one place.");
   const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
   const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
   const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
   const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
   const profile = makeAppView("profile", "Profile & settings", "Manage your SyncTube account and appearance.");
   const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
+  const roomTabs = document.createElement("nav");
+  roomTabs.className = "room-context-nav";
+  roomTabs.setAttribute("aria-label", "Current room");
+  for (const [id, label, symbol] of [["watch","Watch","▶"],["library","Queue","♫"],["chat","Chat","☰"],["members","People","♙"]]) {
+    const tab = document.createElement("button");
+    tab.type = "button"; tab.dataset.openView = id;
+    tab.innerHTML = `<span aria-hidden="true">${symbol}</span> ${label}`;
+    roomTabs.append(tab);
+  }
+  [watchView, library, chat, members].forEach((view) => {
+    const tabs = roomTabs.cloneNode(true);
+    view.querySelector(".view-heading")?.after(tabs);
+  });
   const adminIntro = document.createElement("section");
   adminIntro.className = "feature-card admin-console-intro";
   adminIntro.innerHTML = '<span class="eyebrow">OWNER WORKSPACE</span><h2>Administration</h2><p>Member approvals and account management live here, separately from the everyday watch-party experience. Changes are protected by Firebase rules as well as this owner-only interface.</p>';
@@ -318,6 +331,9 @@ function updateRoomPageAvailability() {
   ["chatPageEmpty","membersPageEmpty"].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.classList.toggle("hidden", joined);
+  });
+  document.querySelectorAll(".room-context-nav").forEach((nav) => {
+    nav.hidden = !joined;
   });
 }
 function setupThemeControl() {
