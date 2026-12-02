@@ -276,6 +276,15 @@ test("the owner-offline close is rejected before ten seconds and allowed afterwa
   await assertSucceeds(update(metaRef, { status: "closed", closedAt: Date.now() }));
 });
 
+test("a participant cannot close a room while the owner still has a presence session", async () => {
+  const session = ref(databaseFor("member-user-2026"), "rooms/OWNERON1/presence/member-user-2026/memberTab");
+  await assertSucceeds(remove(session));
+  await assertFails(update(pathFor("member-user-2026", "rooms/OWNERON1/meta"), {
+    status: "closed",
+    closedAt: Date.now()
+  }));
+});
+
 test("the final participant can close an empty room after removing its last presence session", async () => {
   const session = ref(databaseFor("member-user-2026"), "rooms/LASTLEFT/presence/member-user-2026/finalTab");
   await assertSucceeds(remove(session));
