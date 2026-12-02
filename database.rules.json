@@ -88,7 +88,7 @@
     },
     "rooms": {
       "$roomId": {
-        ".read": "auth !== null && data.child('participants').child(auth.uid).val() === true",
+        ".read": "false",
         ".write": "false",
         "meta": {
           ".read": "auth !== null && (data.child('visibility').val() === 'public' || data.child('ownerUid').val() === auth.uid || root.child('rooms').child($roomId).child('access').child(auth.uid).val() === true || root.child('rooms').child($roomId).child('participants').child(auth.uid).val() === true)",
@@ -125,9 +125,10 @@
         },
         "participants": {
           "$uid": {
-            ".write": "auth !== null && ((auth.uid === $uid && (!newData.exists() || (newData.val() === true && root.child('rooms').child($roomId).child('meta').child('status').val() === 'active' && (root.child('rooms').child($roomId).child('meta').child('visibility').val() === 'public' || root.child('rooms').child($roomId).child('access').child($uid).val() === true || root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid)))) || (root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid && newData.val() === true))",
+            ".write": "auth !== null && auth.uid === $uid && (!newData.exists() || (newData.val() === true && root.child('rooms').child($roomId).child('meta').child('status').val() === 'active' && (root.child('rooms').child($roomId).child('meta').child('visibility').val() === 'public' || root.child('rooms').child($roomId).child('access').child($uid).val() === true || root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid)))",
             ".validate": "newData.val() === true"
-          }
+          },
+          ".read": "auth !== null && root.child('rooms').child($roomId).child('participants').child(auth.uid).val() === true"
         },
         "playback": {
           ".write": "auth !== null && root.child('rooms').child($roomId).child('participants').child(auth.uid).val() === true && root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid && (!newData.exists() || newData.child('updatedBy').val() === auth.uid)",
@@ -170,7 +171,8 @@
           },
           "$other": {
             ".validate": "false"
-          }
+          },
+          ".read": "auth !== null && root.child('rooms').child($roomId).child('participants').child(auth.uid).val() === true"
         },
         "chat": {
           "$messageId": {
@@ -191,7 +193,8 @@
             "$other": {
               ".validate": "false"
             }
-          }
+          },
+          ".read": "auth !== null && root.child('rooms').child($roomId).child('participants').child(auth.uid).val() === true"
         },
         "presence": {
           "$uid": {
@@ -212,7 +215,8 @@
                 ".validate": "false"
               }
             }
-          }
+          },
+          ".read": "auth !== null && root.child('rooms').child($roomId).child('participants').child(auth.uid).val() === true"
         },
         "ownerPresence": {
           ".read": "auth !== null && (root.child('rooms').child($roomId).child('participants').child(auth.uid).val() === true || root.child('rooms').child($roomId).child('meta').child('ownerUid').val() === auth.uid)",
