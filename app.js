@@ -257,7 +257,11 @@ function setupAppScreens() {
 
   const moreCard = document.createElement("section");
   moreCard.className = "feature-card more-links";
-  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore</strong><small>Shared links and room discovery</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Invite code and room status</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
+  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore</strong><small>Shared links and room discovery</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Room status and invitations</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
+  const adminMoreLink = document.createElement("button");
+  adminMoreLink.type = "button"; adminMoreLink.id = "adminMoreLink"; adminMoreLink.dataset.openView = "admin";
+  adminMoreLink.innerHTML = '<span>⚙</span><strong>Owner console</strong><small>Approvals and administration</small>';
+  moreCard.append(adminMoreLink);
   more.append(moreCard);
 
   workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, admin, more);
@@ -489,7 +493,9 @@ async function openApp() {
   $("#topAvatar").textContent = initials(name);
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
   const adminNav = $("#adminNavButton");
+  const adminMoreLink = $("#adminMoreLink");
   if (adminNav) adminNav.hidden = !isOwner;
+  if (adminMoreLink) adminMoreLink.hidden = !isOwner;
   if (isOwner) listenOwnerMembers();
   updateHostControls();
   setRoomControlsBusy(true);
