@@ -6,7 +6,7 @@ This package has been updated to use the separate SyncTube Web App registered in
 
 Room access works in two stages: the global owner approves a user's Firebase UID under `/members/{uid}`, then that approved user can join a room with its 8-character invitation code (older 6-character codes remain valid). Anyone who is not globally approved is denied even if they know a room code. A room host does not separately approve each participant in this version.
 
-The service worker cache is versioned as `synctube-shell-v3`; it fetches `app.js` and `firebase-config.js` from the network first to reduce stale-config problems. The PWA icon assets referenced by the manifest and service worker are included in this package.
+The service worker cache is versioned as `synctube-shell-v6`; it fetches `app.js` and `firebase-config.js` from the network first to reduce stale-config problems. The PWA icon assets referenced by the manifest and service worker are included in this package.
 
 
 SyncTube is a lightweight, private YouTube watch-party website designed for GitHub Pages and Firebase. **There is only one playback mode: Watch Together.** Each room has one shared YouTube player state and one shared playlist/queue. The room host controls playback; approved members watch the same room stream, chat, and see who is online.
@@ -206,3 +206,21 @@ Then open `http://localhost:8000`. Add `localhost` to Firebase Authentication's 
 - Presence is tracked per browser tab so closing one tab does not mark another tab for the same account as offline.
 - The updated `database.rules.json` must be published to the existing Realtime Database before deploying the website code. See `FIREBASE-SETUP.md`.
 - Chat has a client-side cooldown and field allowlists and payload validation. A client-side cooldown is not a server-enforced rate limit; use a trusted backend for strict anti-spam enforcement.
+
+
+## Multi-screen interface direction
+
+The interface is organized into separate destinations rather than one long dashboard:
+
+- **Home:** welcome, quick room actions, and a small getting-started card.
+- **Explore:** an honest entry point for shared content and room discovery. This release still uses invite codes; public room discovery is not implemented.
+- **My rooms:** active room details, invite code, and room status.
+- **Watch:** the dedicated YouTube player and playback controls.
+- **Library:** shared playlist, custom queue builder, and link import.
+- **Room chat:** a dedicated conversation screen.
+- **Members:** participant list, online status, and room counts.
+- **Profile & settings:** account details, appearance preference, and owner member management.
+
+Desktop uses a left navigation rail. Mobile uses a compact bottom bar with a More destination for secondary screens. Existing feature DOM nodes are moved into their own views rather than cloned, preserving unique element IDs and existing Firebase event handlers. The YouTube player is initialized when the Watch screen is opened so it does not initialize inside a hidden layout.
+
+Appearance supports device, dark, and light modes. The theme preference is stored locally on the device and does not change Firebase authentication or room data.
