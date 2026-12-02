@@ -251,7 +251,7 @@ function setupAppScreens() {
 
   const moreCard = document.createElement("section");
   moreCard.className = "feature-card more-links";
-  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore</strong><small>Shared links and room discovery</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Invite code and room status</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
+  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Public rooms</strong><small>Discover watch parties</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My room</strong><small>Current room and access controls</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
   more.append(moreCard);
 
   workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, more);
@@ -641,13 +641,14 @@ function currentMediaShareLink() {
   if (playback.provider === "instagram" && playback.instagramUrl) {
     return { url: playback.instagramUrl, label: "Open the last shared Instagram post" };
   }
-  if (playback.playlistId) {
-    return { url: `https://www.youtube.com/playlist?list=${encodeURIComponent(playback.playlistId)}`, label: "Open the last shared YouTube playlist" };
-  }
+  // Prefer the exact episode playing when an active playlist/queue has a current video ID.
   const queue = splitSafeQueue(playback.queueIds);
   const queuedVideo = queue[Math.max(0, Math.min(queue.length - 1, Number(playback.playlistIndex) || 0))] || "";
   const videoId = safeVideoId(playback.videoId || "") || safeVideoId(queuedVideo);
   if (videoId) return { url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, label: "Open the last shared YouTube video" };
+  if (playback.playlistId) {
+    return { url: `https://www.youtube.com/playlist?list=${encodeURIComponent(playback.playlistId)}`, label: "Open the last shared YouTube playlist" };
+  }
   return null;
 }
 function syncOwnerOfflineState(roomCode) {
@@ -1293,6 +1294,7 @@ function resetRoomUi() {
   $("#roomPeople").replaceChildren();
   $("#chatMessages").replaceChildren();
   updateHostControls();
+  renderRoomDirectory();
   showQueueMessage("No shared playlist yet", "Create or join a room to start watching together.");
 }
 async function removePresenceSession(code) {
@@ -1417,6 +1419,7 @@ async function enterRoom(code) {
   $("#roomEmpty").classList.add("hidden");
   $("#roomActive").classList.remove("hidden");
   updateRoomPageAvailability();
+  renderRoomDirectory();
   $("#roomChip").classList.add("active");
   $("#roomChipText").textContent = nextRoomMeta.visibility === "public" ? "Public room" : "Private room";
   $("#roomStatus").classList.add("active");
