@@ -15,9 +15,10 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * It waits ten seconds without polling Firebase. The transaction then checks
  * the room's current ownerPresence atomically; a returning owner cancels closure.
  *
- * After the ten-second grace period this uses at most two RTDB operations:
- *   1) one transaction at /rooms/{roomId};
- *   2) one multi-location update to remove public/private directory entries.
+ * The complete lifecycle uses at most three RTDB operations:
+ *   1) one metadata update to publish ownerOfflineAt;
+ *   2) one atomic transaction to close the room after ten seconds;
+ *   3) one multi-location update to remove public/private directory entries.
  */
 exports.closeRoomAfterOwnerLeaves = onValueDeleted(
   {
