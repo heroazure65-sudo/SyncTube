@@ -433,3 +433,11 @@ button, a, input, textarea, select, summary {
 .mobile-bottom-nav .bottom-nav-item small { white-space:nowrap; font-size:9px; }
 #adminNavButton { margin-top:8px; border-top:1px solid var(--line); padding-top:14px; }
 @media(max-width:760px) { #appShell .side-action-list { display:none; } }
+
+/* Room-only navigation is shown inside room workspaces, not global navigation. */
+.room-context-nav { display:flex; gap:7px; width:max-content; max-width:100%; overflow-x:auto; margin:-4px 0 20px; padding:4px; border:1px solid var(--line); border-radius:13px; background:var(--panel); }
+.room-context-nav[hidden] { display:none !important; }
+.room-context-nav button { border:0; border-radius:9px; background:transparent; color:var(--muted); padding:9px 13px; font-size:11px; font-weight:750; white-space:nowrap; }
+.room-context-nav button:hover { color:var(--text); background:var(--panel2); }
+.room-context-nav button span { margin-right:5px; color:var(--purple); }
+@media(max-width:760px) { .room-context-nav { width:100%; justify-content:space-between; } .room-context-nav button { padding:9px 10px; } }
