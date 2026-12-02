@@ -654,7 +654,7 @@ function syncOwnerOfflineState(roomCode) {
   if (!activeRoomCode || activeRoomCode !== roomCode) return;
   const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session && session.online === true);
   if (roomIsHost() || ownerOnline) {
-    if (ownerOfflineTimer) {
+    if (ownerOfflineTimer || ownerOfflineRoomCode === roomCode) {
       clearOwnerOfflineTimer();
       toast("The room owner is back. The watch party continues.");
     }
@@ -1724,7 +1724,7 @@ bind("#roomModalForm", "submit", async (event) => {
   event.preventDefault();
   const button = $("#roomModalSubmit"); setBusy(button, true);
   try {
-    const invited = $("#privateInviteUids").value.split(/[\\s,;]+/).map((uid) => uid.trim()).filter(Boolean);
+    const invited = $("#privateInviteUids").value.split(/[\s,;]+/).map((uid) => uid.trim()).filter(Boolean);
     await createRoom($("#roomNameInput").value.trim(), $("#roomVisibilitySelect").value, invited);
     closeRoomModal();
   } catch (error) { setMessage("#roomModalMessage", error.message || "Room action failed.", "error"); }
