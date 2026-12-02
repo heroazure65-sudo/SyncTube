@@ -489,6 +489,180 @@ async function openApp() {
   processIncomingShare();
 }
 
+
+function listenRoomDirectory() {
+  if (!currentUser) return;
+  if (publicRoomsUnsub) publicRoomsUnsub();
+  if (privateRoomsUnsub) privateRoomsUnsub();
+
+  publicRoomsUnsub = onValue(ref(db, "publicRooms"), (snapshot) => {
+    latestPublicRooms = snapshot.val() || {};
+    renderRoomDirectory();
+  }, (error) => {
+    console.warn("Public room directory unavailable", error);
+    const list = $("#publicRoomList");
+    if (list) list.textContent = "Public rooms could not be loaded. Check your connection and room rules.";
+  });
+
+  privateRoomsUnsub = onValue(ref(db, \`memberRooms/\${currentUser.uid}\`), (snapshot) => {
+    latestPrivateRooms = snapshot.val() || {};
+    renderRoomDirectory();
+  }, (error) => {
+    console.warn("Private room invitations unavailable", error);
+    const list = $("#privateRoomList");
+    if (list) list.textContent = "Private invitations could not be loaded.";
+  });
+}
+function makeRoomDirectoryCard(room, visibility) {
+  const card = document.createElement("article");
+  card.className = "room-directory-card";
+  const head = document.createElement("div");
+  head.className = "room-directory-card-head";
+  const titleWrap = document.createElement("div");
+  const title = document.createElement("h3");
+  title.textContent = room.name || "Watch room";
+  const owner = document.createElement("p");
+  owner.textContent = \`Hosted by \${room.ownerName || "SyncTube member"}\`;
+  titleWrap.append(title, owner);
+  const tag = document.createElement("span");
+  tag.className = "room-privacy-tag";
+  tag.textContent = visibility === "public" ? "PUBLIC" : "PRIVATE";
+  head.append(titleWrap, tag);
+
+  const join = document.createElement("button");
+  join.type = "button";
+  join.className = "btn btn-primary btn-small";
+  const alreadyInside = activeRoomCode === room.roomId;
+  join.textContent = alreadyInside ? "You're here" : visibility === "public" ? "Join room" : "Open invitation";
+  join.disabled = alreadyInside;
+  join.addEventListener("click", async () => {
+    if (!room.roomId) return;
+    join.disabled = true;
+    const oldLabel = join.textContent;
+    join.textContent = "Joining…";
+    try {
+      await joinRoom(room.roomId);
+    } catch (error) {
+      toast(error.message || "Could not join this room.");
+      join.disabled = false;
+      join.textContent = oldLabel;
+    }
+  });
+  card.append(head, join);
+  return card;
+}
+function renderRoomDirectory() {
+  const publicList = $("#publicRoomList");
+  const privateList = $("#privateRoomList");
+  if (publicList) {
+    publicList.replaceChildren();
+    const rooms = Object.values(latestPublicRooms || {})
+      .filter((room) => room && room.visibility === "public" && room.roomId)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "directory-empty";
+      empty.textContent = "No public rooms are live right now. Create one and invite everyone in.";
+      publicList.append(empty);
+    } else {
+      rooms.forEach((room) => publicList.append(makeRoomDirectoryCard(room, "public")));
+    }
+  }
+  if (privateList) {
+    privateList.replaceChildren();
+    const rooms = Object.values(latestPrivateRooms || {})
+      .filter((room) => room && room.visibility === "private" && room.roomId)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "directory-empty";
+      empty.textContent = "No private room invitations yet. Ask an owner to add your account.";
+      privateList.append(empty);
+    } else {
+      rooms.forEach((room) => privateList.append(makeRoomDirectoryCard(room, "private")));
+    }
+  }
+}
+function roomDirectoryEntry(roomId, meta) {
+  return {
+    roomId,
+    name: meta.name,
+    ownerUid: meta.ownerUid,
+    ownerName: meta.ownerName || "SyncTube member",
+    createdAt: Date.now(),
+    visibility: meta.visibility
+  };
+}
+
+function clearOwnerOfflineTimer(hideDialog = true) {
+  if (ownerOfflineTimer) {
+    clearInterval(ownerOfflineTimer);
+    ownerOfflineTimer = null;
+  }
+  ownerOfflineRoomCode = null;
+  if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
+}
+function currentMediaShareLink() {
+  const playback = sharedPlayback || {};
+  if (playback.provider === "instagram" && playback.instagramUrl) {
+    return { url: playback.instagramUrl, label: "Open the last shared Instagram post" };
+  }
+  if (playback.playlistId) {
+    return { url: \`https://www.youtube.com/playlist?list=\${encodeURIComponent(playback.playlistId)}\`, label: "Open the last shared YouTube playlist" };
+  }
+  const queue = splitSafeQueue(playback.queueIds);
+  const queuedVideo = queue[Math.max(0, Math.min(queue.length - 1, Number(playback.playlistIndex) || 0))] || "";
+  const videoId = safeVideoId(playback.videoId || "") || safeVideoId(queuedVideo);
+  if (videoId) return { url: \`https://www.youtube.com/watch?v=\${encodeURIComponent(videoId)}\`, label: "Open the last shared YouTube video" };
+  return null;
+}
+function syncOwnerOfflineState(roomCode) {
+  if (!activeRoomCode || activeRoomCode !== roomCode) return;
+  const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session && session.online === true);
+  if (roomIsHost() || ownerOnline) {
+    if (ownerOfflineTimer) {
+      clearOwnerOfflineTimer();
+      toast("The room owner is back. The watch party continues.");
+    }
+    return;
+  }
+  if (ownerOfflineTimer) return;
+
+  ownerOfflineRoomCode = roomCode;
+  let remaining = 10;
+  const seconds = $("#ownerLeftSeconds");
+  const status = $("#ownerLeftStatus");
+  const link = $("#ownerLeftMediaLink");
+  const noMedia = $("#ownerLeftNoMedia");
+  const media = currentMediaShareLink();
+  if (media) {
+    link.href = media.url;
+    link.textContent = \`\${media.label} ↗\`;
+    link.classList.remove("hidden");
+    noMedia.classList.add("hidden");
+  } else {
+    link.classList.add("hidden");
+    noMedia.classList.remove("hidden");
+  }
+  seconds.textContent = String(remaining);
+  status.textContent = "Waiting 10 seconds in case the owner reconnects…";
+  $("#ownerLeftModal").classList.remove("hidden");
+
+  ownerOfflineTimer = window.setInterval(() => {
+    if (activeRoomCode !== roomCode || roomIsHost() ||
+        Object.values(latestOwnerPresence || {}).some((session) => session && session.online === true)) {
+      clearOwnerOfflineTimer();
+      return;
+    }
+    remaining = Math.max(0, remaining - 1);
+    seconds.textContent = String(remaining);
+    if (remaining === 0) {
+      clearOwnerOfflineTimer(false);
+      status.textContent = "The owner did not return. SyncTube is closing this room…";
+    }
+  }, 1000);
+}
+
 // Import a YouTube playlist directly. No YouTube Data API key or search quota is used.
 function showQueueMessage(title, message) {
   const list = $("#playlistItems");
