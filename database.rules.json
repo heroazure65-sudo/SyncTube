@@ -114,6 +114,9 @@
           },
           "$other": {
             ".validate": "false"
+          },
+          "ownerOfflineAt": {
+            ".validate": "newData.isNumber()"
           }
         },
         "access": {
