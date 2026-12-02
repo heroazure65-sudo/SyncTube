@@ -50,7 +50,7 @@
     "approvalRequests": {
       ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && root.child('members').child(auth.uid).child('role').val() === 'owner'",
       "$uid": {
-        ".write": "auth !== null && ((auth.uid === $uid && !data.exists() && newData.child('status').val() === 'pending') || (root.child('members').child(auth.uid).child('active').val() === true && root.child('members').child(auth.uid).child('role').val() === 'owner' && data.exists()))",
+        ".write": "auth !== null && ((auth.uid === $uid && (!data.exists() || data.child('status').val() === 'rejected') && newData.child('status').val() === 'pending') || (root.child('members').child(auth.uid).child('active').val() === true && root.child('members').child(auth.uid).child('role').val() === 'owner' && data.exists()))",
         ".validate": "newData.hasChildren(['uid','displayName','email','status','createdAt']) && newData.child('uid').val() === $uid && newData.child('displayName').isString() && newData.child('displayName').val().length >= 2 && newData.child('displayName').val().length <= 32 && newData.child('email').isString() && newData.child('email').val().length <= 254 && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected') && newData.child('createdAt').isNumber()",
         ".read": "auth !== null && auth.uid === $uid"
       }
