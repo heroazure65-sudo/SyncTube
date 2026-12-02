@@ -410,3 +410,17 @@ button, a, input, textarea, select, summary {
 .instagram-player .instagram-media { width:100% !important; max-width:540px !important; min-width:0 !important; margin:0 auto !important; }
 .player-frame:has(.instagram-player:not(.hidden)) { height:auto; min-height:360px; max-height:80vh; overflow:auto; background:#fff; }
 #player.hidden { display:none !important; }
+
+
+/* Separate owner administration workspace */
+#adminNavButton[hidden] { display:none !important; }
+#adminView .admin-console-intro { margin-bottom:18px; }
+#adminView .admin-console-intro h2 { margin:0 0 8px; font:650 20px "Space Grotesk",sans-serif; }
+#adminView .admin-console-intro p { max-width:720px; margin:0; line-height:1.65; }
+#adminView #ownerPanel { width:100%; max-width:920px; margin-top:18px; }
+#adminView .owner-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#adminView .member-list { display:grid; gap:8px; margin-top:16px; }
+@media(max-width:760px) {
+  #adminView .admin-console-intro { padding:17px; }
+  #adminView #ownerPanel { padding:16px; }
+}
