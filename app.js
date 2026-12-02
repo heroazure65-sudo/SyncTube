@@ -29,6 +29,7 @@ let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = nu
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
+let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
 let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
 let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
@@ -520,6 +521,8 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     if (privateRoomsUnsub) { privateRoomsUnsub(); privateRoomsUnsub = null; }
     if (memberDirectoryUnsub) { memberDirectoryUnsub(); memberDirectoryUnsub = null; }
     latestPublicRooms = {}; latestPrivateRooms = {}; latestMemberDirectory = {}; latestOwnerPresence = {}; latestPrivateRoomAccess = {};
+    ownerPendingApprovalIds = new Set(); ownerApprovalInitialised = false;
+    updateOwnerApprovalBadge(0);
     activeOwnerPresenceRef = null; activeOwnerPresenceRoomCode = null;
     if (ownerMembersUnsub) { ownerMembersUnsub(); ownerMembersUnsub = null; }
     if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
@@ -2055,16 +2058,46 @@ bind("#accountCopyUidBtn", "click", async () => {
 bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await handleSignOut(); });
 
 
+// Keep approval requests visible without adding a separate notification service.
+function updateOwnerApprovalBadge(count) {
+  for (const button of [$("#adminNavButton"), $("#adminMoreLink")]) {
+    if (!button) continue;
+    let badge = button.querySelector(".owner-approval-count");
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "owner-approval-count";
+        button.append(badge);
+      }
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.setAttribute("aria-label", `${count} pending approval request${count === 1 ? "" : "s"}`);
+      badge.hidden = false;
+    } else if (badge) badge.remove();
+  }
+}
+
 // Owner-only global allowlist management. New users register first, then share their UID.
 async function listenOwnerMembers() {
   if (!isOwner) return;
   if (ownerRequestsUnsub) ownerRequestsUnsub();
+  ownerPendingApprovalIds = new Set();
+  ownerApprovalInitialised = false;
   ownerRequestsUnsub = onValue(ref(db, "approvalRequests"), (snapshot) => {
     const requests = snapshot.val() || {};
     const list = $("#approvalRequestList");
     if (!list) return;
     list.replaceChildren();
     const pending = Object.entries(requests).filter(([, request]) => request?.status === "pending");
+    const pendingIds = new Set(pending.map(([uid]) => uid));
+    const newlyPending = ownerApprovalInitialised ? pending.filter(([uid]) => !ownerPendingApprovalIds.has(uid)) : [];
+    ownerPendingApprovalIds = pendingIds;
+    ownerApprovalInitialised = true;
+    updateOwnerApprovalBadge(pending.length);
+    if (newlyPending.length) {
+      const latestRequest = newlyPending[newlyPending.length - 1][1];
+      const requester = boundedText(latestRequest?.displayName, 32, "A new member");
+      toast(`${requester} requested SyncTube access.`);
+    }
     if (!pending.length) { const empty=document.createElement("p"); empty.className="muted"; empty.textContent="No pending approval requests."; list.append(empty); return; }
     pending.forEach(([uid, request]) => {
       const row=document.createElement("div"); row.className="member-item approval-request";
