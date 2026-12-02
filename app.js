@@ -27,7 +27,7 @@ const configReady = requiredFirebaseValues.every((value) => typeof value === "st
 let app = null, auth = null, db = null, currentUser = null, memberProfile = null;
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
-let roomUnsubs = [], ownerMembersUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
+let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 let activePresenceRef = null, activePresenceRoomCode = null, roomActionBusy = false, lastChatSentAt = 0;
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
@@ -504,6 +504,8 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     cleanupRoomListeners();
     if (ownerMembersUnsub) { ownerMembersUnsub(); ownerMembersUnsub = null; }
     if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
+    if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
+    if (ownerRequestsUnsub) { ownerRequestsUnsub(); ownerRequestsUnsub = null; }
     activeRoomCode = null; roomMeta = null; sharedPlayback = null; memberProfile = null;
     activePresenceRef = null; activePresenceRoomCode = null; isOwner = false; latestParticipants = {}; latestPresence = {};
     showGate("auth");
@@ -520,6 +522,18 @@ if (auth) onAuthStateChanged(auth, async (user) => {
         ? `Signed in as ${user.displayName}. Save your display name, then request approval.`
         : "Choose a display name, save it, then request approval.");
       watchOwnApprovalRequest();
+      if (ownMembershipUnsub) ownMembershipUnsub();
+      ownMembershipUnsub = onValue(ref(db, `members/${user.uid}`), async (memberSnap) => {
+        const approvedProfile = memberSnap.val();
+        if (!approvedProfile || approvedProfile.active !== true || currentUser?.uid !== user.uid) return;
+        if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
+        if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
+        memberProfile = approvedProfile;
+        memberProfile.displayName = memberProfile.displayName || user.displayName || user.email?.split("@")[0] || "Member";
+        isOwner = memberProfile.role === "owner";
+        await openApp();
+        toast("Your account is approved. Welcome to SyncTube.");
+      }, (error) => setMessage("#pendingMessage", `Could not monitor approval: ${error.message}`, "error"));
       showGate("pending");
       return;
     }
@@ -1550,7 +1564,8 @@ bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await han
 // Owner-only global allowlist management. New users register first, then share their UID.
 async function listenOwnerMembers() {
   if (!isOwner) return;
-  onValue(ref(db, "approvalRequests"), (snapshot) => {
+  if (ownerRequestsUnsub) ownerRequestsUnsub();
+  ownerRequestsUnsub = onValue(ref(db, "approvalRequests"), (snapshot) => {
     const requests = snapshot.val() || {};
     const list = $("#approvalRequestList");
     if (!list) return;
@@ -1569,7 +1584,9 @@ async function listenOwnerMembers() {
         button.addEventListener("click", async () => {
           button.disabled=true;
           try {
-            await set(ref(db, `members/${uid}`), {active:status==="approved",role:"member",displayName:boundedText(request.displayName,32,"Member"),addedBy:currentUser.uid,createdAt:serverTimestamp()});
+            if (status === "approved") {
+              await set(ref(db, `members/${uid}`), {active:true,role:"member",displayName:boundedText(request.displayName,32,"Member"),addedBy:currentUser.uid,createdAt:serverTimestamp()});
+            }
             await update(ref(db, `approvalRequests/${uid}`), {status, reviewedAt:serverTimestamp(), reviewedBy:currentUser.uid});
             toast(status==="approved"?"Account approved.":"Request declined.");
           } catch(error) { setMessage("#ownerMessage", `Could not update request: ${error.message}`, "error"); button.disabled=false; }
