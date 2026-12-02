@@ -122,7 +122,8 @@ jobs:
           assert "onValueDeleted" in function, "Owner-presence deletion trigger is missing."
           assert "wait(10_000)" in function, "The owner grace period must be exactly 10 seconds."
           assert ".transaction(" in function, "Owner return must be checked atomically before room closure."
+          assert "ownerOfflineAt" in function, "The shared owner-offline timestamp is missing."
           assert "db.ref().update(updates)" in function, "Directory indexes must be removed during shutdown."
-          assert function.count(".transaction(") + function.count(".update(") <= 2, "The 10-second cleanup must not exceed two RTDB writes."
+          assert function.count(".transaction(") + function.count(".update(") <= 3, "The complete owner-offline lifecycle must not exceed three RTDB operations."
           print("Room visibility, private access, media validation and 10-second shutdown checks passed.")
           PY
