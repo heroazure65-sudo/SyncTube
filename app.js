@@ -200,6 +200,7 @@ function setupAppScreens() {
   const adminNav = document.createElement("button");
   adminNav.type = "button"; adminNav.id = "adminNavButton"; adminNav.className = "nav-item"; adminNav.dataset.appView = "admin";
   adminNav.innerHTML = '<span class="nav-icon">⚙</span> Owner console';
+  adminNav.addEventListener("click", () => navigateAppView("admin"));
   document.querySelector(".app-primary-nav")?.append(adminNav);
   const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
 
