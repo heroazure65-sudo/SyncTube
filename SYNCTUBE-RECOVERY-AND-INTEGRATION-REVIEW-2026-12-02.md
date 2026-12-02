@@ -103,7 +103,9 @@ Key files:
 
 The approved prototype is a static demonstration, not the live Firebase app. Its sample room cards, sample participants and sample approval requests are illustrative data and must never be inserted into production Firebase.
 
-The approved prototype and the integrated app stylesheet share this dark palette:
+The design branch contains two related but not token-identical visual references:
+
+**The approved app stylesheet** (also used by the current integration branch):
 - Background: `#0b0b12`
 - Panel: `#12121d`
 - Secondary panel: `#171725`
@@ -116,7 +118,9 @@ The approved prototype and the integrated app stylesheet share this dark palette
 - Red: `#ff718b`
 - Main radius: `20px`
 
-The source stylesheet, rather than historical prose in an earlier handoff section, is the reference for the actual approved CSS tokens.
+**The isolated `final-design-preview.html` prototype** uses a slightly different mockup palette: background `#0d1118`, sidebar `#101620`, panel `#151d28`, panel2 `#1a2431`, text `#f2f5f9`, muted `#91a0b2`, lavender `#aa91ff`, and radius `18px`.
+
+Both communicate the approved dark charcoal/navy + restrained lavender direction, but the current integrated stylesheet is not a pixel-exact token match to the standalone prototype. The information architecture is implemented; final visual harmonization should be reviewed against the prototype before the user calls the implementation visually approved.
 
 ## 5. Inspected uploaded files and versions
 
