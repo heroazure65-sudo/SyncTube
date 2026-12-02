@@ -432,7 +432,7 @@ bind("#pendingProfileForm", "submit", async (event) => {
     await updateProfile(currentUser, { displayName });
     memberProfile = { ...(memberProfile || {}), displayName };
     $("#sidebarName").textContent = displayName;
-    setMessage("#pendingMessage", "Display name saved. Share your UID above with the SyncTube owner; approval is still required.");
+    setMessage("#pendingMessage", "Display name saved. You can now request approval.");
   } catch (error) {
     setMessage("#pendingMessage", `Could not save your display name: ${error.message}`, "error");
   } finally { setBusy(button, false); }
@@ -444,10 +444,31 @@ async function handleSignOut() {
   await signOut(auth);
 }
 bind("#topSignOutBtn", "click", handleSignOut);
-bind("#copyUidBtn", "click", async () => {
-  const uid = currentUser?.uid || $("#pendingUid").textContent;
-  try { await navigator.clipboard.writeText(uid); toast("Firebase UID copied"); }
-  catch { toast("Select and copy your UID manually"); }
+let ownApprovalUnsub = null;
+function watchOwnApprovalRequest() {
+  if (!currentUser) return;
+  if (ownApprovalUnsub) ownApprovalUnsub();
+  ownApprovalUnsub = onValue(ref(db, `approvalRequests/${currentUser.uid}`), (snap) => {
+    const request = snap.val();
+    const status = $("#approvalStatus");
+    const button = $("#requestApprovalBtn");
+    if (!status || !button) return;
+    if (request?.status === "pending") { status.textContent = "Request sent · Waiting for the owner to review it."; button.disabled = true; button.textContent = "Request submitted"; }
+    else if (request?.status === "rejected") { status.textContent = "Your previous request was declined. You can submit a new request."; button.disabled = false; button.textContent = "Request approval again"; }
+    else { status.textContent = "Approval has not been requested yet."; button.disabled = false; button.textContent = "Request account approval"; }
+  }, (error) => setMessage("#pendingMessage", `Could not load request status: ${error.message}`, "error"));
+}
+bind("#requestApprovalBtn", "click", async () => {
+  if (!currentUser || !memberProfile?.displayName) return setMessage("#pendingMessage", "Save your display name first.", "error");
+  const button = $("#requestApprovalBtn"); setBusy(button, true, "Sending request…");
+  try {
+    const requestRef = ref(db, `approvalRequests/${currentUser.uid}`);
+    const existing = await get(requestRef);
+    if (existing.val()?.status === "pending") return toast("Your request is already waiting for review.");
+    await set(requestRef, { uid: currentUser.uid, displayName: boundedText(memberProfile.displayName, 32, "Member"), email: boundedText(currentUser.email, 254, ""), status: "pending", createdAt: serverTimestamp() });
+    toast("Approval request sent to the owner.");
+  } catch (error) { setMessage("#pendingMessage", `Could not send request: ${error.message}`, "error"); }
+  finally { setBusy(button, false); }
 });
 
 if (auth) onAuthStateChanged(auth, async (user) => {
@@ -455,21 +476,23 @@ if (auth) onAuthStateChanged(auth, async (user) => {
   if (!user) {
     cleanupRoomListeners();
     if (ownerMembersUnsub) { ownerMembersUnsub(); ownerMembersUnsub = null; }
+    if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
     activeRoomCode = null; roomMeta = null; sharedPlayback = null; memberProfile = null;
     activePresenceRef = null; activePresenceRoomCode = null; isOwner = false; latestParticipants = {}; latestPresence = {};
     showGate("auth");
     return;
   }
   showGate("pending");
-  $("#pendingUid").textContent = user.uid;
+  
   try {
     const snapshot = await get(ref(db, `members/${user.uid}`));
     memberProfile = snapshot.exists() ? snapshot.val() : null;
     if (!memberProfile || memberProfile.active !== true) {
       $("#pendingDisplayNameInput").value = user.displayName || "";
       setMessage("#pendingMessage", user.displayName
-        ? `Signed in as ${user.displayName}. Save or edit your display name, then share your UID for approval.`
-        : "Choose a display name, save it, then share your UID for approval.");
+        ? `Signed in as ${user.displayName}. Save your display name, then request approval.`
+        : "Choose a display name, save it, then request approval.");
+      watchOwnApprovalRequest();
       showGate("pending");
       return;
     }
@@ -1500,6 +1523,35 @@ bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await han
 // Owner-only global allowlist management. New users register first, then share their UID.
 async function listenOwnerMembers() {
   if (!isOwner) return;
+  onValue(ref(db, "approvalRequests"), (snapshot) => {
+    const requests = snapshot.val() || {};
+    const list = $("#approvalRequestList");
+    if (!list) return;
+    list.replaceChildren();
+    const pending = Object.entries(requests).filter(([, request]) => request?.status === "pending");
+    if (!pending.length) { const empty=document.createElement("p"); empty.className="muted"; empty.textContent="No pending approval requests."; list.append(empty); return; }
+    pending.forEach(([uid, request]) => {
+      const row=document.createElement("div"); row.className="member-item approval-request";
+      const identity=document.createElement("div"); identity.className="approval-identity";
+      const name=document.createElement("strong"); name.textContent=request.displayName || "New member";
+      const email=document.createElement("small"); email.textContent=request.email || uid.slice(0,10);
+      identity.append(name,email);
+      const actions=document.createElement("div"); actions.className="approval-actions";
+      for (const [label, status] of [["Approve","approved"],["Decline","rejected"]]) {
+        const button=document.createElement("button"); button.type="button"; button.className=status==="approved"?"btn btn-primary btn-small":"btn btn-outline btn-small"; button.textContent=label;
+        button.addEventListener("click", async () => {
+          button.disabled=true;
+          try {
+            await set(ref(db, `members/${uid}`), {active:status==="approved",role:"member",displayName:boundedText(request.displayName,32,"Member"),addedBy:currentUser.uid,createdAt:serverTimestamp()});
+            await update(ref(db, `approvalRequests/${uid}`), {status, reviewedAt:serverTimestamp(), reviewedBy:currentUser.uid});
+            toast(status==="approved"?"Account approved.":"Request declined.");
+          } catch(error) { setMessage("#ownerMessage", `Could not update request: ${error.message}`, "error"); button.disabled=false; }
+        });
+        actions.append(button);
+      }
+      row.append(identity,actions); list.append(row);
+    });
+  }, (error) => setMessage("#ownerMessage", `Approval inbox error: ${error.message}`, "error"));
   if (ownerMembersUnsub) ownerMembersUnsub();
   ownerMembersUnsub = onValue(ref(db, "members"), (snapshot) => {
     const members = snapshot.val() || {};
