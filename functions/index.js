@@ -32,9 +32,12 @@ exports.closeRoomAfterOwnerLeaves = onValueDeleted(
     const roomId = event.params.roomId;
     if (!roomId || !/^[A-Z0-9]{6,16}$/.test(roomId)) return;
 
+    const db = admin.database();
+    // One RTDB write starts the shared countdown for every current/new room viewer.
+    await db.ref(`rooms/${roomId}/meta`).update({ ownerOfflineAt: Date.now() });
+
     await wait(10_000);
 
-    const db = admin.database();
     const roomRef = db.ref(`rooms/${roomId}`);
     let roomBeforeClose = null;
 
