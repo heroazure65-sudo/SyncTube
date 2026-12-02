@@ -504,7 +504,7 @@ function listenRoomDirectory() {
     if (list) list.textContent = "Public rooms could not be loaded. Check your connection and room rules.";
   });
 
-  privateRoomsUnsub = onValue(ref(db, \`memberRooms/\${currentUser.uid}\`), (snapshot) => {
+  privateRoomsUnsub = onValue(ref(db, `memberRooms/${currentUser.uid}`), (snapshot) => {
     latestPrivateRooms = snapshot.val() || {};
     renderRoomDirectory();
   }, (error) => {
@@ -522,7 +522,7 @@ function makeRoomDirectoryCard(room, visibility) {
   const title = document.createElement("h3");
   title.textContent = room.name || "Watch room";
   const owner = document.createElement("p");
-  owner.textContent = \`Hosted by \${room.ownerName || "SyncTube member"}\`;
+  owner.textContent = `Hosted by ${room.ownerName || "SyncTube member"}`;
   titleWrap.append(title, owner);
   const tag = document.createElement("span");
   tag.className = "room-privacy-tag";
@@ -642,12 +642,12 @@ function currentMediaShareLink() {
     return { url: playback.instagramUrl, label: "Open the last shared Instagram post" };
   }
   if (playback.playlistId) {
-    return { url: \`https://www.youtube.com/playlist?list=\${encodeURIComponent(playback.playlistId)}\`, label: "Open the last shared YouTube playlist" };
+    return { url: `https://www.youtube.com/playlist?list=${encodeURIComponent(playback.playlistId)}`, label: "Open the last shared YouTube playlist" };
   }
   const queue = splitSafeQueue(playback.queueIds);
   const queuedVideo = queue[Math.max(0, Math.min(queue.length - 1, Number(playback.playlistIndex) || 0))] || "";
   const videoId = safeVideoId(playback.videoId || "") || safeVideoId(queuedVideo);
-  if (videoId) return { url: \`https://www.youtube.com/watch?v=\${encodeURIComponent(videoId)}\`, label: "Open the last shared YouTube video" };
+  if (videoId) return { url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, label: "Open the last shared YouTube video" };
   return null;
 }
 function syncOwnerOfflineState(roomCode) {
@@ -671,7 +671,7 @@ function syncOwnerOfflineState(roomCode) {
   const media = currentMediaShareLink();
   if (media) {
     link.href = media.url;
-    link.textContent = \`\${media.label} ↗\`;
+    link.textContent = `${media.label} ↗`;
     link.classList.remove("hidden");
     noMedia.classList.add("hidden");
   } else {
@@ -1331,15 +1331,15 @@ async function enterRoom(code) {
   cleanupRoomListeners();
   sharedPlayback = null;
   latestOwnerPresence = {};
-  const base = \`rooms/\${code}\`;
-  const metaSnap = await get(ref(db, \`\${base}/meta\`));
+  const base = `rooms/${code}`;
+  const metaSnap = await get(ref(db, `${base}/meta`));
   const nextRoomMeta = metaSnap.val() || null;
   if (!nextRoomMeta || nextRoomMeta.status !== "active") throw new Error("This room has closed or is no longer available.");
 
   // A session per tab means closing one tab does not mark another as offline.
-  const sessionKey = push(ref(db, \`\${base}/presence/\${currentUser.uid}\`)).key;
+  const sessionKey = push(ref(db, `${base}/presence/${currentUser.uid}`)).key;
   if (!sessionKey) throw new Error("Could not create a presence session. Try again.");
-  const presenceRef = ref(db, \`\${base}/presence/\${currentUser.uid}/\${sessionKey}\`);
+  const presenceRef = ref(db, `${base}/presence/${currentUser.uid}/${sessionKey}`);
   activePresenceRef = presenceRef;
   activePresenceRoomCode = code;
   await onDisconnect(presenceRef).remove();
@@ -1348,7 +1348,7 @@ async function enterRoom(code) {
   // Only the room owner writes ownerPresence. The final session deletion triggers
   // the server-side 10-second room shutdown; multiple owner tabs are supported.
   if (nextRoomMeta.ownerUid === currentUser.uid) {
-    const ownerRef = ref(db, \`\${base}/ownerPresence/\${sessionKey}\`);
+    const ownerRef = ref(db, `${base}/ownerPresence/${sessionKey}`);
     activeOwnerPresenceRef = ownerRef;
     activeOwnerPresenceRoomCode = code;
     await onDisconnect(ownerRef).remove();
@@ -1357,7 +1357,7 @@ async function enterRoom(code) {
 
   activeRoomCode = code;
   roomMeta = nextRoomMeta;
-  roomUnsubs.push(onValue(ref(db, \`\${base}/meta\`), (snap) => {
+  roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
     if (!roomMeta) return;
     renderRoomMeta();
@@ -1370,7 +1370,7 @@ async function enterRoom(code) {
       unsubscribe();
       reject(new Error("Timed out while loading room playback. Check your connection and retry."));
     }, 15000);
-    const unsubscribe = onValue(ref(db, \`\${base}/playback\`), (snap) => {
+    const unsubscribe = onValue(ref(db, `${base}/playback`), (snap) => {
       sharedPlayback = snap.val() || null;
       if (hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
       else if (playerReady) {
@@ -1392,15 +1392,15 @@ async function enterRoom(code) {
     roomUnsubs.push(unsubscribe);
   });
 
-  roomUnsubs.push(onValue(ref(db, \`\${base}/participants\`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(ref(db, \`\${base}/presence\`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(ref(db, \`\${base}/ownerPresence\`), (snap) => {
+  roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/ownerPresence`), (snap) => {
     latestOwnerPresence = snap.val() || {};
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(query(ref(db, \`\${base}/chat\`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
   if (roomIsHost() && nextRoomMeta.visibility === "private") {
-    roomUnsubs.push(onValue(ref(db, \`\${base}/access\`), (snap) => renderPrivateRoomAccess(snap.val() || {}), (error) => toast(\`Private room access could not be loaded: \${error.message}\`)));
+    roomUnsubs.push(onValue(ref(db, `${base}/access`), (snap) => renderPrivateRoomAccess(snap.val() || {}), (error) => toast(`Private room access could not be loaded: ${error.message}`)));
   }
 
   renderRoomMeta();
@@ -1416,7 +1416,7 @@ async function enterRoom(code) {
   if (playerReady && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
   saveLastRoom(code);
   importIncomingShare();
-  toast(\`Joined \${nextRoomMeta.visibility} room\`);
+  toast(`Joined ${nextRoomMeta.visibility} room`);
 }
 
 
@@ -1458,7 +1458,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
   try {
     if (activeRoomCode) await leaveRoom(false);
 
-    await set(ref(db, \`rooms/\${code}/meta\`), {
+    await set(ref(db, `rooms/${code}/meta`), {
       ownerUid: currentUser.uid,
       ownerName: userName(),
       name: roomName,
@@ -1470,22 +1470,21 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
 
     if (roomVisibility === "private") {
       const ownerEntry = { ...entry, visibility: "private" };
-      await set(ref(db, \`rooms/\${code}/memberRooms/\${currentUser.uid}\`), true).catch(() => {});
-      await set(ref(db, \`memberRooms/\${currentUser.uid}/\${code}\`), ownerEntry);
+      await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), ownerEntry);
       indexAdded.push(currentUser.uid);
 
       for (const uid of inviteIds) {
-        await set(ref(db, \`rooms/\${code}/access/\${uid}\`), true);
+        await set(ref(db, `rooms/${code}/access/${uid}`), true);
         accessAdded.push(uid);
-        await set(ref(db, \`memberRooms/\${uid}/\${code}\`), entry);
+        await set(ref(db, `memberRooms/${uid}/${code}`), entry);
         indexAdded.push(uid);
       }
     }
 
-    await set(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`), true);
+    await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
 
-    await set(ref(db, \`rooms/\${code}/playback\`), {
+    await set(ref(db, `rooms/${code}/playback`), {
       provider: "youtube",
       videoId: "",
       videoTitle: "",
@@ -1501,20 +1500,20 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
     playbackCreated = true;
 
     if (roomVisibility === "public") {
-      await set(ref(db, \`publicRooms/\${code}\`), entry);
+      await set(ref(db, `publicRooms/${code}`), entry);
     }
 
     await enterRoom(code);
     navigateAppView("rooms");
-    toast(\`\${roomVisibility === "public" ? "Public" : "Private"} room created\`);
+    toast(`${roomVisibility === "public" ? "Public" : "Private"} room created`);
   } catch (error) {
     // Roll back only the paths created by this attempt; production data is untouched.
-    if (playbackCreated) { try { await remove(ref(db, \`rooms/\${code}/playback\`)); } catch {} }
-    if (participantAdded) { try { await remove(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`)); } catch {} }
-    if (roomVisibility === "public") { try { await remove(ref(db, \`publicRooms/\${code}\`)); } catch {} }
-    for (const uid of indexAdded) { try { await remove(ref(db, \`memberRooms/\${uid}/\${code}\`)); } catch {} }
-    for (const uid of accessAdded) { try { await remove(ref(db, \`rooms/\${code}/access/\${uid}\`)); } catch {} }
-    if (metaCreated) { try { await remove(ref(db, \`rooms/\${code}/meta\`)); } catch {} }
+    if (playbackCreated) { try { await remove(ref(db, `rooms/${code}/playback`)); } catch {} }
+    if (participantAdded) { try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch {} }
+    if (roomVisibility === "public") { try { await remove(ref(db, `publicRooms/${code}`)); } catch {} }
+    for (const uid of indexAdded) { try { await remove(ref(db, `memberRooms/${uid}/${code}`)); } catch {} }
+    for (const uid of accessAdded) { try { await remove(ref(db, `rooms/${code}/access/${uid}`)); } catch {} }
+    if (metaCreated) { try { await remove(ref(db, `rooms/${code}/meta`)); } catch {} }
     throw error;
   } finally {
     roomActionBusy = false;
@@ -1533,13 +1532,13 @@ async function joinRoom(roomIdValue) {
   setRoomControlsBusy(true);
   let participantAdded = false;
   try {
-    const metaSnap = await get(ref(db, \`rooms/\${code}/meta\`));
+    const metaSnap = await get(ref(db, `rooms/${code}/meta`));
     if (!metaSnap.exists()) throw new Error("This room has closed or is no longer available.");
     const meta = metaSnap.val();
     if (meta.status !== "active") throw new Error("This room is closing or has already closed.");
 
     if (meta.visibility === "private" && meta.ownerUid !== currentUser.uid) {
-      const accessSnap = await get(ref(db, \`rooms/\${code}/access/\${currentUser.uid}\`));
+      const accessSnap = await get(ref(db, `rooms/${code}/access/${currentUser.uid}`));
       if (!accessSnap.exists() || accessSnap.val() !== true) {
         throw new Error("This is a private room. Ask the owner to add your account.");
       }
@@ -1550,7 +1549,7 @@ async function joinRoom(roomIdValue) {
     }
     if (activeRoomCode) await leaveRoom(false);
 
-    await set(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`), true);
+    await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
     await enterRoom(code);
     navigateAppView("rooms");
@@ -1558,7 +1557,7 @@ async function joinRoom(roomIdValue) {
     if (activeRoomCode === code) cleanupRoomListeners();
     await removePresenceSession(code);
     if (participantAdded) {
-      try { await remove(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`)); }
+      try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); }
       catch { /* The room may have been deleted while joining. */ }
     }
     if (activeRoomCode === code) resetRoomUi();
