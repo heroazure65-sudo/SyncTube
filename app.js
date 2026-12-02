@@ -583,6 +583,40 @@ function renderRoomDirectory() {
     }
   }
 }
+function renderPrivateRoomAccess(access) {
+  const list = $("#roomAccessList");
+  if (!list) return;
+  list.replaceChildren();
+  const uids = Object.keys(access || {});
+  if (!uids.length) {
+    const empty = document.createElement("span");
+    empty.className = "room-access-person";
+    empty.textContent = "No invited accounts yet";
+    list.append(empty);
+    return;
+  }
+  uids.slice(0, 30).forEach((uid) => {
+    const item = document.createElement("span");
+    item.className = "room-access-person";
+    item.textContent = uid === currentUser.uid ? "You (owner)" : `${uid.slice(0, 8)}…`;
+    list.append(item);
+  });
+}
+async function addPrivateRoomMember(uidValue) {
+  if (!canHostEditRoom() || roomMeta?.visibility !== "private") throw new Error("Only the owner can manage a private room.");
+  const uid = String(uidValue || "").trim();
+  if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid)) throw new Error("Enter a valid Firebase account UID.");
+  if (uid === currentUser.uid) throw new Error("You already own this room.");
+  const entry = roomDirectoryEntry(activeRoomCode, roomMeta);
+  await set(ref(db, `rooms/${activeRoomCode}/access/${uid}`), true);
+  try {
+    await set(ref(db, `memberRooms/${uid}/${activeRoomCode}`), entry);
+  } catch (error) {
+    // Do not leave an invitation that the invited account cannot discover.
+    try { await remove(ref(db, `rooms/${activeRoomCode}/access/${uid}`)); } catch {}
+    throw error;
+  }
+}
 function roomDirectoryEntry(roomId, meta) {
   return {
     roomId,
@@ -657,7 +691,9 @@ function syncOwnerOfflineState(roomCode) {
     remaining = Math.max(0, remaining - 1);
     seconds.textContent = String(remaining);
     if (remaining === 0) {
-      clearOwnerOfflineTimer(false);
+      clearInterval(ownerOfflineTimer);
+      ownerOfflineTimer = null;
+      // Keep ownerOfflineRoomCode until the room-deletion listener confirms closure.
       status.textContent = "The owner did not return. SyncTube is closing this room…";
     }
   }, 1000);
@@ -1259,23 +1295,33 @@ function resetRoomUi() {
   showQueueMessage("No shared playlist yet", "Create or join a room to start watching together.");
 }
 async function removePresenceSession(code) {
-  if (!activePresenceRef || activePresenceRoomCode !== code) return;
-  const presenceRef = activePresenceRef;
-  try { await onDisconnect(presenceRef).cancel(); } catch { /* connection may already be closing */ }
-  try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
-  activePresenceRef = null;
-  activePresenceRoomCode = null;
+  if (activeOwnerPresenceRef && activeOwnerPresenceRoomCode === code) {
+    const ownerRef = activeOwnerPresenceRef;
+    try { await onDisconnect(ownerRef).cancel(); } catch { /* the socket may already be closing */ }
+    try { await remove(ownerRef); } catch { /* onDisconnect is the fallback */ }
+    activeOwnerPresenceRef = null;
+    activeOwnerPresenceRoomCode = null;
+  }
+  if (activePresenceRef && activePresenceRoomCode === code) {
+    const presenceRef = activePresenceRef;
+    try { await onDisconnect(presenceRef).cancel(); } catch { /* connection may already be closing */ }
+    try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
+    activePresenceRef = null;
+    activePresenceRoomCode = null;
+  }
 }
 function handleRoomListenerError(code, error) {
   console.warn("SyncTube room listener error", error);
   if (activeRoomCode !== code) return;
   if (String(error?.code || "").toUpperCase().includes("PERMISSION_DENIED")) {
+    const ownerLeftClosure = ownerOfflineRoomCode === code;
     clearLastRoom();
     cleanupRoomListeners();
+    clearOwnerOfflineTimer();
     void removePresenceSession(code).finally(async () => {
       try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* access may already be revoked */ }
       if (activeRoomCode === code) resetRoomUi();
-      toast("Your access to this room has ended. Ask the host for a new invite if needed.");
+      toast(ownerLeftClosure ? "The room closed because its owner left." : "Your access to this room has ended.");
     });
   } else {
     toast(`Room connection issue: ${error?.message || "Check your connection."}`);
