@@ -130,6 +130,16 @@ before(async () => {
           },
           playback: playback()
         },
+        OFFLINE2: {
+          meta: meta("owner-user-2026", "private"),
+          participants: { "member-user-2026": true },
+          presence: {
+            "member-user-2026": {
+              memberTab: { name: "Member One", online: true, seenAt: now }
+            }
+          },
+          playback: playback()
+        },
         LASTLEFT: {
           meta: meta("owner-user-2026", "private"),
           participants: { "member-user-2026": true },
@@ -249,7 +259,7 @@ test("a member may send a new message but cannot impersonate another account", a
 });
 
 test("an active participant can start the ten-second owner-offline marker", async () => {
-  await assertSucceeds(update(pathFor("member-user-2026", "rooms/OFFLINE1/meta"), {
+  await assertSucceeds(update(pathFor("member-user-2026", "rooms/OFFLINE2/meta"), {
     ownerOfflineAt: Date.now()
   }));
   await assertFails(update(pathFor("member-user-2026", "rooms/OWNERON1/meta"), {
@@ -258,7 +268,7 @@ test("an active participant can start the ten-second owner-offline marker", asyn
 });
 
 test("the owner-offline close is rejected before ten seconds and allowed afterwards", async () => {
-  const metaRef = pathFor("member-user-2026", "rooms/OFFLINE1/meta");
+  const metaRef = pathFor("member-user-2026", "rooms/OFFLINE2/meta");
   const marker = Date.now();
   await assertSucceeds(update(metaRef, { ownerOfflineAt: marker }));
   await assertFails(update(metaRef, { status: "closed", closedAt: Date.now() }));
