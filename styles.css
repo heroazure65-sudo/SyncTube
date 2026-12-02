@@ -441,3 +441,70 @@ button, a, input, textarea, select, summary {
 .room-context-nav button:hover { color:var(--text); background:var(--panel2); }
 .room-context-nav button span { margin-right:5px; color:var(--purple); }
 @media(max-width:760px) { .room-context-nav { width:100%; justify-content:space-between; } .room-context-nav button { padding:9px 10px; } }
+
+
+/* Public/private room directory */
+.room-directory{padding:20px;display:grid;gap:20px}
+.room-directory-top{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.room-directory-top h2{font:600 18px "Space Grotesk",sans-serif;margin:5px 0}
+.room-directory-top p{font-size:10px;line-height:1.6;color:var(--muted);margin:0}
+.room-directory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.room-directory-card{min-width:0;padding:15px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.025);display:grid;gap:11px}
+.room-directory-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+.room-directory-card h3{font:600 14px "Space Grotesk",sans-serif;line-height:1.3;margin:0;overflow-wrap:anywhere}
+.room-directory-card p{font-size:9px;color:var(--muted);margin:4px 0 0}
+.room-privacy-tag{flex:0 0 auto;border:1px solid rgba(102,226,178,.2);color:#84d7b8;background:rgba(102,226,178,.07);border-radius:20px;padding:5px 8px;font-size:8px;font-weight:800;letter-spacing:.7px}
+.room-directory-card .btn{width:100%}
+.directory-empty{grid-column:1/-1;padding:22px 16px;border:1px dashed rgba(160,128,255,.2);border-radius:12px;text-align:center;color:var(--muted);font-size:10px;line-height:1.6}
+.private-room-section{padding-top:17px;border-top:1px solid var(--line);display:grid;gap:12px}
+.private-room-section .room-directory-list:empty{display:none}
+.room-access-card{margin-top:14px;padding:13px;border:1px solid rgba(160,128,255,.17);border-radius:12px;background:rgba(139,92,246,.05)}
+.room-access-card h3{font:600 13px "Space Grotesk",sans-serif;margin:5px 0}
+.room-access-card p{font-size:9px;line-height:1.6;color:var(--muted);margin:0 0 10px}
+.room-access-form{display:flex;gap:7px}
+.room-access-form input{min-width:0;flex:1;height:38px;padding:0 10px;background:#10111a;border:1px solid var(--line);border-radius:9px;color:var(--text);font-size:10px;outline:none}
+.room-access-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.room-access-person{padding:5px 8px;border-radius:9px;background:#1b1c29;color:#c4bed9;font-size:8px}
+.room-access-hint{font-size:9px;color:var(--muted)}
+#roomModal .field-wrap select,#roomModal .field-wrap textarea{width:100%;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:#0c0c15;color:#f5f4fb;padding:11px 12px;outline:none;font:12px "DM Sans",system-ui,sans-serif}
+#roomModal .field-wrap textarea{resize:vertical;min-height:85px;line-height:1.5}
+#roomModal .field-wrap small{font-size:9px;line-height:1.5;color:#878497;font-weight:500;letter-spacing:0}
+.owner-left-card{width:min(100%,430px)}
+.owner-left-card h2{margin-top:8px}
+.owner-left-card>p{font-size:11px;line-height:1.65;color:#aaa8bb}
+.owner-left-card>p strong{color:#f6f3ff}
+.owner-left-media-link{display:flex;align-items:center;justify-content:center;padding:12px 14px;margin:14px 0 8px;border:1px solid rgba(157,127,255,.3);border-radius:11px;background:rgba(139,92,246,.12);color:#d4c7ff;text-decoration:none;font-size:11px;font-weight:800}
+.owner-left-media-link:hover{background:rgba(139,92,246,.2)}
+.owner-left-no-media{padding:10px 0}
+@media(max-width:760px){
+  .room-directory{padding:14px;gap:16px}
+  .room-directory-list{grid-template-columns:1fr}
+  .room-directory-top h2{font-size:16px}
+  .room-directory-card{padding:13px}
+  .room-access-form{flex-direction:column}
+  .room-access-form .btn{width:100%}
+
+}
+
+/* Approved-account invitation controls */
+.room-directory-section { display:grid; gap:14px; }
+.room-directory-section .section-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.room-directory-section .section-head h2 { margin:4px 0 5px; font-size:19px; }
+.room-directory-section .section-head p { margin:0; max-width:520px; color:var(--muted); font-size:11px; line-height:1.55; }
+.invite-account-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; max-height:210px; overflow:auto; padding:10px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.025); }
+.invite-person { display:flex; min-width:0; align-items:center; gap:8px; padding:7px 8px; border-radius:9px; color:var(--text); font-size:11px; line-height:1.3; cursor:pointer; }
+.invite-person:hover { background:rgba(170,145,255,.08); }
+.invite-person input { flex:0 0 auto; accent-color:var(--accent); }
+.invite-person span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.field-help { margin:5px 0 10px; color:var(--muted); font-size:10px; line-height:1.5; }
+.room-access-form select { min-width:0; flex:1; height:38px; padding:0 10px; background:#10111a; border:1px solid var(--line); border-radius:9px; color:var(--text); font-size:10px; outline:none; }
+#roomModal .field-wrap select { width:100%; min-height:42px; border:1px solid rgba(255,255,255,.12); border-radius:11px; background:#0c0c15; color:#f5f4fb; padding:11px 12px; outline:none; font:12px "DM Sans",system-ui,sans-serif; }
+#roomModal .field-wrap strong { display:block; margin-bottom:4px; color:var(--text); font-size:12px; }
+#roomModal .room-create-modal { max-height:min(88vh,780px); overflow:auto; }
+#roomModal .form-message { overflow-wrap:anywhere; }
+.room-empty-actions { display:flex; gap:8px; flex-wrap:wrap; }
+@media(max-width:760px) {
+  .room-directory-section .section-head h2 { font-size:16px; }
+  .invite-account-list { grid-template-columns:1fr; }
+  .room-access-form select { width:100%; }
+}
