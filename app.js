@@ -662,7 +662,7 @@ function syncOwnerOfflineState(roomCode) {
     }
     return;
   }
-  if (ownerOfflineTimer) return;
+  if (ownerOfflineTimer || ownerOfflineRoomCode === roomCode) return;
 
   ownerOfflineRoomCode = roomCode;
   ownerOfflineStartAt = Date.now();
