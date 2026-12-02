@@ -28,7 +28,9 @@ let app = null, auth = null, db = null, currentUser = null, memberProfile = null
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
-let activePresenceRef = null, activePresenceRoomCode = null, roomActionBusy = false, lastChatSentAt = 0;
+let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null, roomActionBusy = false, lastChatSentAt = 0;
+let publicRoomsUnsub = null, privateRoomsUnsub = null, latestPublicRooms = {}, latestPrivateRooms = {};
+let ownerOfflineTimer = null, ownerOfflineRoomCode = null, latestOwnerPresence = {};
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
 
@@ -80,7 +82,8 @@ function formatTime(timestamp) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 function userName() { return String(memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
-function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
+function activeMember() { return Boolean(currentUser); }
+function canManageMembership() { return Boolean(currentUser && memberProfile?.active === true && memberProfile?.role === "owner"); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
 function safePlaylistId(value) { return /^[A-Za-z0-9_-]{10,80}$/.test(value || "") ? value : ""; }
@@ -185,8 +188,8 @@ function setupAppScreens() {
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
 
   const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
-  const explore = makeAppView("explore", "Explore", "Find your next watch party or bring a link into SyncTube.");
-  const rooms = makeAppView("rooms", "My rooms", "Your current watch party, invite code and room status.");
+  const explore = makeAppView("explore", "Public rooms", "Find a public watch party or open a private room you were invited to.");
+  const rooms = makeAppView("rooms", "My room", "Your current watch party, privacy, members and owner controls.");
   const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
   const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
   const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
@@ -196,15 +199,15 @@ function setupAppScreens() {
 
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Join with invite code</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Open watch room</button>';
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Browse rooms</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Open watch room</button>';
   const gettingStarted = document.createElement("section");
   gettingStarted.className = "feature-card getting-started-card";
-  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Share the room code. Friends must have approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
+  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>Choose Public or Private.</span></li><li><strong>Bring your people</strong><span>Public rooms appear in Rooms. Private rooms are shared with selected account UIDs only.</span></li><li><strong>Add a video</strong><span>Open Library and load a YouTube video or playlist. Only the host controls YouTube playback.</span></li><li><strong>Watch together</strong><span>Friends join the room and follow the shared screen.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
   home.append(welcome, homeActions, gettingStarted, importCard);
 
   const exploreCard = document.createElement("section");
-  exploreCard.className = "feature-card explore-empty";
-  exploreCard.innerHTML = '<div class="feature-card-icon">⌕</div><h2>Bring your next watch party here</h2><p>This release uses private invite codes. Public room discovery is not enabled, so SyncTube will not show made-up rooms or activity.</p><button class="btn btn-primary" id="exploreJoinRoomBtn" type="button">Join with invite code</button>';
+  exploreCard.className = "feature-card room-directory";
+  exploreCard.innerHTML = '<div class="room-directory-top"><div><span class="eyebrow">FIND YOUR NEXT WATCH PARTY</span><h2>Public rooms</h2><p>Any signed-in SyncTube account can join a public room.</p></div><button class="btn btn-primary btn-small" id="directoryCreateRoomBtn" type="button">＋ Create</button></div><div id="publicRoomList" class="room-directory-list"><div class="directory-empty">Loading public rooms…</div></div><div id="privateRoomSection" class="private-room-section"><div class="room-directory-top"><div><span class="eyebrow">INVITATIONS</span><h2>Private rooms</h2><p>Only accounts the owner selected can see and join these rooms.</p></div></div><div id="privateRoomList" class="room-directory-list"><div class="directory-empty">No private invitations yet.</div></div></div>';
   explore.append(exploreCard);
 
   rooms.append(roomPanel);
@@ -254,10 +257,10 @@ function setupAppScreens() {
   workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, more);
   setupThemeControl();
   bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#homeJoinRoomBtn", "click", () => openRoomModal("join"));
+  bind("#homeJoinRoomBtn", "click", () => navigateAppView("explore"));
   bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
   bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
-  bind("#exploreJoinRoomBtn", "click", () => openRoomModal("join"));
+  bind("#directoryCreateRoomBtn", "click", () => openRoomModal());
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
   bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
@@ -441,8 +444,11 @@ if (auth) onAuthStateChanged(auth, async (user) => {
   if (!user) {
     cleanupRoomListeners();
     if (ownerMembersUnsub) { ownerMembersUnsub(); ownerMembersUnsub = null; }
+    if (publicRoomsUnsub) { publicRoomsUnsub(); publicRoomsUnsub = null; }
+    if (privateRoomsUnsub) { privateRoomsUnsub(); privateRoomsUnsub = null; }
+    clearOwnerOfflineTimer();
     activeRoomCode = null; roomMeta = null; sharedPlayback = null; memberProfile = null;
-    activePresenceRef = null; activePresenceRoomCode = null; isOwner = false; latestParticipants = {}; latestPresence = {};
+    activePresenceRef = null; activePresenceRoomCode = null; activeOwnerPresenceRef = null; activeOwnerPresenceRoomCode = null; isOwner = false; latestParticipants = {}; latestPresence = {}; latestOwnerPresence = {}; latestPublicRooms = {}; latestPrivateRooms = {};
     showGate("auth");
     return;
   }
@@ -452,14 +458,9 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     const snapshot = await get(ref(db, `members/${user.uid}`));
     memberProfile = snapshot.exists() ? snapshot.val() : null;
     if (!memberProfile || memberProfile.active !== true) {
-      $("#pendingDisplayNameInput").value = user.displayName || "";
-      setMessage("#pendingMessage", user.displayName
-        ? `Signed in as ${user.displayName}. Save or edit your display name, then share your UID for approval.`
-        : "Choose a display name, save it, then share your UID for approval.");
-      showGate("pending");
-      return;
+      memberProfile = { active: false, role: "member", displayName: user.displayName || user.email?.split("@")[0] || "Member" };
     }
-    isOwner = memberProfile.role === "owner";
+    isOwner = memberProfile.active === true && memberProfile.role === "owner";
     memberProfile.displayName = memberProfile.displayName || user.displayName || user.email?.split("@")[0] || "Member";
     await openApp();
   } catch (error) {
@@ -480,6 +481,7 @@ async function openApp() {
   $("#topAvatar").textContent = initials(name);
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
   if (isOwner) listenOwnerMembers();
+  listenRoomDirectory();
   updateHostControls();
   setRoomControlsBusy(true);
   try { await restoreSavedRoom(); }
@@ -510,6 +512,8 @@ function hasActivePlaylist() { return Boolean(currentPlaylistId || currentQueueI
 function canHostEditRoom() { return Boolean(activeRoomCode && roomIsHost()); }
 function updateHostControls() {
   const canEdit = canHostEditRoom();
+  const accessCard = $("#roomAccessCard");
+  if (accessCard) accessCard.classList.toggle("hidden", !canEdit || roomMeta?.visibility !== "private");
   $("#playlistInput").disabled = !canEdit;
   $("#playlistForm button[type=submit]").disabled = !canEdit;
   $("#bulkVideoInput").disabled = !canEdit;
@@ -928,7 +932,7 @@ function publishPlayback(state, positionSec) {
   if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return;
   if (Date.now() - lastPublishAt < 450 && state === "playing") return;
   lastPublishAt = Date.now();
-  const payload = { videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).catch((error) => toast(`Sync update failed: ${error.message}`));
 }
 function applyRemotePlayback(playback) {
@@ -1194,7 +1198,7 @@ async function createRoom(name) {
     metaCreated = true;
     await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
-    await set(ref(db, `rooms/${code}/playback`), { videoId: "", videoTitle: "", channelTitle: "", playlistId: "", queueIds: "", playlistIndex: 0, state: "paused", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid });
+    await set(ref(db, `rooms/${code}/playback`), { provider: "youtube", videoId: "", videoTitle: "", channelTitle: "", playlistId: "", queueIds: "", playlistIndex: 0, state: "paused", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid });
     await enterRoom(code);
   } catch (error) {
     if (code) {
@@ -1280,7 +1284,7 @@ async function leaveRoom(showToast = true) {
 function renderRoomMeta() {
   if (!activeRoomCode) return;
   $("#roomTitle").textContent = roomMeta?.name || "Watch room";
-  $("#roomCodeDisplay").textContent = activeRoomCode;
+  $("#roomVisibilityLabel").textContent = roomMeta?.visibility === "public" ? "PUBLIC ROOM" : "PRIVATE ROOM";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
   $("#roomRoleValue").textContent = roomIsHost() ? "HOST" : "MEMBER";
@@ -1357,37 +1361,34 @@ bind("#chatForm", "submit", async (event) => {
   finally { sendButton.disabled = false; }
 });
 bind("#leaveRoomBtn", "click", () => leaveRoom());
-bind("#copyRoomCodeBtn", "click", async () => {
-  try { await navigator.clipboard.writeText(activeRoomCode || ""); toast("Room code copied"); }
-  catch { toast(`Room code: ${activeRoomCode}`); }
-});
+
 
 // Room modal actions.
 let roomModalMode = "create";
-function openRoomModal(mode) {
-  roomModalMode = mode;
-  const create = mode === "create";
-  $("#roomModalTitle").textContent = create ? "Create your room" : "Join your crew";
-  $("#roomModalCopy").textContent = create ? "Give your room a name your friends will recognise." : "Enter the invite code shared by your host (new codes have 8 characters).";
-  $("#roomNameWrap").classList.toggle("hidden", !create);
-  $("#roomCodeWrap").classList.toggle("hidden", create);
-  $("#roomModalSubmit").innerHTML = create ? 'Create room <span>↗</span>' : 'Join room <span>↗</span>';
+function openRoomModal() {
+  roomModalMode = "create";
+  $("#roomModalTitle").textContent = "Create a watch room";
+  $("#roomModalCopy").textContent = "Choose who can find and join your room.";
+  $("#roomNameWrap").classList.remove("hidden");
+  $("#roomVisibilityWrap").classList.remove("hidden");
+  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private");
+  $("#roomModalSubmit").innerHTML = 'Create room <span>↗</span>';
   setMessage("#roomModalMessage", "");
   $("#roomModal").classList.remove("hidden");
-  setTimeout(() => (create ? $("#roomNameInput") : $("#roomCodeInput")).focus(), 20);
+  setTimeout(() => $("#roomNameInput").focus(), 20);
 }
 function closeRoomModal() { $("#roomModal").classList.add("hidden"); }
 bind("#createRoomBtn", "click", () => openRoomModal("create"));
-bind("#joinRoomBtn", "click", () => openRoomModal("join"));
-bind("#roomJoinInline", "click", () => openRoomModal("join"));
+bind("#joinRoomBtn", "click", () => navigateAppView("explore"));
+bind("#roomJoinInline", "click", () => navigateAppView("explore"));
 $$("[data-close-modal]").forEach((button) => button.addEventListener("click", closeRoomModal));
 bind("#roomModal", "click", (event) => { if (event.target === $("#roomModal")) closeRoomModal(); });
 bind("#roomModalForm", "submit", async (event) => {
   event.preventDefault();
   const button = $("#roomModalSubmit"); setBusy(button, true);
   try {
-    if (roomModalMode === "create") await createRoom($("#roomNameInput").value.trim());
-    else await joinRoom($("#roomCodeInput").value.trim());
+    const invited = $("#privateInviteUids").value.split(/[\\s,;]+/).map((uid) => uid.trim()).filter(Boolean);
+    await createRoom($("#roomNameInput").value.trim(), $("#roomVisibilitySelect").value, invited);
     closeRoomModal();
   } catch (error) { setMessage("#roomModalMessage", error.message || "Room action failed.", "error"); }
   finally { setBusy(button, false); }
