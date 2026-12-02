@@ -12,7 +12,8 @@ import {
   ref,
   remove,
   set,
-  update
+  update,
+  serverTimestamp
 } from "firebase/database";
 
 const PROJECT_ID = "demo-synctube";
@@ -62,7 +63,7 @@ function requestFor(uid) {
     displayName: "Waiting Member",
     email: "waiting@example.test",
     status: "pending",
-    createdAt: now
+    createdAt: serverTimestamp()
   };
 }
 
@@ -185,6 +186,21 @@ test("public discovery and approved-member directory require approval", async ()
   await assertSucceeds(get(pathFor("member-user-2026", "memberDirectory")));
 });
 
+test("approved accounts can update only their own member-directory profile", async () => {
+  await assertSucceeds(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
+    displayName: "Updated Member",
+    updatedAt: serverTimestamp()
+  }));
+  await assertFails(set(pathFor("member-user-2026", "memberDirectory/invited-user-2026"), {
+    displayName: "Impersonated Member",
+    updatedAt: serverTimestamp()
+  }));
+  await assertFails(set(pathFor("pending-user-2026", "memberDirectory/pending-user-2026"), {
+    displayName: "Pending Member",
+    updatedAt: serverTimestamp()
+  }));
+});
+
 test("a new account can submit only its own approval request", async () => {
   const pendingUid = "pending-user-2026";
   await assertSucceeds(set(pathFor(pendingUid, `approvalRequests/${pendingUid}`), requestFor(pendingUid)));
@@ -206,7 +222,7 @@ test("only the owner can approve a request and create active membership", async 
 
   await assertSucceeds(update(pathFor("owner-user-2026", `approvalRequests/${pendingUid}`), {
     status: "approved",
-    reviewedAt: now,
+    reviewedAt: serverTimestamp(),
     reviewedBy: "owner-user-2026"
   }));
   await assertSucceeds(set(pathFor("owner-user-2026", `members/${pendingUid}`), {
@@ -214,7 +230,7 @@ test("only the owner can approve a request and create active membership", async 
     role: "member",
     displayName: "Waiting Member",
     addedBy: "owner-user-2026",
-    createdAt: now
+    createdAt: serverTimestamp()
   }));
   await assertSucceeds(get(pathFor(pendingUid, `members/${pendingUid}`)));
   await assertFails(set(pathFor(pendingUid, `members/${pendingUid}`), member("owner", true)));
@@ -236,7 +252,7 @@ test("the exact public room creation sequence is permitted for an approved owner
     ownerUid: owner,
     ownerName: "Room Owner",
     name: "Fresh public room",
-    createdAt: now,
+    createdAt: serverTimestamp(),
     visibility: "public",
     status: "active"
   }));
@@ -263,7 +279,7 @@ test("the exact private room creation sequence permits only approved invitees", 
     ownerUid: owner,
     ownerName: "Room Owner",
     name: "Fresh private room",
-    createdAt: now,
+    createdAt: serverTimestamp(),
     visibility: "private",
     status: "active"
   }));
