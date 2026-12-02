@@ -150,7 +150,7 @@
           ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && root.child('rooms').child($roomCode).child('participants').child(auth.uid).val() === true"
         },
         "access": {
-          ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && root.child('members').child(auth.uid).child('role').val() === 'owner'",
+          ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && root.child('rooms').child($roomCode).child('meta').child('ownerUid').val() === auth.uid",
           "$uid": {
             ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && (auth.uid === $uid || root.child('rooms').child($roomCode).child('meta').child('ownerUid').val() === auth.uid)",
             ".write": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && root.child('rooms').child($roomCode).child('meta').child('ownerUid').val() === auth.uid && root.child('rooms').child($roomCode).child('meta').child('visibility').val() === 'private' && (!newData.exists() || root.child('members').child($uid).child('active').val() === true)",
