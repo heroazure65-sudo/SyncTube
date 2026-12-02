@@ -229,7 +229,13 @@ function setupAppScreens() {
   adminNav.type = "button"; adminNav.id = "adminNavButton"; adminNav.className = "nav-item"; adminNav.dataset.appView = "admin";
   adminNav.innerHTML = '<span class="nav-icon">⚙</span> Owner console';
   document.querySelector(".app-primary-nav")?.append(adminNav);
-  adminNav.addEventListener("click", () => navigateAppView("admin"));
+  if (primaryNav && !primaryNav.dataset.navigationBound) {
+    primaryNav.dataset.navigationBound = "true";
+    primaryNav.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-app-view]");
+      if (button && primaryNav.contains(button)) navigateAppView(button.dataset.appView);
+    });
+  }
   const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
 
   const homeActions = document.createElement("div");
