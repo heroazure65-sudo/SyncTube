@@ -220,6 +220,61 @@ test("only the owner can approve a request and create active membership", async 
   await assertFails(set(pathFor(pendingUid, `members/${pendingUid}`), member("owner", true)));
 });
 
+test("the exact public room creation sequence is permitted for an approved owner", async () => {
+  const owner = "owner-user-2026";
+  const roomId = "CREATEPUB1";
+  const entry = {
+    roomId,
+    name: "Fresh public room",
+    ownerUid: owner,
+    ownerName: "Room Owner",
+    createdAt: now,
+    visibility: "public"
+  };
+
+  await assertSucceeds(set(pathFor(owner, `rooms/${roomId}/meta`), {
+    ownerUid: owner,
+    ownerName: "Room Owner",
+    name: "Fresh public room",
+    createdAt: now,
+    visibility: "public",
+    status: "active"
+  }));
+  await assertSucceeds(set(pathFor(owner, `memberRooms/${owner}/${roomId}`), entry));
+  await assertSucceeds(set(pathFor(owner, `rooms/${roomId}/participants/${owner}`), true));
+  await assertSucceeds(set(pathFor(owner, `rooms/${roomId}/playback`), playback()));
+  await assertSucceeds(set(pathFor(owner, `publicRooms/${roomId}`), entry));
+});
+
+test("the exact private room creation sequence permits only approved invitees", async () => {
+  const owner = "owner-user-2026";
+  const invitee = "invited-user-2026";
+  const roomId = "CREATEPRIV1";
+  const entry = {
+    roomId,
+    name: "Fresh private room",
+    ownerUid: owner,
+    ownerName: "Room Owner",
+    createdAt: now,
+    visibility: "private"
+  };
+
+  await assertSucceeds(set(pathFor(owner, `rooms/${roomId}/meta`), {
+    ownerUid: owner,
+    ownerName: "Room Owner",
+    name: "Fresh private room",
+    createdAt: now,
+    visibility: "private",
+    status: "active"
+  }));
+  await assertSucceeds(set(pathFor(owner, `memberRooms/${owner}/${roomId}`), entry));
+  await assertSucceeds(set(pathFor(owner, `rooms/${roomId}/access/${invitee}`), true));
+  await assertSucceeds(set(pathFor(owner, `memberRooms/${invitee}/${roomId}`), entry));
+  await assertSucceeds(set(pathFor(owner, `rooms/${roomId}/participants/${owner}`), true));
+  await assertSucceeds(set(pathFor(owner, `rooms/${roomId}/playback`), playback()));
+  await assertFails(set(pathFor("outsider-user-26", `rooms/${roomId}/participants/outsider-user-26`), true));
+});
+
 test("public rooms can be read and joined only by approved accounts", async () => {
   await assertSucceeds(get(pathFor("member-user-2026", "rooms/PUBLIC01/meta")));
   await assertSucceeds(set(pathFor("member-user-2026", "rooms/PUBLIC01/participants/member-user-2026"), true));
