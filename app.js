@@ -1531,8 +1531,12 @@ async function enterRoom(code) {
     if (!roomMeta || roomMeta.status === "closed") {
       const ownerLeftClosure = ownerOfflineRoomCode === code || Boolean(roomMeta?.closedAt);
       clearLastRoom(); cleanupRoomListeners(); clearOwnerOfflineTimer();
-      if (activeRoomCode === code) resetRoomUi();
-      toast(ownerLeftClosure ? "The owner did not return. This room has closed." : "This room is no longer available.");
+      void removePresenceSession(code).finally(async () => {
+        try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* Room closure may already have removed this path. */ }
+        try { await remove(ref(db, `memberRooms/${currentUser.uid}/${code}`)); } catch { /* The account may not have an index entry. */ }
+        if (activeRoomCode === code) resetRoomUi();
+      });
+      toast(ownerLeftClosure ? "The room closed after its owner left." : "This room is no longer available.");
       return;
     }
     renderRoomMeta();
@@ -1745,41 +1749,77 @@ async function joinRoom(roomIdValue) {
 }
 
 
+function hasAnyOnlinePresence(presence) {
+  return Object.values(presence || {}).some((userPresence) => {
+    if (!userPresence || typeof userPresence !== "object") return false;
+    if (userPresence.online === true) return true; // legacy flat session
+    return Object.values(userPresence).some((session) => session && typeof session === "object" && session.online === true);
+  });
+}
+
 async function leaveRoom(showToast = true) {
   if (!activeRoomCode) return;
   const oldCode = activeRoomCode;
-  const oldVisibility = roomMeta?.visibility;
+  const oldRoomMeta = roomMeta;
+  const oldVisibility = oldRoomMeta?.visibility;
   clearLastRoom();
   cleanupRoomListeners();
   await removePresenceSession(oldCode);
+
   let membershipRemoved = true;
   let anotherTabIsPresent = false;
+  let roomClosed = false;
   try {
-    // The participant record is shared by all tabs signed in as this UID.
-    // Preserve it while another tab still has an online presence session.
-    const sessionsSnap = await get(ref(db, `rooms/${oldCode}/presence/${currentUser.uid}`));
-    const sessions = sessionsSnap.val();
-    if (sessions && typeof sessions === "object") {
-      if (sessions.online === true) anotherTabIsPresent = true; // older client session shape
-      else anotherTabIsPresent = Object.values(sessions).some((session) => session && typeof session === "object" && session.online === true);
+    // One room-level read checks both this account's other tabs and whether anyone remains.
+    const presenceSnap = await get(ref(db, `rooms/${oldCode}/presence`));
+    const presence = presenceSnap.val() || {};
+    const ownPresence = presence[currentUser.uid];
+    if (ownPresence && typeof ownPresence === "object") {
+      if (ownPresence.online === true) anotherTabIsPresent = true;
+      else anotherTabIsPresent = Object.values(ownPresence).some((session) => session && typeof session === "object" && session.online === true);
+    }
+
+    // The last participant closes an empty room immediately instead of leaving an orphan.
+    // The RTDB rule independently confirms both presence and owner-presence are empty.
+    if (!hasAnyOnlinePresence(presence) && oldRoomMeta?.status === "active") {
+      try {
+        const closeResult = await runTransaction(ref(db, `rooms/${oldCode}/meta`), (current) => {
+          if (!current || current.status !== "active") return;
+          return { ...current, status: "closed", closedAt: Date.now() + serverTimeOffset };
+        });
+        roomClosed = closeResult.committed;
+      } catch (error) {
+        console.warn("Last-member room closure was not permitted; the owner-offline timer may still close it.", error);
+      }
+    }
+
+    if (roomClosed) {
+      const cleanup = {};
+      if (oldVisibility === "public") cleanup[`publicRooms/${oldCode}`] = null;
+      cleanup[`memberRooms/${currentUser.uid}/${oldCode}`] = null;
+      try { await update(ref(db), cleanup); }
+      catch (error) { console.warn("Room closed, but its discovery index needs cleanup.", error); }
     }
   } catch (error) {
     membershipRemoved = false;
-    console.warn("Could not check other tab sessions; keeping room membership to avoid disconnecting another tab.", error);
+    console.warn("Could not verify room presence; keeping membership to avoid disconnecting another tab.", error);
   }
+
   if (membershipRemoved && !anotherTabIsPresent) {
     try { await remove(ref(db, `rooms/${oldCode}/participants/${currentUser.uid}`)); }
     catch (error) { membershipRemoved = false; console.warn("Could not revoke participant record; check the room rules.", error); }
-    if (oldVisibility === "public") {
+    if (oldVisibility === "public" || roomClosed) {
       try { await remove(ref(db, `memberRooms/${currentUser.uid}/${oldCode}`)); } catch { /* The room may have closed. */ }
     }
   }
   resetRoomUi();
   if (showToast) {
-    if (anotherTabIsPresent) toast(`Closed this tab. Another tab is still in room ${oldCode}.`);
-    else toast(membershipRemoved ? `Left room ${oldCode}` : `Left locally. Room membership was kept because its status could not be verified.`);
+    if (roomClosed) toast("Everyone has left. This room is now closed.");
+    else if (anotherTabIsPresent) toast(`Closed this tab. Another tab is still in room ${oldCode}.`);
+    else toast(membershipRemoved ? `Left room ${oldCode}` : "Left locally. Room membership was kept because its status could not be verified.");
   }
 }
+
 function renderRoomMeta() {
   if (!activeRoomCode) return;
   $("#roomTitle").textContent = roomMeta?.name || "Watch room";
