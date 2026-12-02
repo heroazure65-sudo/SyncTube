@@ -848,7 +848,7 @@ function startOwnerOfflineCountdown(roomCode) {
   }, 1000);
 }
 function syncOwnerOfflineState(roomCode) {
-  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status === "closed") return;
+  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
   const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
   if (roomIsHost() || ownerOnline) { if (ownerOfflineTimer) clearOwnerOfflineTimer(); return; }
   if (Number(roomMeta.ownerOfflineAt) > 0) { startOwnerOfflineCountdown(roomCode); return; }
@@ -1787,6 +1787,8 @@ function renderRoomMeta() {
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
   $("#roomRoleValue").textContent = roomIsHost() ? "HOST" : "MEMBER";
+  const accessCard = $("#roomAccessCard");
+  if (accessCard) accessCard.classList.toggle("hidden", !(roomIsHost() && roomMeta?.visibility === "private"));
   updateHostControls();
 }
 
@@ -1876,6 +1878,8 @@ function openRoomModal(mode = "create") {
     ? "Room codes are kept only for older watch parties created before the new room directory."
     : "Choose a public room anyone approved can find, or invite selected approved accounts to a private room.";
   $("#roomNameWrap").classList.toggle("hidden", legacy);
+  $("#roomNameInput").required = !legacy;
+  $("#roomCodeInput").required = legacy;
   $("#roomVisibilityWrap").classList.toggle("hidden", legacy);
   $("#privateInviteWrap").classList.toggle("hidden", legacy || $("#roomVisibilitySelect").value !== "private");
   $("#roomCodeWrap").classList.toggle("hidden", !legacy);
