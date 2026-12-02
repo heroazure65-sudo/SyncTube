@@ -30,7 +30,7 @@ let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, c
 let roomUnsubs = [], ownerMembersUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null, roomActionBusy = false, lastChatSentAt = 0;
 let publicRoomsUnsub = null, privateRoomsUnsub = null, latestPublicRooms = {}, latestPrivateRooms = {};
-let ownerOfflineTimer = null, ownerOfflineRoomCode = null, latestOwnerPresence = {};
+let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0, latestOwnerPresence = {};
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
 
@@ -634,6 +634,7 @@ function clearOwnerOfflineTimer(hideDialog = true) {
     ownerOfflineTimer = null;
   }
   ownerOfflineRoomCode = null;
+  ownerOfflineStartAt = 0;
   if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
 }
 function currentMediaShareLink() {
@@ -664,7 +665,12 @@ function syncOwnerOfflineState(roomCode) {
   if (ownerOfflineTimer) return;
 
   ownerOfflineRoomCode = roomCode;
-  let remaining = 10;
+  ownerOfflineStartAt = Date.now();
+  const getRemainingSeconds = () => {
+    const serverOfflineAt = Number(roomMeta?.ownerOfflineAt) || ownerOfflineStartAt;
+    return Math.max(0, 10 - Math.floor(Math.max(0, Date.now() - serverOfflineAt) / 1000));
+  };
+  let remaining = getRemainingSeconds();
   const seconds = $("#ownerLeftSeconds");
   const status = $("#ownerLeftStatus");
   const link = $("#ownerLeftMediaLink");
@@ -689,7 +695,7 @@ function syncOwnerOfflineState(roomCode) {
       clearOwnerOfflineTimer();
       return;
     }
-    remaining = Math.max(0, remaining - 1);
+    remaining = getRemainingSeconds();
     seconds.textContent = String(remaining);
     if (remaining === 0) {
       clearInterval(ownerOfflineTimer);
@@ -1372,6 +1378,7 @@ async function enterRoom(code) {
       return;
     }
     renderRoomMeta();
+    if (!roomIsHost() && !Object.values(latestOwnerPresence || {}).some((session) => session && session.online === true)) syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
 
   // Wait for the first playback snapshot before applying room state.
