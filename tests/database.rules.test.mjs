@@ -214,6 +214,15 @@ test("private invitation lists are room-owner-only while invitees can read their
   await assertFails(set(pathFor("owner-user-2026", "rooms/PRIVATE1/access/paused-user-2026"), true));
   await assertSucceeds(set(pathFor("owner-user-2026", "rooms/PRIVATE1/access/outsider-user-26"), true));
 });
+test("room roots are not broad read surfaces", async () => {
+  await assertFails(get(pathFor("member-user-2026", "rooms/PUBLIC01")));
+  await assertSucceeds(get(pathFor("member-user-2026", "rooms/PUBLIC01/meta")));
+  await assertSucceeds(get(pathFor("member-user-2026", "rooms/PUBLIC01/playback")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/PRIVATE1")));
+  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/PRIVATE1/meta")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/PRIVATE1/access")));
+  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/PRIVATE1/access/invited-user-2026")));
+});
 
 test("member room indexes are private to each approved account", async () => {
   await assertSucceeds(get(pathFor("invited-user-2026", "memberRooms/invited-user-2026")));
