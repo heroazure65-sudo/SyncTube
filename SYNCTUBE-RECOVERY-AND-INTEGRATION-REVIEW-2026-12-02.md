@@ -221,16 +221,16 @@ The suite covers:
 12. Final participant can close an empty room after the last presence session is removed.
 13. Room-root reads are denied while allowed child paths remain readable.
 
-The completed CI run for revision `4abf754101d36fb0eb823d0503286b7e6436e378` passed all **13/13** Realtime Database emulator tests, plus JavaScript syntax, unique HTML ID, onboarding and static rule checks. The workflow runs on Node 24. The latest app-source/rules content is unchanged since that test commit; subsequent commits only updated release documentation and removed the demo prototype from the integration branch.
+The completed CI run for revision `bc8966aea604d2c30672f66aacaadc3c5661e75d` passed all **14/14** Realtime Database emulator tests, plus JavaScript syntax, unique HTML ID, onboarding and static rule checks. The workflow runs on Node 24. The added fourteenth test proves that an account cannot approve its own request or create its own active membership; only the owner can perform both actions.
 
-The passing run is https://github.com/heroazure65-sudo/SyncTube/actions/runs/46877116687. Earlier failed runs were useful regressions during development: one exposed room-root privilege cascading into private invite paths, and another reused a mutable test fixture. Both were corrected before the passing 13-test run.
+The passing run is https://github.com/heroazure65-sudo/SyncTube/actions/runs/46878074594. Earlier failed runs were useful regressions during development: one exposed room-root privilege cascading into private invite paths, and another reused a mutable test fixture. Both were corrected before the passing 14-test run.
 
 ## 9. Preview and production status
 
 - Draft PR #14: https://github.com/heroazure65-sudo/SyncTube/pull/14
 - CI run that passed 12 tests: https://github.com/heroazure65-sudo/SyncTube/actions/runs/46876457502
-- Latest Vercel preview for branch head `ead13304f5e011ee677d6fed378c76bf36348577` is READY at:
-  https://synctube-preview-qx9028rmj-heroazure65-7335.vercel.app
+- Vercel preview for the tested application/rules revision `bc8966aea604d2c30672f66aacaadc3c5661e75d` is READY at:
+  https://synctube-preview-8olrsdqis-heroazure65-7335.vercel.app
 - The approved static design prototype remains on the separate design branch and is not included in PR #14, so its sample-room page is not bundled into the app release.
 - The preview is not production and may use a temporary hostname.
 - Do not interpret the READY deployment as proof of live Google sign-in, Firebase runtime permissions or phone playback.
