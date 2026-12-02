@@ -25,6 +25,7 @@ on:
       - "sw.js"
       - "manifest.webmanifest"
       - "firebase.json"
+      - "tests/**"
       - ".github/workflows/synctube-static-checks.yml"
 
 # Keep only the newest validation for a PR/ref. A newer commit cancels stale checks.
@@ -35,7 +36,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Check out source
         uses: actions/checkout@v4
