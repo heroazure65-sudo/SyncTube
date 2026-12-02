@@ -1353,77 +1353,156 @@ async function enterRoom(code) {
   navigateAppView("rooms");
   toast(`Joined room ${code}`);
 }
-async function createRoom(name) {
-  if (!activeMember()) throw new Error("Your account is not approved.");
+async function createRoom(name, visibility = "private", invitedUids = []) {
+  if (!activeMember()) throw new Error("Sign in before creating a room.");
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-  roomActionBusy = true; setRoomControlsBusy(true);
-  let code = "", metaCreated = false, participantAdded = false;
+
+  const roomVisibility = visibility === "public" ? "public" : "private";
+  const roomName = String(name || "The Watch Lounge").trim().replace(/\s+/g, " ").slice(0, 40) || "The Watch Lounge";
+  const inviteIds = roomVisibility === "private"
+    ? [...new Set(invitedUids.map((uid) => String(uid).trim()).filter(Boolean))].filter((uid) => uid !== currentUser.uid)
+    : [];
+
+  if (inviteIds.length > 30) throw new Error("A private room can start with up to 30 invited accounts.");
+  for (const uid of inviteIds) {
+    if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid)) {
+      throw new Error("One of the private account UIDs is not valid. Paste one Firebase UID per line.");
+    }
+  }
+
+  roomActionBusy = true;
+  setRoomControlsBusy(true);
+  const code = makeRoomCode(); // Internal room identifier; never displayed or shared as a join code.
+  let metaCreated = false;
+  let participantAdded = false;
+  let playbackCreated = false;
+  const accessAdded = [];
+  const indexAdded = [];
+  const createdAt = Date.now();
+  const entry = {
+    roomId: code,
+    name: roomName,
+    ownerUid: currentUser.uid,
+    ownerName: userName(),
+    createdAt,
+    visibility: roomVisibility
+  };
+
   try {
     if (activeRoomCode) await leaveRoom(false);
-    for (let attempt = 0; attempt < 8; attempt++) {
-      code = makeRoomCode();
-      const existing = await get(ref(db, `rooms/${code}/meta`));
-      if (!existing.exists()) break;
-      code = "";
-    }
-    if (!code) throw new Error("Could not reserve a room code. Try again.");
-    const safeRoomName = String(name || "The Watch Lounge").trim().slice(0, 40) || "The Watch Lounge";
-    await set(ref(db, `rooms/${code}/meta`), { ownerUid: currentUser.uid, name: safeRoomName, createdAt: serverTimestamp() });
+
+    await set(ref(db, \`rooms/\${code}/meta\`), {
+      ownerUid: currentUser.uid,
+      ownerName: userName(),
+      name: roomName,
+      createdAt: serverTimestamp(),
+      visibility: roomVisibility,
+      status: "active"
+    });
     metaCreated = true;
-    await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
-    participantAdded = true;
-    await set(ref(db, `rooms/${code}/playback`), { provider: "youtube", videoId: "", videoTitle: "", channelTitle: "", playlistId: "", queueIds: "", playlistIndex: 0, state: "paused", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid });
-    await enterRoom(code);
-  } catch (error) {
-    if (code) {
-      cleanupRoomListeners();
-      await removePresenceSession(code);
-      if (metaCreated) {
-        // Playback deletion is owner-only and also requires the host to remain a
-        // participant, so remove it before removing the participant record.
-        try { await remove(ref(db, `rooms/${code}/playback`)); } catch { /* playback may not have been created */ }
+
+    if (roomVisibility === "private") {
+      const ownerEntry = { ...entry, visibility: "private" };
+      await set(ref(db, \`rooms/\${code}/memberRooms/\${currentUser.uid}\`), true).catch(() => {});
+      await set(ref(db, \`memberRooms/\${currentUser.uid}/\${code}\`), ownerEntry);
+      indexAdded.push(currentUser.uid);
+
+      for (const uid of inviteIds) {
+        await set(ref(db, \`rooms/\${code}/access/\${uid}\`), true);
+        accessAdded.push(uid);
+        await set(ref(db, \`memberRooms/\${uid}/\${code}\`), entry);
+        indexAdded.push(uid);
       }
-      if (participantAdded) { try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* report original failure */ } }
-      if (metaCreated) {
-        try { await remove(ref(db, `rooms/${code}/meta`)); } catch { /* owner cleanup may be blocked by stale rules */ }
-      }
-      if (activeRoomCode === code) resetRoomUi();
     }
+
+    await set(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`), true);
+    participantAdded = true;
+
+    await set(ref(db, \`rooms/\${code}/playback\`), {
+      provider: "youtube",
+      videoId: "",
+      videoTitle: "",
+      channelTitle: "",
+      playlistId: "",
+      queueIds: "",
+      playlistIndex: 0,
+      state: "paused",
+      positionSec: 0,
+      updatedAt: serverTimestamp(),
+      updatedBy: currentUser.uid
+    });
+    playbackCreated = true;
+
+    if (roomVisibility === "public") {
+      await set(ref(db, \`publicRooms/\${code}\`), entry);
+    }
+
+    await enterRoom(code);
+    navigateAppView("rooms");
+    toast(\`\${roomVisibility === "public" ? "Public" : "Private"} room created\`);
+  } catch (error) {
+    // Roll back only the paths created by this attempt; production data is untouched.
+    if (playbackCreated) { try { await remove(ref(db, \`rooms/\${code}/playback\`)); } catch {} }
+    if (participantAdded) { try { await remove(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`)); } catch {} }
+    if (roomVisibility === "public") { try { await remove(ref(db, \`publicRooms/\${code}\`)); } catch {} }
+    for (const uid of indexAdded) { try { await remove(ref(db, \`memberRooms/\${uid}/\${code}\`)); } catch {} }
+    for (const uid of accessAdded) { try { await remove(ref(db, \`rooms/\${code}/access/\${uid}\`)); } catch {} }
+    if (metaCreated) { try { await remove(ref(db, \`rooms/\${code}/meta\`)); } catch {} }
     throw error;
   } finally {
-    roomActionBusy = false; setRoomControlsBusy(false);
+    roomActionBusy = false;
+    setRoomControlsBusy(false);
   }
 }
-async function joinRoom(codeValue) {
-  if (!activeMember()) throw new Error("Your account is not approved.");
+
+
+async function joinRoom(roomIdValue) {
+  if (!activeMember()) throw new Error("Sign in before joining a room.");
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-  const code = String(codeValue || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/.test(code)) throw new Error("Enter a valid 6- or 8-character room code.");
-  roomActionBusy = true; setRoomControlsBusy(true);
+  const code = String(roomIdValue || "").trim();
+  if (!/^[A-Z0-9]{8}$/.test(code)) throw new Error("This room link is not valid. Refresh the Rooms page.");
+
+  roomActionBusy = true;
+  setRoomControlsBusy(true);
   let participantAdded = false;
   try {
-    const metaSnap = await get(ref(db, `rooms/${code}/meta`));
-    if (!metaSnap.exists()) throw new Error("Room not found. Check the code with your friend.");
-    if (activeRoomCode === code) { toast(`You're already in room ${code}`); return; }
+    const metaSnap = await get(ref(db, \`rooms/\${code}/meta\`));
+    if (!metaSnap.exists()) throw new Error("This room has closed or is no longer available.");
+    const meta = metaSnap.val();
+    if (meta.status !== "active") throw new Error("This room is closing or has already closed.");
+
+    if (meta.visibility === "private" && meta.ownerUid !== currentUser.uid) {
+      const accessSnap = await get(ref(db, \`rooms/\${code}/access/\${currentUser.uid}\`));
+      if (!accessSnap.exists() || accessSnap.val() !== true) {
+        throw new Error("This is a private room. Ask the owner to add your account.");
+      }
+    }
+    if (activeRoomCode === code) {
+      toast("You're already in this room.");
+      return;
+    }
     if (activeRoomCode) await leaveRoom(false);
-    await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
+
+    await set(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`), true);
     participantAdded = true;
     await enterRoom(code);
+    navigateAppView("rooms");
   } catch (error) {
-    // Do not tear down listeners for an already-active room when validation of a different
-    // target room fails before the current room has been left.
     if (activeRoomCode === code) cleanupRoomListeners();
     await removePresenceSession(code);
     if (participantAdded) {
-      try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); }
-      catch { /* New database rules allow members to remove their own participant record. */ }
+      try { await remove(ref(db, \`rooms/\${code}/participants/\${currentUser.uid}\`)); }
+      catch { /* The room may have been deleted while joining. */ }
     }
     if (activeRoomCode === code) resetRoomUi();
     throw error;
   } finally {
-    roomActionBusy = false; setRoomControlsBusy(false);
+    roomActionBusy = false;
+    setRoomControlsBusy(false);
   }
 }
+
+
 async function leaveRoom(showToast = true) {
   if (!activeRoomCode) return;
   const oldCode = activeRoomCode;
