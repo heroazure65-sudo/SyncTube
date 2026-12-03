@@ -7,18 +7,33 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   getDatabase, ref, get, set, update, push, onValue, query,
-  limitToLast, onDisconnect, remove, serverTimestamp
+  limitToLast, onDisconnect, remove, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+// Bind defensively: one missing optional control must never abort the entire app module.
+function bind(selector, eventName, handler, options) {
+  const element = $(selector);
+  if (!element) {
+    console.warn(`[SyncTube] Skipped missing control: ${selector}`);
+    return null;
+  }
+  element.addEventListener(eventName, handler, options);
+  return element;
+}
 const requiredFirebaseValues = [firebaseConfig.apiKey, firebaseConfig.authDomain, firebaseConfig.databaseURL, firebaseConfig.projectId, firebaseConfig.appId];
 const configReady = requiredFirebaseValues.every((value) => typeof value === "string" && value && !value.includes("YOUR_"));
 let app = null, auth = null, db = null, currentUser = null, memberProfile = null;
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
-let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false;
-let roomUnsubs = [], ownerMembersUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
-let activePresenceRef = null, activePresenceRoomCode = null, roomActionBusy = false, lastChatSentAt = 0;
+let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
+let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
+let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
+let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
+let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
+let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
+let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
+let roomActionBusy = false, lastChatSentAt = 0;
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
 
@@ -45,6 +60,18 @@ function showGate(which) {
   $("#authGate").classList.toggle("hidden", which !== "auth");
   $("#pendingGate").classList.toggle("hidden", which !== "pending");
   $("#appShell").classList.toggle("hidden", which !== "app");
+
+  // The mobile navigation sits outside #appShell for fixed positioning.
+  // Hide it explicitly until the account is approved and the app is available.
+  const mobileNav = document.querySelector(".mobile-bottom-nav");
+  if (mobileNav) {
+    const appAvailable = which === "app";
+    mobileNav.classList.toggle("hidden", !appAvailable);
+    mobileNav.setAttribute("aria-hidden", String(!appAvailable));
+    mobileNav.querySelectorAll("button").forEach((button) => {
+      button.tabIndex = appAvailable ? 0 : -1;
+    });
+  }
 }
 function setBusy(button, busy, label = "Working…") {
   if (!button) return;
@@ -62,6 +89,21 @@ function activeMember() { return Boolean(currentUser && memberProfile?.active ==
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
 function safePlaylistId(value) { return /^[A-Za-z0-9_-]{10,80}$/.test(value || "") ? value : ""; }
+function parseInstagramLink(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+    if (host !== "instagram.com") return null;
+    const match = url.pathname.match(/^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)\/?$/i);
+    if (!match) return null;
+    return { kind: "instagram", instagramUrl: `https://www.instagram.com/${match[1].toLowerCase()}/${match[2]}/` };
+  } catch { return null; }
+}
+function parseSharedMediaLink(input) {
+  return parseYouTubeLink(input) || parseInstagramLink(input);
+}
 function parseYouTubeLink(input) {
   const raw = String(input || "").trim();
   if (safeVideoId(raw)) return { kind: "video", videoId: raw };
@@ -84,14 +126,20 @@ function extractYouTubeUrl(value) {
   const match = text.match(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/[^\s<>"']+/i);
   return match ? match[0].replace(/[),.;!?]+$/, "") : "";
 }
+function extractInstagramUrl(value) {
+  const text = String(value || "");
+  const match = text.match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+\/?(?:\?[^\s<>"']*)?/i);
+  return match ? match[0].replace(/[),.;!?]+$/, "") : "";
+}
 function processIncomingShare() {
   const params = new URLSearchParams(window.location.search);
-  const sharedLink = extractYouTubeUrl(params.get("url")) || extractYouTubeUrl(params.get("text")) || extractYouTubeUrl(params.get("title")) || (parseYouTubeLink(params.get("url")) ? params.get("url") : "");
+  const rawShare = params.get("url") || params.get("text") || params.get("title") || "";
+  const sharedLink = extractYouTubeUrl(rawShare) || extractInstagramUrl(rawShare) || (parseSharedMediaLink(rawShare) ? rawShare : "");
   if (!sharedLink) return;
   // Remove the share payload from the address bar immediately to prevent re-import on refresh.
   window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.hash}`);
-  const resource = parseYouTubeLink(sharedLink);
-  if (!resource) return toast("The shared link was not a recognised YouTube video or playlist");
+  const resource = parseSharedMediaLink(sharedLink);
+  if (!resource) return toast("The shared link was not a supported YouTube or Instagram link");
   pendingIncomingShare = resource;
   if (activeRoomCode && roomIsHost()) importIncomingShare();
   else if (!activeRoomCode) toast("YouTube link received. Create or join a room; the host can add it to the shared playlist.");
@@ -109,9 +157,227 @@ function importIncomingShare() {
     toast("YouTube playlist received and shared with the room");
     return;
   }
+  if (resource.kind === "instagram") return setSharedInstagram(resource);
   appendVideoToSharedQueue(resource.videoId);
 }
 
+
+
+function makeAppView(id, title, description) {
+  const view = document.createElement("section");
+  view.className = "app-view";
+  view.id = id + "View";
+  view.dataset.appViewPanel = id;
+  const head = document.createElement("header");
+  head.className = "view-heading";
+  const h = document.createElement("h1");
+  h.textContent = title;
+  const p = document.createElement("p");
+  p.textContent = description;
+  head.append(h, p);
+  view.append(head);
+  return view;
+}
+function setupAppScreens() {
+  const workspace = $(".workspace"), discover = $(".discover-column"), watch = $(".watch-column");
+  if (!workspace || !discover || !watch || $("#homeView")) return;
+  const welcome = discover.querySelector(".welcome-row");
+  const importCard = discover.querySelector(".playlist-import-card");
+  const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
+  const footer = discover.querySelector(".content-footer");
+  const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
+  const playlistForm = $("#playlistForm");
+  const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
+
+  const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
+  const explore = makeAppView("explore", "New rooms", "Find a public watch party hosted by an approved SyncTube member.");
+  const rooms = makeAppView("rooms", "My rooms", "Your watch parties and invitations, all in one place.");
+  const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
+  const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
+  const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
+  const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
+  const profile = makeAppView("profile", "Profile & settings", "Manage your SyncTube account and appearance.");
+  const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
+  const roomTabs = document.createElement("nav");
+  roomTabs.className = "room-context-nav";
+  roomTabs.setAttribute("aria-label", "Current room");
+  for (const [id, label, symbol] of [["watch","Watch","▶"],["library","Queue","♫"],["chat","Chat","☰"],["members","People","♙"]]) {
+    const tab = document.createElement("button");
+    tab.type = "button"; tab.dataset.openView = id;
+    tab.innerHTML = `<span aria-hidden="true">${symbol}</span> ${label}`;
+    roomTabs.append(tab);
+  }
+  [watchView, library, chat, members].forEach((view) => {
+    const tabs = roomTabs.cloneNode(true);
+    view.querySelector(".view-heading")?.after(tabs);
+  });
+  const adminIntro = document.createElement("section");
+  adminIntro.className = "feature-card admin-console-intro";
+  adminIntro.innerHTML = '<span class="eyebrow">OWNER WORKSPACE</span><h2>Administration</h2><p>Member approvals and account management live here, separately from the everyday watch-party experience. Changes are protected by Firebase rules as well as this owner-only interface.</p>';
+  admin.append(adminIntro);
+  const primaryNav = document.querySelector(".app-primary-nav");
+  if (primaryNav) {
+    primaryNav.replaceChildren();
+    const destinations = [["home", "⌂", "Home"], ["explore", "⌕", "New rooms"], ["rooms", "▣", "My rooms"], ["profile", "●", "Profile"]];
+    for (const [id, icon, label] of destinations) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "nav-item"; button.dataset.appView = id;
+      button.innerHTML = `<span class="nav-icon">${icon}</span> ${label}`;
+      primaryNav.append(button);
+    }
+  }
+  const adminNav = document.createElement("button");
+  adminNav.type = "button"; adminNav.id = "adminNavButton"; adminNav.className = "nav-item"; adminNav.dataset.appView = "admin";
+  adminNav.innerHTML = '<span class="nav-icon">⚙</span> Owner console';
+  document.querySelector(".app-primary-nav")?.append(adminNav);
+  if (primaryNav && !primaryNav.dataset.navigationBound) {
+    primaryNav.dataset.navigationBound = "true";
+    primaryNav.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-app-view]");
+      if (button && primaryNav.contains(button)) navigateAppView(button.dataset.appView);
+    });
+  }
+  const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
+
+  const homeActions = document.createElement("div");
+  homeActions.className = "home-actions";
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Continue watching</button>';
+  const gettingStarted = document.createElement("section");
+  gettingStarted.className = "feature-card getting-started-card";
+  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Choose public discovery or invite-only access. Friends need approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
+  home.append(welcome, homeActions, gettingStarted, importCard);
+
+  const publicRoomsCard = document.createElement("section");
+  publicRoomsCard.className = "feature-card room-directory-section";
+  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">OPEN WATCH PARTIES</span><h2>Public rooms</h2><p>Browse rooms created by approved SyncTube members.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
+  explore.append(publicRoomsCard);
+  const privateRoomsCard = document.createElement("section");
+  privateRoomsCard.className = "feature-card room-directory-section";
+  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR WATCH PARTIES</span><h2>Your rooms and invitations</h2><p>Public rooms you have joined and private rooms shared with your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Older room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
+  rooms.append(privateRoomsCard, roomPanel);
+  watchView.append(playerCard);
+  if (playlistForm) library.append(playlistForm);
+  library.append(bulkBuilder, queuePanel, footer);
+
+  const chatContent = document.createElement("div");
+  chatContent.id = "chatPageContent";
+  chatContent.className = "room-page-content";
+  const chatEmpty = document.createElement("div");
+  chatEmpty.id = "chatPageEmpty";
+  chatEmpty.className = "feature-card room-page-empty";
+  chatEmpty.innerHTML = "<h2>Join a room to open chat</h2><p>Room conversations appear here once you join a watch party.</p>";
+  if (chatBox) chatContent.append(chatBox);
+  chat.append(chatEmpty, chatContent);
+
+  const memberContent = document.createElement("div");
+  memberContent.id = "membersPageContent";
+  memberContent.className = "room-page-content";
+  const membersEmpty = document.createElement("div");
+  membersEmpty.id = "membersPageEmpty";
+  membersEmpty.className = "feature-card room-page-empty";
+  membersEmpty.innerHTML = "<h2>No room members yet</h2><p>Join or create a room to see its participants.</p>";
+  if (roomMetrics) memberContent.append(roomMetrics);
+  if (roomPeople) {
+    const peopleCard = document.createElement("section");
+    peopleCard.className = "feature-card members-card";
+    const peopleTitle = document.createElement("h2");
+    peopleTitle.textContent = "People in this room";
+    peopleCard.append(peopleTitle, roomPeople);
+    memberContent.append(peopleCard);
+  }
+  members.append(membersEmpty, memberContent);
+
+  const accountCard = document.createElement("section");
+  accountCard.className = "feature-card profile-card";
+  accountCard.innerHTML = '<div class="profile-summary"><div class="account-avatar" id="profileAvatar">S</div><div><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p></div></div><div class="profile-setting-row"><div><strong>Appearance</strong><small>Choose how SyncTube looks on this device.</small></div><select id="themeModeSelect" aria-label="Appearance"><option value="system">Use device setting</option><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="profile-setting-row"><div><strong>Account</strong><small>Google sign-in and approved membership stay unchanged.</small></div><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button></div><button class="btn btn-outline" id="profileSignOutBtn" type="button">Sign out</button>';
+  profile.append(accountCard);
+  if (ownerPanel) admin.append(ownerPanel);
+
+  const moreCard = document.createElement("section");
+  moreCard.className = "feature-card more-links";
+  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore</strong><small>Shared links and room discovery</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Room status and invitations</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
+  const adminMoreLink = document.createElement("button");
+  adminMoreLink.type = "button"; adminMoreLink.id = "adminMoreLink"; adminMoreLink.dataset.openView = "admin";
+  adminMoreLink.innerHTML = '<span>⚙</span><strong>Owner console</strong><small>Approvals and administration</small>';
+  moreCard.append(adminMoreLink);
+  more.append(moreCard);
+
+  workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, admin, more);
+  setupThemeControl();
+  bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
+  bind("#homeJoinRoomBtn", "click", () => navigateAppView("explore"));
+  bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
+  bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
+  bind("#exploreJoinRoomBtn", "click", () => navigateAppView("explore"));
+  bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
+  bind("#profileAccountDetailsBtn", "click", openAccountSheet);
+  bind("#profileSignOutBtn", "click", handleSignOut);
+  document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
+  updateRoomPageAvailability();
+}
+function navigateAppView(view) {
+  const allowed = ["home","explore","rooms","watch","library","chat","members","profile","admin","more"];
+  const next = allowed.includes(view) && (view !== "admin" || isOwner) ? view : "home";
+  document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
+    const active = panel.dataset.appViewPanel === next;
+    panel.hidden = !active;
+    panel.classList.toggle("active", active);
+  });
+  document.querySelectorAll("[data-app-view]").forEach((button) => {
+    const active = button.dataset.appView === next;
+    button.classList.toggle("active", active);
+    if (button.classList.contains("nav-item")) button.classList.toggle("selected", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
+  try { sessionStorage.setItem("synctube-active-view", next); } catch {}
+  if (next === "watch") {
+    if (!ytPlayer) loadYouTubeApi();
+    else resizeYouTubePlayer();
+  }
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+function updateRoomPageAvailability() {
+  const joined = Boolean(activeRoomCode);
+  ["chatPageContent","membersPageContent"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.classList.toggle("hidden", !joined);
+  });
+  ["chatPageEmpty","membersPageEmpty"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.classList.toggle("hidden", joined);
+  });
+  document.querySelectorAll(".room-context-nav").forEach((nav) => {
+    nav.hidden = !joined;
+  });
+}
+function setupThemeControl() {
+  const select = $("#themeModeSelect");
+  if (!select) return;
+  let mode = "system";
+  try { mode = localStorage.getItem("synctube-theme") || "system"; } catch {}
+  select.value = ["system","dark","light"].includes(mode) ? mode : "system";
+  applyTheme(select.value);
+  select.addEventListener("change", () => {
+    try { localStorage.setItem("synctube-theme", select.value); } catch {}
+    applyTheme(select.value);
+  });
+}
+function applyTheme(mode) {
+  const prefersLight = window.matchMedia?.("(prefers-color-scheme: light)")?.matches === true;
+  const resolved = mode === "system" ? (prefersLight ? "light" : "dark") : mode;
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === "light" ? "#f4f6f7" : "#10151c";
+}
+document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
+try {
+  setupAppScreens();
+  navigateAppView("home");
+} catch (error) {
+  // Keep the authentication and core controls alive even if an optional screen fails to mount.
+  console.error("[SyncTube] Screen setup failed:", error);
+  setMessage("#authMessage", "Some screens could not initialise. Reload SyncTube; sign-in is still available.", "error");
+}
 
 // Firebase is initialized only after the user adds their own public web-app configuration.
 if (configReady) {
@@ -140,9 +406,9 @@ function updateAuthMode(mode) {
   $("#authTitle").innerHTML = signIn ? 'Your people.<br><span>Your watch party.</span>' : 'Make it a<br><span>shared moment.</span>';
   setMessage("#authMessage", "");
 }
-$("#signInTab").addEventListener("click", () => updateAuthMode("signin"));
-$("#signUpTab").addEventListener("click", () => updateAuthMode("signup"));
-$("#authForm").addEventListener("submit", async (event) => {
+bind("#signInTab", "click", () => updateAuthMode("signin"));
+bind("#signUpTab", "click", () => updateAuthMode("signup"));
+bind("#authForm", "submit", async (event) => {
   event.preventDefault();
   if (!auth) return setMessage("#authMessage", "Firebase is not configured yet. See README.md.", "error");
   const email = $("#emailInput").value.trim();
@@ -169,10 +435,11 @@ $("#authForm").addEventListener("submit", async (event) => {
   } finally { setBusy(button, false); }
 });
 
-// Google sign-in uses Firebase Authentication; no separate Google API key is needed.
+// Google sign-in follows the proven live-site flow: Firebase popup on all browsers.
+// Keep the newer defensive event binding and visible error reporting.
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
-$("#googleSignInBtn").addEventListener("click", async () => {
+bind("#googleSignInBtn", "click", async () => {
   if (!auth) return setMessage("#authMessage", "Firebase is not configured yet. See README.md.", "error");
   const button = $("#googleSignInBtn");
   setBusy(button, true, "Connecting to Google…");
@@ -184,41 +451,111 @@ $("#googleSignInBtn").addEventListener("click", async () => {
       "auth/popup-blocked": "Your browser blocked the Google sign-in window. Allow pop-ups and try again.",
       "auth/unauthorized-domain": "This website domain is not authorised in Firebase Authentication settings.",
       "auth/account-exists-with-different-credential": "An account already exists with this email. Sign in using its original method.",
-      "auth/network-request-failed": "Network error. Check your internet connection."
+      "auth/network-request-failed": "Network error. Check your internet connection.",
+      "auth/operation-not-allowed": "Google sign-in is disabled in Firebase Authentication → Sign-in method."
     })[error.code] || error.message || "Google sign-in failed.";
     setMessage("#authMessage", friendly, "error");
+  } finally {
+    setBusy(button, false);
+  }
+});
+bind("#pendingProfileForm", "submit", async (event) => {
+  event.preventDefault();
+  if (!auth || !currentUser) return;
+  const displayName = $("#pendingDisplayNameInput").value.trim().replace(/\s+/g, " ").slice(0, 32);
+  if (displayName.length < 2) {
+    setMessage("#pendingMessage", "Choose a display name with at least 2 characters.", "error");
+    return;
+  }
+  const button = $("#savePendingProfileBtn");
+  setBusy(button, true, "Saving name…");
+  try {
+    await updateProfile(currentUser, { displayName });
+    memberProfile = { ...(memberProfile || {}), displayName };
+    $("#sidebarName").textContent = displayName;
+    setMessage("#pendingMessage", "Display name saved. You can now request approval.");
+  } catch (error) {
+    setMessage("#pendingMessage", `Could not save your display name: ${error.message}`, "error");
   } finally { setBusy(button, false); }
 });
-$("#pendingSignOut").addEventListener("click", () => auth && signOut(auth));
+bind("#pendingSignOut", "click", () => auth && signOut(auth));
 async function handleSignOut() {
   if (!auth) return;
   if (activeRoomCode) await leaveRoom(false);
   await signOut(auth);
 }
-$("#topSignOutBtn").addEventListener("click", handleSignOut);
-$("#copyUidBtn").addEventListener("click", async () => {
-  const uid = currentUser?.uid || $("#pendingUid").textContent;
-  try { await navigator.clipboard.writeText(uid); toast("Firebase UID copied"); }
-  catch { toast("Select and copy your UID manually"); }
+bind("#topSignOutBtn", "click", handleSignOut);
+let ownApprovalUnsub = null;
+function watchOwnApprovalRequest() {
+  if (!currentUser) return;
+  if (ownApprovalUnsub) ownApprovalUnsub();
+  ownApprovalUnsub = onValue(ref(db, `approvalRequests/${currentUser.uid}`), (snap) => {
+    const request = snap.val();
+    const status = $("#approvalStatus");
+    const button = $("#requestApprovalBtn");
+    if (!status || !button) return;
+    if (request?.status === "pending") { status.textContent = "Request sent · Waiting for the owner to review it."; button.disabled = true; button.textContent = "Request submitted"; }
+    else if (request?.status === "rejected") { status.textContent = "Your previous request was declined. You can submit a new request."; button.disabled = false; button.textContent = "Request approval again"; }
+    else { status.textContent = "Approval has not been requested yet."; button.disabled = false; button.textContent = "Request account approval"; }
+  }, (error) => setMessage("#pendingMessage", `Could not load request status: ${error.message}`, "error"));
+}
+bind("#requestApprovalBtn", "click", async () => {
+  if (!currentUser || !memberProfile?.displayName) return setMessage("#pendingMessage", "Save your display name first.", "error");
+  const button = $("#requestApprovalBtn"); setBusy(button, true, "Sending request…");
+  try {
+    const requestRef = ref(db, `approvalRequests/${currentUser.uid}`);
+    const existing = await get(requestRef);
+    if (existing.val()?.status === "pending") return toast("Your request is already waiting for review.");
+    await set(requestRef, { uid: currentUser.uid, displayName: boundedText(memberProfile.displayName, 32, "Member"), email: boundedText(currentUser.email, 254, ""), status: "pending", createdAt: serverTimestamp() });
+    toast("Approval request sent to the owner.");
+  } catch (error) { setMessage("#pendingMessage", `Could not send request: ${error.message}`, "error"); }
+  finally { setBusy(button, false); }
 });
 
 if (auth) onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   if (!user) {
     cleanupRoomListeners();
+    clearOwnerOfflineTimer();
+    if (publicRoomsUnsub) { publicRoomsUnsub(); publicRoomsUnsub = null; }
+    if (privateRoomsUnsub) { privateRoomsUnsub(); privateRoomsUnsub = null; }
+    if (memberDirectoryUnsub) { memberDirectoryUnsub(); memberDirectoryUnsub = null; }
+    latestPublicRooms = {}; latestPrivateRooms = {}; latestMemberDirectory = {}; latestOwnerPresence = {}; latestPrivateRoomAccess = {};
+    ownerPendingApprovalIds = new Set(); ownerApprovalInitialised = false;
+    updateOwnerApprovalBadge(0);
+    activeOwnerPresenceRef = null; activeOwnerPresenceRoomCode = null;
     if (ownerMembersUnsub) { ownerMembersUnsub(); ownerMembersUnsub = null; }
+    if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
+    if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
+    if (ownerRequestsUnsub) { ownerRequestsUnsub(); ownerRequestsUnsub = null; }
     activeRoomCode = null; roomMeta = null; sharedPlayback = null; memberProfile = null;
     activePresenceRef = null; activePresenceRoomCode = null; isOwner = false; latestParticipants = {}; latestPresence = {};
     showGate("auth");
     return;
   }
   showGate("pending");
-  $("#pendingUid").textContent = user.uid;
+  
   try {
     const snapshot = await get(ref(db, `members/${user.uid}`));
     memberProfile = snapshot.exists() ? snapshot.val() : null;
     if (!memberProfile || memberProfile.active !== true) {
-      setMessage("#pendingMessage", "Your account is waiting for the owner to approve this UID.");
+      $("#pendingDisplayNameInput").value = user.displayName || "";
+      setMessage("#pendingMessage", user.displayName
+        ? `Signed in as ${user.displayName}. Save your display name, then request approval.`
+        : "Choose a display name, save it, then request approval.");
+      watchOwnApprovalRequest();
+      if (ownMembershipUnsub) ownMembershipUnsub();
+      ownMembershipUnsub = onValue(ref(db, `members/${user.uid}`), async (memberSnap) => {
+        const approvedProfile = memberSnap.val();
+        if (!approvedProfile || approvedProfile.active !== true || currentUser?.uid !== user.uid) return;
+        if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
+        if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
+        memberProfile = approvedProfile;
+        memberProfile.displayName = memberProfile.displayName || user.displayName || user.email?.split("@")[0] || "Member";
+        isOwner = memberProfile.role === "owner";
+        await openApp();
+        toast("Your account is approved. Welcome to SyncTube.");
+      }, (error) => setMessage("#pendingMessage", `Could not monitor approval: ${error.message}`, "error"));
       showGate("pending");
       return;
     }
@@ -235,17 +572,306 @@ async function openApp() {
   showGate("app");
   const name = userName();
   $("#sidebarName").textContent = name;
+  if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
+  if ($("#profileEmail")) $("#profileEmail").textContent = currentUser?.email || "Signed-in account";
+  if ($("#profileAvatar")) $("#profileAvatar").textContent = initials(name);
   $("#sidebarRole").textContent = isOwner ? "ROOM OWNER" : "MEMBER";
   $("#sidebarAvatar").textContent = initials(name);
   $("#topAvatar").textContent = initials(name);
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
+  const adminNav = $("#adminNavButton");
+  const adminMoreLink = $("#adminMoreLink");
+  if (adminNav) adminNav.hidden = !isOwner;
+  if (adminMoreLink) adminMoreLink.hidden = !isOwner;
   if (isOwner) listenOwnerMembers();
-  loadYouTubeApi();
+  listenRoomDirectoryAndMembers();
   updateHostControls();
   setRoomControlsBusy(true);
   try { await restoreSavedRoom(); }
   finally { setRoomControlsBusy(false); }
   processIncomingShare();
+}
+
+
+function listenRoomDirectory() {
+  if (!currentUser) return;
+  if (publicRoomsUnsub) publicRoomsUnsub();
+  if (privateRoomsUnsub) privateRoomsUnsub();
+  publicRoomsUnsub = onValue(ref(db, "publicRooms"), (snapshot) => {
+    latestPublicRooms = snapshot.val() || {};
+    renderRoomDirectory();
+  }, (error) => {
+    console.warn("Public room directory unavailable", error);
+    const list = $("#publicRoomList");
+    if (list) list.textContent = "Public rooms could not be loaded. Check your connection and room rules.";
+  });
+  privateRoomsUnsub = onValue(ref(db, `memberRooms/${currentUser.uid}`), (snapshot) => {
+    latestPrivateRooms = snapshot.val() || {};
+    renderRoomDirectory();
+  }, (error) => {
+    console.warn("Your rooms could not be loaded", error);
+    const list = $("#privateRoomList");
+    if (list) list.textContent = "Your rooms and invitations could not be loaded.";
+  });
+}
+function listenMemberDirectory() {
+  if (!currentUser) return;
+  if (memberDirectoryUnsub) memberDirectoryUnsub();
+  memberDirectoryUnsub = onValue(ref(db, "memberDirectory"), (snapshot) => {
+    latestMemberDirectory = snapshot.val() || {};
+    renderPrivateInvitePickers();
+    renderPrivateRoomAccess(latestPrivateRoomAccess);
+  }, (error) => {
+    console.warn("Approved member directory unavailable", error);
+    const picker = $("#privateInvitePicker");
+    if (picker) picker.textContent = "Approved accounts could not be loaded.";
+  });
+}
+async function ensureMemberDirectoryEntry() {
+  if (!currentUser || !activeMember()) return;
+  const displayName = boundedText(userName(), 32, "Member");
+  const profileRef = ref(db, `memberDirectory/${currentUser.uid}`);
+  try {
+    const snapshot = await get(profileRef);
+    if (snapshot.val()?.displayName !== displayName) {
+      await set(profileRef, { displayName, updatedAt: serverTimestamp() });
+    }
+  } catch (error) {
+    console.warn("Could not refresh approved member profile", error);
+  }
+}
+function renderPrivateInvitePickers() {
+  const directory = Object.entries(latestMemberDirectory || {})
+    .filter(([uid, member]) => uid !== currentUser?.uid && member && typeof member.displayName === "string")
+    .sort((a, b) => a[1].displayName.localeCompare(b[1].displayName));
+  const picker = $("#privateInvitePicker");
+  if (picker) {
+    picker.replaceChildren();
+    if (!directory.length) {
+      const empty = document.createElement("p");
+      empty.className = "directory-empty";
+      empty.textContent = "No other approved accounts are available yet.";
+      picker.append(empty);
+    } else {
+      directory.slice(0, 100).forEach(([uid, member]) => {
+        const label = document.createElement("label");
+        label.className = "invite-person";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = uid;
+        const name = document.createElement("span");
+        name.textContent = member.displayName;
+        label.append(input, name);
+        picker.append(label);
+      });
+    }
+  }
+  const select = $("#roomAccessMemberSelect");
+  if (select) {
+    const previous = select.value;
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Choose an approved account";
+    select.append(placeholder);
+    directory.forEach(([uid, member]) => {
+      const option = document.createElement("option");
+      option.value = uid;
+      option.textContent = member.displayName;
+      select.append(option);
+    });
+    if (directory.some(([uid]) => uid === previous)) select.value = previous;
+  }
+}
+function listenRoomDirectoryAndMembers() {
+  listenRoomDirectory();
+  listenMemberDirectory();
+  void ensureMemberDirectoryEntry();
+}
+function makeRoomDirectoryCard(room, visibility) {
+  const card = document.createElement("article");
+  card.className = "room-directory-card";
+  const head = document.createElement("div");
+  head.className = "room-directory-card-head";
+  const titleWrap = document.createElement("div");
+  const title = document.createElement("h3");
+  title.textContent = boundedText(room.name, 40, "Watch room");
+  const owner = document.createElement("p");
+  owner.textContent = `Hosted by ${boundedText(room.ownerName, 32, "SyncTube member")}`;
+  titleWrap.append(title, owner);
+  const tag = document.createElement("span");
+  tag.className = "room-privacy-tag";
+  tag.textContent = visibility === "public" ? "PUBLIC" : "PRIVATE";
+  head.append(titleWrap, tag);
+  const join = document.createElement("button");
+  join.type = "button";
+  join.className = "btn btn-primary btn-small";
+  const alreadyInside = activeRoomCode === room.roomId;
+  join.textContent = alreadyInside ? "You're here" : "Open room";
+  join.disabled = alreadyInside;
+  join.addEventListener("click", async () => {
+    if (!room.roomId) return;
+    join.disabled = true;
+    const oldLabel = join.textContent;
+    join.textContent = "Opening…";
+    try {
+      await joinRoom(room.roomId);
+    } catch (error) {
+      if (/closed|no longer available|not found/i.test(error.message || "")) {
+        try { await remove(ref(db, `memberRooms/${currentUser.uid}/${room.roomId}`)); } catch {}
+      }
+      toast(error.message || "Could not open this room.");
+      join.disabled = false;
+      join.textContent = oldLabel;
+    }
+  });
+  card.append(head, join);
+  return card;
+}
+function renderRoomDirectory() {
+  const publicList = $("#publicRoomList");
+  const privateList = $("#privateRoomList");
+  if (publicList) {
+    publicList.replaceChildren();
+    const rooms = Object.values(latestPublicRooms || {})
+      .filter((room) => room && room.visibility === "public" && room.roomId)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "directory-empty";
+      empty.textContent = "No public rooms are live right now. Create one and start a watch party.";
+      publicList.append(empty);
+    } else rooms.forEach((room) => publicList.append(makeRoomDirectoryCard(room, "public")));
+  }
+  if (privateList) {
+    privateList.replaceChildren();
+    const rooms = Object.values(latestPrivateRooms || {})
+      .filter((room) => room && (room.visibility === "private" || room.visibility === "public") && room.roomId)
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "directory-empty";
+      empty.textContent = "Your rooms and private invitations will appear here.";
+      privateList.append(empty);
+    } else rooms.forEach((room) => privateList.append(makeRoomDirectoryCard(room, room.visibility === "private" ? "private" : "public")));
+  }
+}
+function renderPrivateRoomAccess(access) {
+  latestPrivateRoomAccess = access || {};
+  const list = $("#roomAccessList");
+  if (!list) return;
+  list.replaceChildren();
+  const uids = Object.keys(latestPrivateRoomAccess);
+  if (!uids.length) {
+    const empty = document.createElement("span");
+    empty.className = "room-access-person";
+    empty.textContent = "No invited accounts yet";
+    list.append(empty);
+    return;
+  }
+  uids.slice(0, 30).forEach((uid) => {
+    const item = document.createElement("span");
+    item.className = "room-access-person";
+    item.textContent = uid === currentUser?.uid ? "You (owner)" : (latestMemberDirectory?.[uid]?.displayName || "Approved member");
+    list.append(item);
+  });
+}
+async function addPrivateRoomMember(uidValue) {
+  if (!canHostEditRoom() || roomMeta?.visibility !== "private") throw new Error("Only the owner can manage a private room.");
+  const uid = String(uidValue || "").trim();
+  if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid)) throw new Error("Choose an approved SyncTube account.");
+  if (uid === currentUser.uid) throw new Error("You already own this room.");
+  if (!latestMemberDirectory?.[uid]) throw new Error("That account is not in the approved member directory.");
+  const entry = roomDirectoryEntry(activeRoomCode, roomMeta);
+  await set(ref(db, `rooms/${activeRoomCode}/access/${uid}`), true);
+  try { await set(ref(db, `memberRooms/${uid}/${activeRoomCode}`), entry); }
+  catch (error) {
+    try { await remove(ref(db, `rooms/${activeRoomCode}/access/${uid}`)); } catch {}
+    throw error;
+  }
+}
+function roomDirectoryEntry(roomId, meta) {
+  return {
+    roomId, name: boundedText(meta?.name, 40, "Watch room"),
+    ownerUid: meta?.ownerUid || "", ownerName: boundedText(meta?.ownerName, 32, "SyncTube member"),
+    createdAt: Number(meta?.createdAt) || Date.now(),
+    visibility: meta?.visibility === "public" ? "public" : "private"
+  };
+}
+function clearOwnerOfflineTimer(hideDialog = true) {
+  if (ownerOfflineTimer) { clearInterval(ownerOfflineTimer); ownerOfflineTimer = null; }
+  ownerOfflineRoomCode = null;
+  ownerOfflineStartAt = 0;
+  if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
+}
+function currentMediaShareLink() {
+  const playback = sharedPlayback || {};
+  if (playback.provider === "instagram" && playback.instagramUrl) return { url: playback.instagramUrl, label: "Open the last shared Instagram post" };
+  const queue = splitSafeQueue(playback.queueIds);
+  const queuedVideo = queue[Math.max(0, Math.min(queue.length - 1, Number(playback.playlistIndex) || 0))] || "";
+  const videoId = safeVideoId(playback.videoId || "") || safeVideoId(queuedVideo);
+  if (videoId) return { url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, label: "Open the last shared YouTube video" };
+  if (playback.playlistId) return { url: `https://www.youtube.com/playlist?list=${encodeURIComponent(playback.playlistId)}`, label: "Open the last shared YouTube playlist" };
+  return null;
+}
+function startOwnerOfflineCountdown(roomCode) {
+  if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || ownerOfflineTimer || !roomMeta?.ownerOfflineAt) return;
+  ownerOfflineRoomCode = roomCode;
+  const startAt = Number(roomMeta.ownerOfflineAt);
+  const remaining = () => Math.max(0, 10 - Math.floor(((Date.now() + serverTimeOffset) - startAt) / 1000));
+  const seconds = $("#ownerLeftSeconds"), status = $("#ownerLeftStatus");
+  const link = $("#ownerLeftMediaLink"), noMedia = $("#ownerLeftNoMedia");
+  const media = currentMediaShareLink();
+  if (media) {
+    link.href = media.url; link.textContent = `${media.label} ↗`;
+    link.classList.remove("hidden"); noMedia.classList.add("hidden");
+  } else { link.classList.add("hidden"); noMedia.classList.remove("hidden"); }
+  seconds.textContent = String(remaining());
+  status.textContent = "Waiting 10 seconds in case the owner reconnects…";
+  $("#ownerLeftModal").classList.remove("hidden");
+  ownerOfflineTimer = window.setInterval(async () => {
+    if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) {
+      clearOwnerOfflineTimer(); return;
+    }
+    const left = remaining(); seconds.textContent = String(left);
+    if (left > 0) return;
+    clearInterval(ownerOfflineTimer); ownerOfflineTimer = null;
+    status.textContent = "Closing this room…";
+    try {
+      const result = await runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
+        const now = Date.now() + serverTimeOffset;
+        if (!current || current.status !== "active" || !Number(current.ownerOfflineAt) || now - Number(current.ownerOfflineAt) < 10000) return;
+        return { ...current, status: "closed", closedAt: now };
+      });
+      if (result.committed) {
+        const cleanup = {};
+        if (roomMeta?.visibility === "public") cleanup[`publicRooms/${roomCode}`] = null;
+        cleanup[`memberRooms/${currentUser.uid}/${roomCode}`] = null;
+        await update(ref(db), cleanup);
+        status.textContent = "The owner did not return. This room has closed.";
+      } else status.textContent = "The room is no longer active.";
+    } catch (error) {
+      console.warn("Could not close owner-offline room", error);
+      status.textContent = "The room could not be closed automatically. Leave the room and report this issue.";
+    }
+  }, 1000);
+}
+function syncOwnerOfflineState(roomCode) {
+  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
+  const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
+  if (roomIsHost() || ownerOnline) { if (ownerOfflineTimer) clearOwnerOfflineTimer(); return; }
+  if (Number(roomMeta.ownerOfflineAt) > 0) { startOwnerOfflineCountdown(roomCode); return; }
+  if (ownerOfflineStartAt) return;
+  ownerOfflineStartAt = Date.now() + serverTimeOffset;
+  runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
+    if (!current || current.status !== "active" || current.ownerOfflineAt) return;
+    if (Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
+    return { ...current, ownerOfflineAt: Date.now() + serverTimeOffset };
+  }).then((result) => {
+    if (!activeRoomCode || activeRoomCode !== roomCode) return;
+    ownerOfflineStartAt = 0;
+    if (result.committed) { roomMeta = result.snapshot.val(); startOwnerOfflineCountdown(roomCode); }
+  }).catch((error) => { ownerOfflineStartAt = 0; console.warn("Could not record owner-offline time", error); });
 }
 
 // Import a YouTube playlist directly. No YouTube Data API key or search quota is used.
@@ -265,7 +891,7 @@ function splitSafeQueue(value) {
   return value.split(",").map(safeVideoId).filter(Boolean).slice(0, 100);
 }
 function hasPlaylistPlayback(playback) {
-  return Boolean(safePlaylistId(playback?.playlistId || "") || splitSafeQueue(playback?.queueIds).length || safeVideoId(playback?.videoId || ""));
+  return Boolean(playback?.provider === "instagram" && parseInstagramLink(playback.instagramUrl) || safePlaylistId(playback?.playlistId || "") || splitSafeQueue(playback?.queueIds).length || safeVideoId(playback?.videoId || ""));
 }
 function hasActivePlaylist() { return Boolean(currentPlaylistId || currentQueueIds.length); }
 function canHostEditRoom() { return Boolean(activeRoomCode && roomIsHost()); }
@@ -276,37 +902,38 @@ function updateHostControls() {
   $("#bulkVideoInput").disabled = !canEdit;
   $("#bulkQueueForm button[type=submit]").disabled = !canEdit;
   $("#bulkQueueBuilder").classList.toggle("host-disabled", !canEdit);
-  $("#hostPlaybackControls").classList.toggle("hidden", !canEdit);
+  $("#hostPlaybackControls").classList.toggle("hidden", !canEdit || Boolean(currentInstagramUrl));
   updateMemberStartOverlay();
   if (!canEdit) $("#bulkQueueBuilder").open = false;
   $("#hostNotice").classList.toggle("hidden", !activeRoomCode || roomIsHost());
   $("#hostNotice").textContent = "You are watching the room's shared playlist. Only the host can load videos, change the queue, or control playback.";
-  $("#playlistInput").placeholder = canEdit ? "Add a YouTube playlist or video to the room…" : "Only the room host can load videos";
+  $("#playlistInput").placeholder = canEdit ? "Add a YouTube or Instagram link to the room…" : "Only the room host can load videos";
 }
 function requestSharedPlayback(resource) {
   if (!activeRoomCode) {
     pendingIncomingShare = resource;
     toast("Create or join a room before loading a playlist.");
-    openRoomModal("join");
+    navigateAppView("explore");
     return;
   }
   if (!roomIsHost()) return toast("Only the room host can change the shared playlist.");
   if (resource.kind === "playlist") setSharedPlaylist(resource);
   else if (resource.kind === "queue") setSharedQueue(resource);
+  else if (resource.kind === "instagram") setSharedInstagram(resource);
   else setSharedVideo({ videoId: resource.videoId, title: "YouTube video", channel: "Added to the shared room" });
 }
-$("#playlistForm").addEventListener("submit", (event) => {
+bind("#playlistForm", "submit", (event) => {
   event.preventDefault();
   if (!canHostEditRoom()) return toast(activeRoomCode ? "Only the room host can load videos." : "Create or join a room first.");
   const value = $("#playlistInput").value.trim();
-  if (!value) return toast("Paste a YouTube playlist or video link first");
-  const resource = parseYouTubeLink(value);
-  if (!resource) return toast("That link is not recognised. Use a YouTube video or playlist URL.");
+  if (!value) return toast("Paste a YouTube video, playlist, or public Instagram link first");
+  const resource = parseSharedMediaLink(value);
+  if (!resource) return toast("That link isn't supported. Paste a YouTube video/playlist or a public Instagram Reel/post URL.");
   $("#playlistInput").value = "";
   requestSharedPlayback(resource);
   toast(resource.kind === "playlist" ? "Loading the shared playlist" : "Loading shared video");
 });
-$("#bulkQueueForm").addEventListener("submit", (event) => {
+bind("#bulkQueueForm", "submit", (event) => {
   event.preventDefault();
   if (!canHostEditRoom()) return toast(activeRoomCode ? "Only the room host can change the shared queue." : "Create or join a room first.");
   const lines = $("#bulkVideoInput").value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -324,26 +951,47 @@ $("#bulkQueueForm").addEventListener("submit", (event) => {
   $("#bulkQueueBuilder").open = false;
   toast(`Shared ${ids.length} videos with the room`);
 });
-$("#scrollQueueBtn").addEventListener("click", () => $("#queuePanel").scrollIntoView({ behavior: "smooth", block: "start" }));
+$("#scrollQueueBtn")?.addEventListener("click", () => navigateAppView("library"));
 
 // Official YouTube IFrame Player. YouTube hosts the media and owns its playback controls.
 function loadYouTubeApi() {
+  // Always register the callback, even when another part of the app inserted the API script.
+  window.onYouTubeIframeAPIReady = () => createPlayer();
   if (window.YT?.Player) return createPlayer();
   if (document.querySelector('script[data-youtube-iframe-api="1"]')) return;
   const script = document.createElement("script");
   script.src = "https://www.youtube.com/iframe_api";
+  script.async = true;
   script.dataset.youtubeIframeApi = "1";
   script.onerror = () => toast("YouTube player could not load. Check your connection.");
   document.head.append(script);
-  window.onYouTubeIframeAPIReady = createPlayer;
+}
+function getPlayerFrameSize() {
+  const frame = $("#playerFrame");
+  if (!frame) return null;
+  const rect = frame.getBoundingClientRect();
+  if (rect.width < 200 || rect.height < 200) return null;
+  return { width: Math.round(rect.width), height: Math.round(rect.height) };
+}
+function resizeYouTubePlayer() {
+  if (!ytPlayer || !playerReady) return;
+  requestAnimationFrame(() => {
+    const size = getPlayerFrameSize();
+    if (!size) return;
+    try { ytPlayer.setSize?.(size.width, size.height); }
+    catch (error) { console.warn("Could not resize the YouTube player", error); }
+  });
 }
 function createPlayer() {
   if (ytPlayer || !window.YT?.Player) return;
+  // Match the known-working production player: create it even if its app view
+  // is currently hidden. The iframe API replaces #player during construction.
   ytPlayer = new window.YT.Player("player", {
     width: "100%", height: "100%", videoId: "",
     playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
     events: { onReady: () => {
       playerReady = true;
+      resizeYouTubePlayer();
       if (activeRoomCode && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
       else {
         showPlayerEmpty(true);
@@ -359,10 +1007,82 @@ function updateNowPlaying(video) {
   $("#playingTitle").textContent = video.title || "YouTube video";
   $("#playingChannel").textContent = video.channel || "YouTube";
   $("#playingModeLabel").textContent = "SHARED ROOM PLAYBACK";
-  $("#openOnYoutubeBtn").disabled = !(video.videoId || currentPlaylistId);
+  $("#openOnYoutubeBtn").disabled = !(video.videoId || currentPlaylistId || currentInstagramUrl);
+  $("#openOnYoutubeBtn").setAttribute("aria-label", currentInstagramUrl ? "Open current post on Instagram" : "Open current video on YouTube");
+  $("#openOnYoutubeBtn").title = currentInstagramUrl ? "Open on Instagram" : "Open on YouTube";
   $("#playerStateBadge").classList.remove("playing");
   $("#playerStateBadge").innerHTML = "<span></span> READY";
   showPlayerEmpty(false);
+}
+function hideInstagramEmbed() {
+  currentInstagramUrl = "";
+  const container = $("#instagramPlayer");
+  if (container) { container.replaceChildren(); container.classList.add("hidden"); }
+  $("#player").classList.remove("hidden");
+  $("#hostPlaybackControls").classList.toggle("hidden", !canHostEditRoom());
+}
+function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
+  const resource = parseInstagramLink(instagramUrl);
+  if (!resource) return toast("That Instagram link isn't a supported public Reel or post.");
+  const container = $("#instagramPlayer");
+  if (!container) return toast("Instagram player container is missing. Reload SyncTube.");
+  if (currentInstagramUrl === resource.instagramUrl && container.childElementCount) return;
+  currentInstagramUrl = resource.instagramUrl;
+  if (playerReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch { /* player may not be ready to stop */ } }
+  $("#player").classList.add("hidden");
+  container.classList.remove("hidden");
+  container.replaceChildren();
+  const note = document.createElement("p");
+  note.className = "instagram-embed-note";
+  note.textContent = "Instagram video · Playback is provided by Instagram. Use Instagram's own controls.";
+  const embed = document.createElement("blockquote");
+  embed.className = "instagram-media";
+  embed.setAttribute("data-instgrm-permalink", resource.instagramUrl);
+  embed.setAttribute("data-instgrm-version", "14");
+  embed.setAttribute("data-instgrm-captioned", "");
+  embed.style.cssText = "background:#fff;border:0;border-radius:12px;margin:0 auto;max-width:540px;min-width:0;padding:0;width:100%;";
+  container.append(note, embed);
+  showPlayerEmpty(false);
+  updateNowPlaying({ title, channel: "Instagram · Public post" });
+  $("#playerStateBadge").innerHTML = "<span></span> INSTAGRAM";
+  $("#hostPlaybackControls").classList.add("hidden");
+  $("#memberStartOverlay").classList.add("hidden");
+  const processEmbeds = () => {
+    if (window.instgrm?.Embeds?.process) window.instgrm.Embeds.process();
+  };
+  if (window.instgrm?.Embeds?.process) processEmbeds();
+  else if (!document.querySelector('script[data-instagram-embed="1"]')) {
+    const script = document.createElement("script");
+    script.src = "https://www.instagram.com/embed.js";
+    script.async = true;
+    script.dataset.instagramEmbed = "1";
+    script.onload = processEmbeds;
+    script.onerror = () => toast("Instagram embed couldn't load. Check your connection and try again.");
+    document.body.append(script);
+  } else {
+    const script = document.querySelector('script[data-instagram-embed="1"]');
+    script.addEventListener("load", processEmbeds, { once: true });
+  }
+}
+function setSharedInstagram(resource) {
+  if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can load content into the shared room.");
+  const parsed = parseInstagramLink(resource.instagramUrl);
+  if (!parsed) return toast("Paste a public Instagram Reel or post link.");
+  currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
+  const payload = {
+    provider: "instagram",
+    instagramUrl: parsed.instagramUrl,
+    videoId: "", videoTitle: "Instagram video", channelTitle: "Instagram · Public post",
+    playlistId: "", queueIds: "", playlistIndex: 0,
+    state: "embedded", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid
+  };
+  set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
+    sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
+    renderInstagramEmbed(parsed.instagramUrl, payload.videoTitle);
+    showQueueMessage("Instagram video shared", "The public Instagram post is embedded above. Instagram controls playback; SyncTube synchronizes the shared link, not the play/pause position.");
+    $("#queueCount").textContent = "1 post";
+    toast("Instagram post shared with the room");
+  }).catch((error) => toast(`Could not share the Instagram link: ${error.message}`));
 }
 
 function setPlayerState(state) {
@@ -429,6 +1149,7 @@ function renderPlaylistQueue() {
   }
 }
 function onPlayerStateChange(event) {
+  if (currentInstagramUrl) return;
   if (event.data === window.YT.PlayerState.PLAYING) setPlayerState("playing");
   else if (event.data === window.YT.PlayerState.PAUSED) setPlayerState("paused");
   else if (event.data === window.YT.PlayerState.ENDED) setPlayerState("ended");
@@ -458,7 +1179,7 @@ function updateMemberStartOverlay() {
   const needsTap = Boolean(activeRoomCode && !roomIsHost() && sharedPlayback?.state === "playing" && safePlayerState() !== window.YT?.PlayerState?.PLAYING);
   $("#memberStartOverlay").classList.toggle("hidden", !needsTap);
 }
-$("#enablePlaybackBtn").addEventListener("click", () => {
+bind("#enablePlaybackBtn", "click", () => {
   if (!activeRoomCode || !playerReady || !ytPlayer || !sharedPlayback) return;
   if (sharedPlayback.state === "playing") ytPlayer.playVideo();
   else applyRemotePlayback(sharedPlayback);
@@ -487,12 +1208,12 @@ function syncHostPlaybackControls() {
   $("#previousVideoBtn").disabled = playlistLength < 2;
   $("#nextVideoBtn").disabled = playlistLength < 2;
 }
-$("#hostPlayPauseBtn").addEventListener("click", () => {
+bind("#hostPlayPauseBtn", "click", () => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   if (safePlayerState() === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
   else ytPlayer.playVideo();
 });
-$("#previousVideoBtn").addEventListener("click", () => {
+bind("#previousVideoBtn", "click", () => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   if (safeCurrentTime() > 3) {
     ytPlayer.seekTo(0, true);
@@ -502,12 +1223,12 @@ $("#previousVideoBtn").addEventListener("click", () => {
     window.setTimeout(refreshCurrentPlaylistPosition, 500);
   }
 });
-$("#nextVideoBtn").addEventListener("click", () => {
+bind("#nextVideoBtn", "click", () => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   ytPlayer.nextVideo();
   window.setTimeout(refreshCurrentPlaylistPosition, 500);
 });
-$("#playbackSeek").addEventListener("change", (event) => {
+bind("#playbackSeek", "change", (event) => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
   const duration = Math.max(0, Number(ytPlayer.getDuration?.() || 0));
   if (!duration) return;
@@ -518,7 +1239,7 @@ $("#playbackSeek").addEventListener("change", (event) => {
 });
 setInterval(syncHostPlaybackControls, 1000);
 function onPlayerError(event) {
-  const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive a valid referrer. Open SyncTube using your GitHub Pages URL." };
+  const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open SyncTube directly in Chrome (not inside another app), then reload. If it still fails, send the error code to the host." };
   toast(messages[event.data] || `YouTube player error (${event.data}).`);
   setPlayerState("unavailable");
 }
@@ -526,8 +1247,9 @@ function setSharedVideo(video) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
   const id = safeVideoId(video.videoId);
   if (!id) return toast("That video ID is not valid");
+  hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0;
-  const payload = { videoId: id, videoTitle: boundedText(video.title, 150, "Shared room video"), channelTitle: boundedText(video.channel, 100, "YouTube"), playlistId: "", queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: id, videoTitle: boundedText(video.title, 150, "Shared room video"), channelTitle: boundedText(video.channel, 100, "YouTube"), playlistId: "", queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     currentVideoId = id;
@@ -540,8 +1262,9 @@ function setSharedPlaylist(playlist) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
   const id = safePlaylistId(playlist.playlistId);
   if (!id) return toast("That YouTube playlist link is not valid");
+  hideInstagramEmbed();
   currentPlaylistId = id; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
-  const payload = { videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading episodes from YouTube" });
@@ -557,8 +1280,9 @@ function setSharedQueue(queue) {
   const playlistIndex = Math.min(ids.length - 1, Math.max(0, Math.floor(Number(queue.playlistIndex) || 0)));
   const positionSec = Math.max(0, Number(queue.positionSec) || 0);
   const playbackState = queue.state === "paused" ? "paused" : "playing";
+  hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = ids; currentPlaylistIndex = playlistIndex; currentVideoId = "";
-  const payload = { videoId: "", videoTitle: boundedText(queue.title, 150, "Shared custom queue"), channelTitle: "SyncTube playlist", playlistId: "", queueIds: ids.join(","), playlistIndex, state: playbackState, positionSec, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(queue.title, 150, "Shared custom queue"), channelTitle: "SyncTube playlist", playlistId: "", queueIds: ids.join(","), playlistIndex, state: playbackState, positionSec, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: queue.title || "Shared custom queue", channel: `${ids.length} videos · shared queue` });
@@ -595,7 +1319,18 @@ function publishPlayback(state, positionSec) {
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).catch((error) => toast(`Sync update failed: ${error.message}`));
 }
 function applyRemotePlayback(playback) {
-  if (!playerReady || !ytPlayer || !activeRoomCode || !playback) return;
+  if (!activeRoomCode || !playback) return;
+  if (playback.provider === "instagram") {
+    const parsed = parseInstagramLink(playback.instagramUrl);
+    if (!parsed) return toast("The room has an invalid Instagram link.");
+    currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
+    renderInstagramEmbed(parsed.instagramUrl, playback.videoTitle || "Instagram video");
+    showQueueMessage("Instagram video shared", "Instagram controls playback inside its official embed. SyncTube shares the post with everyone in the room.");
+    $("#queueCount").textContent = "1 post";
+    return;
+  }
+  if (!playerReady || !ytPlayer) return;
+  if (currentInstagramUrl) hideInstagramEmbed();
   const nativePlaylistId = safePlaylistId(playback.playlistId || "");
   const remoteQueueIds = splitSafeQueue(playback.queueIds);
   const isQueue = Boolean(nativePlaylistId || remoteQueueIds.length);
@@ -643,7 +1378,7 @@ function applyRemotePlayback(playback) {
   updateMemberStartOverlay();
 }
 setInterval(() => {
-  if (!activeRoomCode || !hasPlaylistPlayback(sharedPlayback) || !playerReady) return;
+  if (!activeRoomCode || !hasPlaylistPlayback(sharedPlayback) || !playerReady || sharedPlayback?.provider === "instagram") return;
   const serverNow = Date.now() + serverTimeOffset;
   const expected = Math.max(0, Number(sharedPlayback.positionSec || 0) + (sharedPlayback.state === "playing" ? Math.max(0, serverNow - Number(sharedPlayback.updatedAt || serverNow)) / 1000 : 0));
   const actual = safeCurrentTime();
@@ -657,8 +1392,9 @@ setInterval(() => {
     }
   } else if (drift > 2.8) applyRemotePlayback(sharedPlayback);
 }, 3500);
-$("#openOnYoutubeBtn").addEventListener("click", () => {
-  if (currentPlaylistId) window.open(`https://www.youtube.com/playlist?list=${encodeURIComponent(currentPlaylistId)}`, "_blank", "noopener,noreferrer");
+bind("#openOnYoutubeBtn", "click", () => {
+  if (currentInstagramUrl) window.open(currentInstagramUrl, "_blank", "noopener,noreferrer");
+  else if (currentPlaylistId) window.open(`https://www.youtube.com/playlist?list=${encodeURIComponent(currentPlaylistId)}`, "_blank", "noopener,noreferrer");
   else if (currentVideoId) window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(currentVideoId)}`, "_blank", "noopener,noreferrer");
 });
 
@@ -705,9 +1441,11 @@ function cleanupRoomListeners() {
   roomUnsubs = [];
 }
 function resetRoomUi() {
+  clearOwnerOfflineTimer();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null;
   latestParticipants = {}; latestPresence = {};
+  hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = ""; currentVideoMeta = null;
   if (playerReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch { /* player may already be unavailable */ } }
   showPlayerEmpty(true);
@@ -715,6 +1453,7 @@ function resetRoomUi() {
   $("#playingChannel").textContent = "The host starts one shared playlist for everyone";
   $("#playingModeLabel").textContent = "ROOM PLAYBACK";
   $("#roomActive").classList.add("hidden");
+  updateRoomPageAvailability();
   $("#roomEmpty").classList.remove("hidden");
   $("#roomTitle").textContent = "No room active";
   $("#roomChip").classList.remove("active");
@@ -727,26 +1466,37 @@ function resetRoomUi() {
   $("#roomPeople").replaceChildren();
   $("#chatMessages").replaceChildren();
   updateHostControls();
+  renderRoomDirectory();
   showQueueMessage("No shared playlist yet", "Create or join a room to start watching together.");
 }
 async function removePresenceSession(code) {
-  if (!activePresenceRef || activePresenceRoomCode !== code) return;
-  const presenceRef = activePresenceRef;
-  try { await onDisconnect(presenceRef).cancel(); } catch { /* connection may already be closing */ }
-  try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
-  activePresenceRef = null;
-  activePresenceRoomCode = null;
+  if (activeOwnerPresenceRef && activeOwnerPresenceRoomCode === code) {
+    const ownerRef = activeOwnerPresenceRef;
+    try { await onDisconnect(ownerRef).cancel(); } catch { /* the socket may already be closing */ }
+    try { await remove(ownerRef); } catch { /* onDisconnect is the fallback */ }
+    activeOwnerPresenceRef = null;
+    activeOwnerPresenceRoomCode = null;
+  }
+  if (activePresenceRef && activePresenceRoomCode === code) {
+    const presenceRef = activePresenceRef;
+    try { await onDisconnect(presenceRef).cancel(); } catch { /* connection may already be closing */ }
+    try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
+    activePresenceRef = null;
+    activePresenceRoomCode = null;
+  }
 }
 function handleRoomListenerError(code, error) {
   console.warn("SyncTube room listener error", error);
   if (activeRoomCode !== code) return;
   if (String(error?.code || "").toUpperCase().includes("PERMISSION_DENIED")) {
+    const ownerLeftClosure = ownerOfflineRoomCode === code;
     clearLastRoom();
     cleanupRoomListeners();
+    clearOwnerOfflineTimer();
     void removePresenceSession(code).finally(async () => {
       try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* access may already be revoked */ }
       if (activeRoomCode === code) resetRoomUi();
-      toast("Your access to this room has ended. Ask the host for a new invite if needed.");
+      toast(ownerLeftClosure ? "The room closed because its owner left." : "Your access to this room has ended.");
     });
   } else {
     toast(`Room connection issue: ${error?.message || "Check your connection."}`);
@@ -755,30 +1505,53 @@ function handleRoomListenerError(code, error) {
 async function enterRoom(code) {
   cleanupRoomListeners();
   sharedPlayback = null;
+  latestOwnerPresence = {};
   const base = `rooms/${code}`;
   const metaSnap = await get(ref(db, `${base}/meta`));
   const nextRoomMeta = metaSnap.val() || null;
-  if (!nextRoomMeta) throw new Error("This room no longer exists.");
+  if (!nextRoomMeta || (nextRoomMeta.status && nextRoomMeta.status !== "active")) throw new Error("This room has closed or is no longer available.");
 
-  // A separate presence session per tab prevents one tab's disconnect from marking
-  // another open tab as offline.
+  // A session per tab means closing one tab does not mark another as offline.
   const sessionKey = push(ref(db, `${base}/presence/${currentUser.uid}`)).key;
   if (!sessionKey) throw new Error("Could not create a presence session. Try again.");
   const presenceRef = ref(db, `${base}/presence/${currentUser.uid}/${sessionKey}`);
   activePresenceRef = presenceRef;
   activePresenceRoomCode = code;
-  // Register disconnect cleanup before publishing this session as online.
   await onDisconnect(presenceRef).remove();
   await set(presenceRef, { name: userName(), online: true, seenAt: serverTimestamp() });
+
+  // Clear an expired marker before this owner publishes a fresh presence session.
+  if (nextRoomMeta.ownerUid === currentUser.uid) {
+    await runTransaction(ref(db, `${base}/meta`), (current) => {
+      if (!current || current.ownerUid !== currentUser.uid || current.status !== "active" || !current.ownerOfflineAt) return current;
+      const next = { ...current }; delete next.ownerOfflineAt; return next;
+    });
+    const ownerRef = ref(db, `${base}/ownerPresence/${sessionKey}`);
+    activeOwnerPresenceRef = ownerRef;
+    activeOwnerPresenceRoomCode = code;
+    await onDisconnect(ownerRef).remove();
+    await set(ownerRef, { online: true, seenAt: serverTimestamp() });
+  }
 
   activeRoomCode = code;
   roomMeta = nextRoomMeta;
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
+    if (!roomMeta || roomMeta.status === "closed") {
+      const ownerLeftClosure = ownerOfflineRoomCode === code || Boolean(roomMeta?.closedAt);
+      clearLastRoom(); cleanupRoomListeners(); clearOwnerOfflineTimer();
+      void removePresenceSession(code).finally(async () => {
+        try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* Room closure may already have removed this path. */ }
+        try { await remove(ref(db, `memberRooms/${currentUser.uid}/${code}`)); } catch { /* The account may not have an index entry. */ }
+        if (activeRoomCode === code) resetRoomUi();
+      });
+      toast(ownerLeftClosure ? "The room closed after its owner left." : "This room is no longer available.");
+      return;
+    }
     renderRoomMeta();
   }, (error) => handleRoomListenerError(code, error)));
 
-  // Wait for the first playback snapshot so a shared-link import cannot overwrite the queue mid-load.
+  // Wait for the first playback snapshot before applying room state.
   await new Promise((resolve, reject) => {
     let initialSnapshot = true;
     let timeoutId = window.setTimeout(() => {
@@ -806,131 +1579,265 @@ async function enterRoom(code) {
     });
     roomUnsubs.push(unsubscribe);
   });
+
   roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/ownerPresence`), (snap) => {
+    latestOwnerPresence = snap.val() || {};
+    syncOwnerOfflineState(code);
+  }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  if (roomIsHost() && nextRoomMeta.visibility === "private") {
+    roomUnsubs.push(onValue(ref(db, `${base}/access`), (snap) => renderPrivateRoomAccess(snap.val() || {}), (error) => toast(`Private room access could not be loaded: ${error.message}`)));
+  }
+
   renderRoomMeta();
   updateHostControls();
   $("#roomEmpty").classList.add("hidden");
   $("#roomActive").classList.remove("hidden");
+  updateRoomPageAvailability();
+  renderRoomDirectory();
   $("#roomChip").classList.add("active");
-  $("#roomChipText").textContent = `Room ${code}`;
+  $("#roomChipText").textContent = nextRoomMeta.visibility === "public" ? "Public room" : "Private room";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
+  $("#roomFootPrivacy").textContent = nextRoomMeta.visibility === "public" ? "Anyone signed in can join" : "Only invited accounts can join";
   if (playerReady && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
   saveLastRoom(code);
   importIncomingShare();
-  toast(`Joined room ${code}`);
+  toast(`Joined ${nextRoomMeta.visibility} room`);
 }
-async function createRoom(name) {
-  if (!activeMember()) throw new Error("Your account is not approved.");
+
+
+async function createRoom(name, visibility = "private", invitedUids = []) {
+  if (!activeMember()) throw new Error("Sign in before creating a room.");
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-  roomActionBusy = true; setRoomControlsBusy(true);
-  let code = "", metaCreated = false, participantAdded = false;
+
+  const roomVisibility = visibility === "public" ? "public" : "private";
+  const roomName = String(name || "The Watch Lounge").trim().replace(/\s+/g, " ").slice(0, 40) || "The Watch Lounge";
+  const inviteIds = roomVisibility === "private"
+    ? [...new Set(invitedUids.map((uid) => String(uid).trim()).filter(Boolean))].filter((uid) => uid !== currentUser.uid)
+    : [];
+
+  if (inviteIds.length > 30) throw new Error("A private room can start with up to 30 invited accounts.");
+  for (const uid of inviteIds) {
+    if (!/^[A-Za-z0-9_-]{10,128}$/.test(uid) || !latestMemberDirectory?.[uid]) {
+      throw new Error("Choose only accounts shown in the approved member list.");
+    }
+  }
+
+  roomActionBusy = true;
+  setRoomControlsBusy(true);
+  const code = makeRoomCode(); // Internal room identifier; never displayed or shared as a join code.
+  let metaCreated = false;
+  let participantAdded = false;
+  let playbackCreated = false;
+  const accessAdded = [];
+  const indexAdded = [];
+  const createdAt = Date.now();
+  const entry = {
+    roomId: code,
+    name: roomName,
+    ownerUid: currentUser.uid,
+    ownerName: userName(),
+    createdAt,
+    visibility: roomVisibility
+  };
+
   try {
     if (activeRoomCode) await leaveRoom(false);
-    for (let attempt = 0; attempt < 8; attempt++) {
-      code = makeRoomCode();
-      const existing = await get(ref(db, `rooms/${code}/meta`));
-      if (!existing.exists()) break;
-      code = "";
-    }
-    if (!code) throw new Error("Could not reserve a room code. Try again.");
-    const safeRoomName = String(name || "The Watch Lounge").trim().slice(0, 40) || "The Watch Lounge";
-    await set(ref(db, `rooms/${code}/meta`), { ownerUid: currentUser.uid, name: safeRoomName, createdAt: serverTimestamp() });
+
+    await set(ref(db, `rooms/${code}/meta`), {
+      ownerUid: currentUser.uid,
+      ownerName: userName(),
+      name: roomName,
+      createdAt: serverTimestamp(),
+      visibility: roomVisibility,
+      status: "active"
+    });
     metaCreated = true;
+
+    await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), entry);
+    indexAdded.push(currentUser.uid);
+
+    if (roomVisibility === "private") {
+      for (const uid of inviteIds) {
+        await set(ref(db, `rooms/${code}/access/${uid}`), true);
+        accessAdded.push(uid);
+        await set(ref(db, `memberRooms/${uid}/${code}`), entry);
+        indexAdded.push(uid);
+      }
+    }
+
     await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
-    await set(ref(db, `rooms/${code}/playback`), { videoId: "", videoTitle: "", channelTitle: "", playlistId: "", queueIds: "", playlistIndex: 0, state: "paused", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid });
-    await enterRoom(code);
-  } catch (error) {
-    if (code) {
-      cleanupRoomListeners();
-      await removePresenceSession(code);
-      if (metaCreated) {
-        // Playback deletion is owner-only and also requires the host to remain a
-        // participant, so remove it before removing the participant record.
-        try { await remove(ref(db, `rooms/${code}/playback`)); } catch { /* playback may not have been created */ }
-      }
-      if (participantAdded) { try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* report original failure */ } }
-      if (metaCreated) {
-        try { await remove(ref(db, `rooms/${code}/meta`)); } catch { /* owner cleanup may be blocked by stale rules */ }
-      }
-      if (activeRoomCode === code) resetRoomUi();
+
+    await set(ref(db, `rooms/${code}/playback`), {
+      provider: "youtube",
+      videoId: "",
+      videoTitle: "",
+      channelTitle: "",
+      playlistId: "",
+      queueIds: "",
+      playlistIndex: 0,
+      state: "paused",
+      positionSec: 0,
+      updatedAt: serverTimestamp(),
+      updatedBy: currentUser.uid
+    });
+    playbackCreated = true;
+
+    if (roomVisibility === "public") {
+      await set(ref(db, `publicRooms/${code}`), entry);
     }
+
+    await enterRoom(code);
+    navigateAppView("watch");
+    toast(`${roomVisibility === "public" ? "Public" : "Private"} room created`);
+  } catch (error) {
+    // Roll back only the paths created by this attempt; production data is untouched.
+    if (playbackCreated) { try { await remove(ref(db, `rooms/${code}/playback`)); } catch {} }
+    if (participantAdded) { try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch {} }
+    if (roomVisibility === "public") { try { await remove(ref(db, `publicRooms/${code}`)); } catch {} }
+    for (const uid of indexAdded) { try { await remove(ref(db, `memberRooms/${uid}/${code}`)); } catch {} }
+    for (const uid of accessAdded) { try { await remove(ref(db, `rooms/${code}/access/${uid}`)); } catch {} }
+    if (metaCreated) { try { await remove(ref(db, `rooms/${code}/meta`)); } catch {} }
     throw error;
   } finally {
-    roomActionBusy = false; setRoomControlsBusy(false);
+    roomActionBusy = false;
+    setRoomControlsBusy(false);
   }
 }
-async function joinRoom(codeValue) {
-  if (!activeMember()) throw new Error("Your account is not approved.");
+
+
+async function joinRoom(roomIdValue) {
+  if (!activeMember()) throw new Error("Sign in before joining a room.");
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-  const code = String(codeValue || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/.test(code)) throw new Error("Enter a valid 6- or 8-character room code.");
-  roomActionBusy = true; setRoomControlsBusy(true);
+  const code = String(roomIdValue || "").trim();
+  if (!/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/.test(code)) throw new Error("That older room code is not valid. Open a room from New Rooms or My Rooms.");
+
+  roomActionBusy = true;
+  setRoomControlsBusy(true);
   let participantAdded = false;
   try {
     const metaSnap = await get(ref(db, `rooms/${code}/meta`));
-    if (!metaSnap.exists()) throw new Error("Room not found. Check the code with your friend.");
-    if (activeRoomCode === code) { toast(`You're already in room ${code}`); return; }
+    if (!metaSnap.exists()) throw new Error("This room has closed or is no longer available.");
+    const meta = metaSnap.val();
+    if (meta.status && meta.status !== "active") throw new Error("This room is closing or has already closed.");
+
+    if (meta.visibility === "private" && meta.ownerUid !== currentUser.uid) {
+      const accessSnap = await get(ref(db, `rooms/${code}/access/${currentUser.uid}`));
+      if (!accessSnap.exists() || accessSnap.val() !== true) {
+        throw new Error("This is a private room. Ask the owner to add your account.");
+      }
+    }
+    if (activeRoomCode === code) {
+      toast("You're already in this room.");
+      return;
+    }
     if (activeRoomCode) await leaveRoom(false);
+
     await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
+    await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), roomDirectoryEntry(code, meta));
     await enterRoom(code);
+    navigateAppView("watch");
   } catch (error) {
-    // Do not tear down listeners for an already-active room when validation of a different
-    // target room fails before the current room has been left.
     if (activeRoomCode === code) cleanupRoomListeners();
     await removePresenceSession(code);
     if (participantAdded) {
       try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); }
-      catch { /* New database rules allow members to remove their own participant record. */ }
+      catch { /* The room may have been deleted while joining. */ }
     }
     if (activeRoomCode === code) resetRoomUi();
     throw error;
   } finally {
-    roomActionBusy = false; setRoomControlsBusy(false);
+    roomActionBusy = false;
+    setRoomControlsBusy(false);
   }
 }
+
+
+function hasAnyOnlinePresence(presence) {
+  return Object.values(presence || {}).some((userPresence) => {
+    if (!userPresence || typeof userPresence !== "object") return false;
+    if (userPresence.online === true) return true; // legacy flat session
+    return Object.values(userPresence).some((session) => session && typeof session === "object" && session.online === true);
+  });
+}
+
 async function leaveRoom(showToast = true) {
   if (!activeRoomCode) return;
   const oldCode = activeRoomCode;
+  const oldRoomMeta = roomMeta;
+  const oldVisibility = oldRoomMeta?.visibility;
   clearLastRoom();
   cleanupRoomListeners();
   await removePresenceSession(oldCode);
+
   let membershipRemoved = true;
   let anotherTabIsPresent = false;
+  let roomClosed = false;
   try {
-    // The participant record is shared by all tabs signed in as this UID.
-    // Preserve it while another tab still has an online presence session.
-    const sessionsSnap = await get(ref(db, `rooms/${oldCode}/presence/${currentUser.uid}`));
-    const sessions = sessionsSnap.val();
-    if (sessions && typeof sessions === "object") {
-      if (sessions.online === true) anotherTabIsPresent = true; // older client session shape
-      else anotherTabIsPresent = Object.values(sessions).some((session) => session && typeof session === "object" && session.online === true);
+    // One room-level read checks both this account's other tabs and whether anyone remains.
+    const presenceSnap = await get(ref(db, `rooms/${oldCode}/presence`));
+    const presence = presenceSnap.val() || {};
+    const ownPresence = presence[currentUser.uid];
+    if (ownPresence && typeof ownPresence === "object") {
+      if (ownPresence.online === true) anotherTabIsPresent = true;
+      else anotherTabIsPresent = Object.values(ownPresence).some((session) => session && typeof session === "object" && session.online === true);
+    }
+
+    // The last participant closes an empty room immediately instead of leaving an orphan.
+    // The RTDB rule independently confirms both presence and owner-presence are empty.
+    if (!hasAnyOnlinePresence(presence) && oldRoomMeta?.status === "active") {
+      try {
+        const closeResult = await runTransaction(ref(db, `rooms/${oldCode}/meta`), (current) => {
+          if (!current || current.status !== "active") return;
+          return { ...current, status: "closed", closedAt: Date.now() + serverTimeOffset };
+        });
+        roomClosed = closeResult.committed;
+      } catch (error) {
+        console.warn("Last-member room closure was not permitted; the owner-offline timer may still close it.", error);
+      }
+    }
+
+    if (roomClosed) {
+      const cleanup = {};
+      if (oldVisibility === "public") cleanup[`publicRooms/${oldCode}`] = null;
+      cleanup[`memberRooms/${currentUser.uid}/${oldCode}`] = null;
+      try { await update(ref(db), cleanup); }
+      catch (error) { console.warn("Room closed, but its discovery index needs cleanup.", error); }
     }
   } catch (error) {
     membershipRemoved = false;
-    console.warn("Could not check other tab sessions; keeping room membership to avoid disconnecting another tab.", error);
+    console.warn("Could not verify room presence; keeping membership to avoid disconnecting another tab.", error);
   }
+
   if (membershipRemoved && !anotherTabIsPresent) {
     try { await remove(ref(db, `rooms/${oldCode}/participants/${currentUser.uid}`)); }
-    catch (error) { membershipRemoved = false; console.warn("Could not revoke participant record; publish the included database rules.", error); }
+    catch (error) { membershipRemoved = false; console.warn("Could not revoke participant record; check the room rules.", error); }
+    if (oldVisibility === "public" || roomClosed) {
+      try { await remove(ref(db, `memberRooms/${currentUser.uid}/${oldCode}`)); } catch { /* The room may have closed. */ }
+    }
   }
   resetRoomUi();
   if (showToast) {
-    if (anotherTabIsPresent) toast(`Closed this tab. Another tab is still in room ${oldCode}.`);
-    else toast(membershipRemoved ? `Left room ${oldCode}` : `Left locally. Room membership was kept because its status could not be verified.`);
+    if (roomClosed) toast("Everyone has left. This room is now closed.");
+    else if (anotherTabIsPresent) toast(`Closed this tab. Another tab is still in room ${oldCode}.`);
+    else toast(membershipRemoved ? `Left room ${oldCode}` : "Left locally. Room membership was kept because its status could not be verified.");
   }
 }
+
 function renderRoomMeta() {
   if (!activeRoomCode) return;
   $("#roomTitle").textContent = roomMeta?.name || "Watch room";
-  $("#roomCodeDisplay").textContent = activeRoomCode;
+  $("#roomVisibilityLabel").textContent = roomMeta?.visibility === "public" ? "PUBLIC ROOM" : "PRIVATE ROOM";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
   $("#roomRoleValue").textContent = roomIsHost() ? "HOST" : "MEMBER";
+  const accessCard = $("#roomAccessCard");
+  if (accessCard) accessCard.classList.toggle("hidden", !(roomIsHost() && roomMeta?.visibility === "private"));
   updateHostControls();
 }
 
@@ -986,7 +1893,7 @@ function renderChat(messages) {
   });
   box.scrollTop = box.scrollHeight;
 }
-$("#chatForm").addEventListener("submit", async (event) => {
+bind("#chatForm", "submit", async (event) => {
   event.preventDefault();
   if (!activeRoomCode) return toast("Join a room before chatting");
   const textValue = $("#chatInput").value.trim().slice(0, 240);
@@ -1003,38 +1910,63 @@ $("#chatForm").addEventListener("submit", async (event) => {
   } catch (error) { toast(`Message was not sent: ${error.message}`); }
   finally { sendButton.disabled = false; }
 });
-$("#leaveRoomBtn").addEventListener("click", () => leaveRoom());
-$("#copyRoomCodeBtn").addEventListener("click", async () => {
+bind("#leaveRoomBtn", "click", () => leaveRoom());
+bind("#copyRoomCodeBtn", "click", async () => {
   try { await navigator.clipboard.writeText(activeRoomCode || ""); toast("Room code copied"); }
   catch { toast(`Room code: ${activeRoomCode}`); }
 });
 
 // Room modal actions.
+
 let roomModalMode = "create";
-function openRoomModal(mode) {
-  roomModalMode = mode;
-  const create = mode === "create";
-  $("#roomModalTitle").textContent = create ? "Create your room" : "Join your crew";
-  $("#roomModalCopy").textContent = create ? "Give your room a name your friends will recognise." : "Enter the invite code shared by your host (new codes have 8 characters).";
-  $("#roomNameWrap").classList.toggle("hidden", !create);
-  $("#roomCodeWrap").classList.toggle("hidden", create);
-  $("#roomModalSubmit").innerHTML = create ? 'Create room <span>↗</span>' : 'Join room <span>↗</span>';
+function openRoomModal(mode = "create") {
+  roomModalMode = mode === "legacy" ? "legacy" : "create";
+  const legacy = roomModalMode === "legacy";
+  $("#roomModalTitle").textContent = legacy ? "Open an older room" : "Create a room";
+  $("#roomModalCopy").textContent = legacy
+    ? "Room codes are kept only for older watch parties created before the new room directory."
+    : "Choose a public room anyone approved can find, or invite selected approved accounts to a private room.";
+  $("#roomNameWrap").classList.toggle("hidden", legacy);
+  $("#roomNameInput").required = !legacy;
+  $("#roomCodeInput").required = legacy;
+  $("#roomVisibilityWrap").classList.toggle("hidden", legacy);
+  $("#privateInviteWrap").classList.toggle("hidden", legacy || $("#roomVisibilitySelect").value !== "private");
+  $("#roomCodeWrap").classList.toggle("hidden", !legacy);
+  $("#roomModalSubmit").textContent = legacy ? "Open room" : "Create room";
   setMessage("#roomModalMessage", "");
   $("#roomModal").classList.remove("hidden");
-  setTimeout(() => (create ? $("#roomNameInput") : $("#roomCodeInput")).focus(), 20);
+  setTimeout(() => (legacy ? $("#roomCodeInput") : $("#roomNameInput")).focus(), 20);
 }
 function closeRoomModal() { $("#roomModal").classList.add("hidden"); }
-$("#createRoomBtn").addEventListener("click", () => openRoomModal("create"));
-$("#joinRoomBtn").addEventListener("click", () => openRoomModal("join"));
-$("#roomJoinInline").addEventListener("click", () => openRoomModal("join"));
+bind("#createRoomBtn", "click", () => openRoomModal("create"));
+bind("#joinRoomBtn", "click", () => navigateAppView("explore"));
+bind("#roomJoinInline", "click", () => navigateAppView("explore"));
+bind("#roomVisibilitySelect", "change", () => {
+  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private");
+});
+bind("#roomAccessForm", "submit", async (event) => {
+  event.preventDefault();
+  const select = $("#roomAccessMemberSelect");
+  const button = $("#roomAccessForm button[type=submit]");
+  setBusy(button, true, "Inviting…");
+  try {
+    await addPrivateRoomMember(select.value);
+    select.value = "";
+    toast("Approved account invited to this private room.");
+  } catch (error) { toast(error.message || "Could not invite this account."); }
+  finally { setBusy(button, false); }
+});
 $$("[data-close-modal]").forEach((button) => button.addEventListener("click", closeRoomModal));
-$("#roomModal").addEventListener("click", (event) => { if (event.target === $("#roomModal")) closeRoomModal(); });
-$("#roomModalForm").addEventListener("submit", async (event) => {
+bind("#roomModal", "click", (event) => { if (event.target === $("#roomModal")) closeRoomModal(); });
+bind("#roomModalForm", "submit", async (event) => {
   event.preventDefault();
   const button = $("#roomModalSubmit"); setBusy(button, true);
   try {
-    if (roomModalMode === "create") await createRoom($("#roomNameInput").value.trim());
-    else await joinRoom($("#roomCodeInput").value.trim());
+    if (roomModalMode === "legacy") await joinRoom($("#roomCodeInput").value.trim().toUpperCase());
+    else {
+      const invited = $$("#privateInvitePicker input[type=checkbox]:checked").map((input) => input.value);
+      await createRoom($("#roomNameInput").value.trim(), $("#roomVisibilitySelect").value, invited);
+    }
     closeRoomModal();
   } catch (error) { setMessage("#roomModalMessage", error.message || "Room action failed.", "error"); }
   finally { setBusy(button, false); }
@@ -1049,8 +1981,8 @@ function scrollToSection(id) {
   $$(".category-chip").forEach((item) => item.classList.toggle("active", item.dataset.scrollTarget === id));
 }
 $$('[data-scroll-target]').forEach((button) => button.addEventListener("click", () => scrollToSection(button.dataset.scrollTarget)));
-$("#mobileCreateRoomBtn").addEventListener("click", () => openRoomModal("create"));
-$("#mobileProfileBtn").addEventListener("click", openAccountSheet);
+bind("#mobileCreateRoomBtn", "click", () => openRoomModal("create"));
+
 function openPlayerSettings() {
   settingsReturnFocus = document.activeElement;
   $("#settingsHostHint").textContent = roomIsHost() ? "You control playback for everyone in this room." : "The room host controls play, pause and seeking.";
@@ -1080,10 +2012,10 @@ function closeAccountSheet() {
   accountReturnFocus?.focus?.();
   accountReturnFocus = null;
 }
-$("#playerSettingsBtn").addEventListener("click", openPlayerSettings);
-$("#closePlayerSettingsBtn").addEventListener("click", closePlayerSettings);
-$("#playerSettingsSheet").addEventListener("click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
-$("#playerFullscreenBtn").addEventListener("click", async () => {
+bind("#playerSettingsBtn", "click", openPlayerSettings);
+bind("#closePlayerSettingsBtn", "click", closePlayerSettings);
+bind("#playerSettingsSheet", "click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
+bind("#playerFullscreenBtn", "click", async () => {
   const playerCard = $("#playerCard");
   try {
     if (document.fullscreenElement) {
@@ -1109,24 +2041,88 @@ document.addEventListener("fullscreenchange", () => {
   button.textContent = active ? "⤢" : "⛶";
   button.title = active ? "Exit fullscreen" : "Fullscreen landscape player";
   button.setAttribute("aria-label", button.title);
+  resizeYouTubePlayer();
   if (!active) {
     try { screen.orientation?.unlock?.(); } catch { /* optional API */ }
   }
 });
-$("#closeAccountSheetBtn").addEventListener("click", closeAccountSheet);
-$("#accountSheet").addEventListener("click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
-$("#accountCopyUidBtn").addEventListener("click", async () => {
+window.addEventListener("resize", resizeYouTubePlayer, { passive: true });
+bind("#closeAccountSheetBtn", "click", closeAccountSheet);
+bind("#accountSheet", "click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
+bind("#accountCopyUidBtn", "click", async () => {
   const uid = currentUser?.uid || "";
   if (!uid) return;
   try { await navigator.clipboard.writeText(uid); toast("Firebase UID copied"); }
   catch { toast(`UID: ${uid}`); }
 });
-$("#accountSignOutBtn").addEventListener("click", async () => { closeAccountSheet(); await handleSignOut(); });
+bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await handleSignOut(); });
 
+
+// Keep approval requests visible without adding a separate notification service.
+function updateOwnerApprovalBadge(count) {
+  for (const button of [$("#adminNavButton"), $("#adminMoreLink")]) {
+    if (!button) continue;
+    let badge = button.querySelector(".owner-approval-count");
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "owner-approval-count";
+        button.append(badge);
+      }
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.setAttribute("aria-label", `${count} pending approval request${count === 1 ? "" : "s"}`);
+      badge.hidden = false;
+    } else if (badge) badge.remove();
+  }
+}
 
 // Owner-only global allowlist management. New users register first, then share their UID.
 async function listenOwnerMembers() {
   if (!isOwner) return;
+  if (ownerRequestsUnsub) ownerRequestsUnsub();
+  ownerPendingApprovalIds = new Set();
+  ownerApprovalInitialised = false;
+  ownerRequestsUnsub = onValue(ref(db, "approvalRequests"), (snapshot) => {
+    const requests = snapshot.val() || {};
+    const list = $("#approvalRequestList");
+    if (!list) return;
+    list.replaceChildren();
+    const pending = Object.entries(requests).filter(([, request]) => request?.status === "pending");
+    const pendingIds = new Set(pending.map(([uid]) => uid));
+    const newlyPending = ownerApprovalInitialised ? pending.filter(([uid]) => !ownerPendingApprovalIds.has(uid)) : [];
+    ownerPendingApprovalIds = pendingIds;
+    ownerApprovalInitialised = true;
+    updateOwnerApprovalBadge(pending.length);
+    if (newlyPending.length) {
+      const latestRequest = newlyPending[newlyPending.length - 1][1];
+      const requester = boundedText(latestRequest?.displayName, 32, "A new member");
+      toast(`${requester} requested SyncTube access.`);
+    }
+    if (!pending.length) { const empty=document.createElement("p"); empty.className="muted"; empty.textContent="No pending approval requests."; list.append(empty); return; }
+    pending.forEach(([uid, request]) => {
+      const row=document.createElement("div"); row.className="member-item approval-request";
+      const identity=document.createElement("div"); identity.className="approval-identity";
+      const name=document.createElement("strong"); name.textContent=request.displayName || "New member";
+      const email=document.createElement("small"); email.textContent=request.email || uid.slice(0,10);
+      identity.append(name,email);
+      const actions=document.createElement("div"); actions.className="approval-actions";
+      for (const [label, status] of [["Approve","approved"],["Decline","rejected"]]) {
+        const button=document.createElement("button"); button.type="button"; button.className=status==="approved"?"btn btn-primary btn-small":"btn btn-outline btn-small"; button.textContent=label;
+        button.addEventListener("click", async () => {
+          button.disabled=true;
+          try {
+            if (status === "approved") {
+              await set(ref(db, `members/${uid}`), {active:true,role:"member",displayName:boundedText(request.displayName,32,"Member"),addedBy:currentUser.uid,createdAt:serverTimestamp()});
+            }
+            await update(ref(db, `approvalRequests/${uid}`), {status, reviewedAt:serverTimestamp(), reviewedBy:currentUser.uid});
+            toast(status==="approved"?"Account approved.":"Request declined.");
+          } catch(error) { setMessage("#ownerMessage", `Could not update request: ${error.message}`, "error"); button.disabled=false; }
+        });
+        actions.append(button);
+      }
+      row.append(identity,actions); list.append(row);
+    });
+  }, (error) => setMessage("#ownerMessage", `Approval inbox error: ${error.message}`, "error"));
   if (ownerMembersUnsub) ownerMembersUnsub();
   ownerMembersUnsub = onValue(ref(db, "members"), (snapshot) => {
     const members = snapshot.val() || {};
@@ -1139,7 +2135,7 @@ async function listenOwnerMembers() {
     });
   }, (error) => setMessage("#ownerMessage", `Member list error: ${error.message}`, "error"));
 }
-$("#addMemberForm").addEventListener("submit", async (event) => {
+bind("#addMemberForm", "submit", async (event) => {
   event.preventDefault();
   if (!isOwner) return;
   const uid = $("#memberUidInput").value.trim();
@@ -1161,7 +2157,7 @@ window.addEventListener("beforeinstallprompt", (event) => {
   deferredInstallPrompt = event;
   $("#installAppBtn").classList.remove("hidden");
 });
-$("#installAppBtn").addEventListener("click", async () => {
+bind("#installAppBtn", "click", async () => {
   if (!deferredInstallPrompt) return toast("Open the browser menu and choose Install app or Add to Home screen");
   deferredInstallPrompt.prompt();
   await deferredInstallPrompt.userChoice;

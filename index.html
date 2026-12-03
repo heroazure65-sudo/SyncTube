@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="origin">
   <meta name="theme-color" content="#0b0b12">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="SyncTube — private, synchronized YouTube watch rooms with shared playlists and room chat.">
@@ -54,8 +55,12 @@
       <div class="pending-icon">⌁</div>
       <div class="gate-eyebrow">ACCOUNT CREATED</div>
       <h1>You're on<br><span>the guest list.</span></h1>
-      <p class="gate-copy">This account is waiting for approval. Send your Firebase UID to the SyncTube owner so they can add you to the private member list.</p>
-      <div class="uid-box"><span id="pendingUid">Loading UID…</span><button id="copyUidBtn" class="icon-btn" title="Copy user ID" aria-label="Copy user ID">▣</button></div>
+      <p class="gate-copy">Choose the name your friends will see and send an approval request to the SyncTube owner.</p>
+      <form id="pendingProfileForm" class="auth-form">
+        <label class="field-wrap">Your display name<input id="pendingDisplayNameInput" type="text" maxlength="32" autocomplete="nickname" required placeholder="What should friends call you?"></label>
+        <button class="btn btn-primary btn-wide" id="savePendingProfileBtn" type="submit">Save display name</button>
+      </form>
+      <div class="approval-status" id="approvalStatus" role="status">Approval has not been requested yet.</div><button class="btn btn-outline btn-wide" id="requestApprovalBtn" type="button">Request account approval</button>
       <p id="pendingMessage" class="form-message" role="status">Once approved, sign in again to enter.</p>
       <button id="pendingSignOut" class="btn btn-quiet btn-wide">Sign out</button>
     </div>
@@ -67,15 +72,21 @@
         <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandGradient2" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ad83ff"/><stop offset="1" stop-color="#52e6ed"/></linearGradient></defs><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="url(#brandGradient2)" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="url(#brandGradient2)"/></svg></span>
         <span class="brand-word">sync<span>tube</span></span>
       </a>
-      <div class="side-label">ROOM PLAYLIST</div>
-      <nav class="side-nav" aria-label="Playlist tools">
-        <button id="scrollQueueBtn" class="nav-item selected"><span class="nav-icon">♫</span> Playlist queue <span class="nav-arrow">›</span></button>
+      <div class="side-label">WORKSPACE</div>
+      <nav class="side-nav app-primary-nav" aria-label="Main navigation">
+        <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon">⌂</span> Home</button>
+        <button class="nav-item" type="button" data-app-view="explore"><span class="nav-icon">⌕</span> Explore</button>
+        <button class="nav-item" type="button" data-app-view="rooms"><span class="nav-icon">▣</span> My rooms</button>
+        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▶</span> Watch</button>
+        <button class="nav-item" type="button" data-app-view="library"><span class="nav-icon">♫</span> Library & queue</button>
+        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Room chat</button>
+        <button class="nav-item" type="button" data-app-view="members"><span class="nav-icon">♙</span> Members</button>
+        <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile & settings</button>
       </nav>
       <div class="side-divider"></div>
       <div class="side-label">WATCH PARTY</div>
       <div class="side-action-list">
         <button id="createRoomBtn" class="side-action"><span class="side-action-icon">＋</span><span><strong>Create a room</strong><small>Start a watch party</small></span></button>
-        <button id="joinRoomBtn" class="side-action"><span class="side-action-icon">↗</span><span><strong>Join a room</strong><small>Enter an invite code</small></span></button>
       </div>
       <div class="sidebar-bottom">
         <div class="mini-status"><span class="live-dot"></span><span>Sync services ready</span></div>
@@ -88,7 +99,7 @@
         <div class="mobile-brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#a98aff" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#6ee7f0"/></svg></span><span class="brand-word">sync<span>tube</span></span></div>
         <form id="playlistForm" class="search-bar playlist-bar">
           <span class="search-icon">↗</span>
-          <input id="playlistInput" type="url" maxlength="500" placeholder="Add a YouTube playlist or video to the room…" aria-label="YouTube playlist or video URL for the shared room" autocomplete="off" required>
+          <input id="playlistInput" type="url" maxlength="500" placeholder="Add a YouTube or Instagram link to the room…" aria-label="YouTube or Instagram URL for the shared room" autocomplete="off" required>
           <kbd>LINK</kbd>
           <button type="submit" aria-label="Load into shared room">Load</button>
         </form>
@@ -97,13 +108,6 @@
           <div class="top-avatar" id="topAvatar">S</div><button id="topSignOutBtn" class="icon-btn top-signout" aria-label="Sign out" title="Sign out">↪</button>
         </div>
       </header>
-
-      <nav class="mobile-categories" aria-label="Quick sections">
-        <button class="category-chip active" type="button" data-scroll-target="top">For you</button>
-        <button class="category-chip" type="button" data-scroll-target="playerCard">Now playing</button>
-        <button class="category-chip" type="button" data-scroll-target="queuePanel">Playlist</button>
-        <button class="category-chip" type="button" data-scroll-target="roomPanel">Room & chat</button>
-      </nav>
 
       <div class="workspace">
         <section class="discover-column">
@@ -137,6 +141,7 @@
             <div class="player-card-head"><div><span class="eyebrow">NOW WATCHING</span><h2>Shared screen</h2></div><div class="player-head-actions"><button id="playerSettingsBtn" class="player-tool-btn" type="button" aria-label="Player settings" title="Player settings">⚙</button><button id="playerFullscreenBtn" class="player-tool-btn" type="button" aria-label="Fullscreen player" title="Fullscreen">⛶</button><span id="playerStateBadge" class="state-badge"><span></span> READY</span></div></div>
             <div class="player-frame" id="playerFrame">
               <div id="player"></div>
+              <div id="instagramPlayer" class="instagram-player hidden" aria-live="polite"></div>
               <div id="playerEmpty" class="player-empty"><div class="player-empty-art"><div class="orbit-ring ring-a"></div><div class="orbit-ring ring-b"></div><div class="play-glyph">▶</div></div><strong>Join a room to get started</strong><span>The host starts one shared playlist for everyone.</span></div>
               <div id="memberStartOverlay" class="member-start-overlay hidden"><strong>Ready to watch together?</strong><span>Your browser may need one tap to start the shared stream.</span><button id="enablePlaybackBtn" class="btn btn-primary btn-small" type="button">Start synced playback</button></div>
             </div>
@@ -154,26 +159,31 @@
 
           <section class="room-card" id="roomPanel">
             <div class="room-card-head"><div><span class="eyebrow">YOUR WATCH PARTY</span><h2 id="roomTitle">No room active</h2></div><span id="roomStatus" class="room-status"><i></i> OFFLINE</span></div>
-            <div class="room-empty" id="roomEmpty"><p>Create or join a private room. The host chooses what plays; everyone else follows along.</p><div class="room-empty-actions"><button id="roomJoinInline" class="btn btn-outline btn-small" type="button">Join with code</button></div></div>
+            <div class="room-empty" id="roomEmpty"><p>Create a room or browse public watch parties. Private rooms appear here after an owner invites your approved account.</p><div class="room-empty-actions"><button id="roomJoinInline" class="btn btn-outline btn-small" type="button">Browse rooms</button></div></div>
             <div id="roomActive" class="hidden">
-              <div class="room-code-row"><div><span class="eyebrow">ROOM INVITE CODE</span><strong id="roomCodeDisplay">------</strong></div><button id="copyRoomCodeBtn" class="btn btn-outline btn-small">Copy code</button></div>
+              <div class="room-code-row"><div><span class="eyebrow">ROOM ACCESS</span><strong id="roomVisibilityLabel">PUBLIC ROOM</strong></div><span class="room-access-hint">No room codes needed</span></div>
               <div class="room-metrics"><div><strong id="onlineCount">1</strong><span>online now</span></div><div><strong id="memberCount">1</strong><span>room members</span></div><div><strong id="roomRoleValue">—</strong><span>your role</span></div></div>
+              <section id="roomAccessCard" class="room-access-card hidden">
+                <div><span class="eyebrow">PRIVATE ROOM</span><h3>Manage invitations</h3><p>Invite an account that has already been approved for SyncTube.</p></div>
+                <form id="roomAccessForm" class="room-access-form">
+                  <select id="roomAccessMemberSelect" required aria-label="Choose an approved SyncTube member"><option value="">Loading approved accounts…</option></select>
+                  <button class="btn btn-primary btn-small" type="submit">Invite account</button>
+                </form>
+                <div id="roomAccessList" class="room-access-list"></div>
+              </section>
               <div id="roomPeople" class="room-people"></div>
               <div class="chat-box">
                 <div class="chat-head"><strong>Room chat</strong><span>Keep it kind</span></div>
                 <div id="chatMessages" class="chat-messages"><div class="chat-placeholder">Say hello to the room.</div></div>
                 <form id="chatForm" class="chat-form"><input id="chatInput" type="text" maxlength="240" placeholder="Message the room…" autocomplete="off" aria-label="Message the room"><button type="submit" aria-label="Send message">↑</button></form>
               </div>
-              <div class="room-foot"><button id="leaveRoomBtn" class="text-button">Leave room</button><span>Invite-only · Invite code required</span></div>
+              <div class="room-foot"><button id="leaveRoomBtn" class="text-button">Leave room</button><span id="roomFootPrivacy">Room access is active</span></div>
             </div>
           </section>
 
           <section id="ownerPanel" class="owner-card hidden">
             <div class="owner-card-head"><span class="eyebrow">OWNER TOOLS</span><span class="owner-tag">OWNER</span></div>
-            <h3>Manage the guest list</h3><p>Add a member using their Firebase Authentication UID.</p>
-            <form id="addMemberForm" class="add-member-form"><input id="memberUidInput" type="text" maxlength="128" placeholder="Paste member UID" autocomplete="off" required><button class="btn btn-primary btn-small" type="submit">Approve</button></form>
-            <p id="ownerMessage" class="form-message"></p>
-            <div id="memberList" class="member-list"></div>
+            <h3>Account approval requests</h3><p>Review new requests here. Only approved accounts can enter SyncTube.</p><p id="ownerMessage" class="form-message" role="status"></p><div id="approvalRequestList" class="member-list"><p class="muted">Loading requests…</p></div><h3>Approved members</h3><div id="memberList" class="member-list"></div>
           </section>
         </aside>
       </div>
@@ -181,11 +191,11 @@
   </div>
 
   <nav class="mobile-bottom-nav" aria-label="Main navigation">
-    <button class="bottom-nav-item active" type="button" data-scroll-target="top"><span>⌂</span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-scroll-target="queuePanel"><span>♫</span><small>Playlist</small></button>
+    <button class="bottom-nav-item active" type="button" data-app-view="home"><span>⌂</span><small>Home</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="explore"><span>⌕</span><small>New rooms</small></button>
     <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create a room">＋</button>
-    <button class="bottom-nav-item" type="button" data-scroll-target="roomPanel"><span>▣</span><small>Room</small></button>
-    <button class="bottom-nav-item" type="button" id="mobileProfileBtn"><span>●</span><small>You</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="rooms"><span>▣</span><small>My rooms</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="profile"><span>●</span><small>Profile</small></button>
   </nav>
 
   <div id="playerSettingsSheet" class="settings-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="playerSettingsTitle">
@@ -211,9 +221,44 @@
   </div>
 
   <div id="roomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roomModalTitle">
-    <div class="modal-card"><button class="modal-close" data-close-modal aria-label="Close">×</button><span class="eyebrow">PRIVATE WATCH PARTY</span><h2 id="roomModalTitle">Create your room</h2><p id="roomModalCopy">Give your room a name your friends will recognise.</p>
-      <form id="roomModalForm"><label class="field-wrap" id="roomNameWrap">Room name<input id="roomNameInput" type="text" maxlength="40" value="The Watch Lounge" placeholder="Friday night crew"></label><label class="field-wrap hidden" id="roomCodeWrap">Invite code<input id="roomCodeInput" type="text" maxlength="8" autocapitalize="characters" inputmode="text" placeholder="ABCD1234"></label><button id="roomModalSubmit" class="btn btn-primary btn-wide" type="submit">Create room <span>↗</span></button></form><p id="roomModalMessage" class="form-message" role="status"></p>
+    <div class="modal-card room-create-modal">
+      <button class="modal-close" data-close-modal aria-label="Close">×</button>
+      <span class="eyebrow">NEW WATCH PARTY</span>
+      <h2 id="roomModalTitle">Create a room</h2>
+      <p id="roomModalCopy">Choose who can find and join your room.</p>
+      <form id="roomModalForm">
+        <label class="field-wrap" id="roomNameWrap">Room name
+          <input id="roomNameInput" type="text" maxlength="40" value="The Watch Lounge" placeholder="Friday night crew" required>
+        </label>
+        <label class="field-wrap" id="roomVisibilityWrap">Who can join?
+          <select id="roomVisibilitySelect">
+            <option value="public" selected>Public · Discoverable by approved members</option>
+            <option value="private">Private · Only invited accounts</option>
+          </select>
+        </label>
+        <section class="field-wrap hidden" id="privateInviteWrap">
+          <strong>Invite approved accounts</strong>
+          <p class="field-help">Only accounts already approved for SyncTube can be invited. You can add more people later from the room.</p>
+          <div id="privateInvitePicker" class="invite-account-list"><p class="directory-empty">Loading approved accounts…</p></div>
+        </section>
+        <label class="field-wrap hidden" id="roomCodeWrap">Older room code
+          <input id="roomCodeInput" type="text" maxlength="8" autocapitalize="characters" inputmode="text" placeholder="ABCD1234" autocomplete="off">
+        </label>
+        <button id="roomModalSubmit" class="btn btn-primary btn-wide" type="submit">Create room <span>↗</span></button>
+      </form>
+      <p id="roomModalMessage" class="form-message" role="status"></p>
     </div>
+  </div>
+
+  <div id="ownerLeftModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ownerLeftTitle">
+    <section class="modal-card owner-left-card">
+      <span class="eyebrow">ROOM STATUS</span>
+      <h2 id="ownerLeftTitle">The room owner left</h2>
+      <p>The owner has gone offline. This room will close in <strong id="ownerLeftSeconds">10</strong> seconds. Save the current video link before it closes.</p>
+      <a id="ownerLeftMediaLink" class="owner-left-media-link hidden" href="#" target="_blank" rel="noopener noreferrer">Open the last shared video ↗</a>
+      <p id="ownerLeftNoMedia" class="owner-left-no-media">There was no video playing when the owner left.</p>
+      <p id="ownerLeftStatus" class="form-message">Waiting for the owner to return…</p>
+    </section>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

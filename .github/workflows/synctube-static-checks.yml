@@ -1,0 +1,136 @@
+name: SyncTube static checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app.js"
+      - "styles.css"
+      - "firebase-config.js"
+      - "database.rules.json"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "firebase.json"
+      - "tests/**"
+      - ".github/workflows/synctube-static-checks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app.js"
+      - "styles.css"
+      - "firebase-config.js"
+      - "database.rules.json"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - "firebase.json"
+      - "tests/**"
+      - ".github/workflows/synctube-static-checks.yml"
+
+# Keep only the newest validation for a PR/ref. A newer commit cancels stale checks.
+concurrency:
+  group: synctube-static-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check sw.js
+      - name: Check HTML IDs are unique
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from collections import Counter
+
+          class IdParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id" and value:
+                          self.ids.append(value)
+
+          parser = IdParser()
+          with open("index.html", encoding="utf-8") as source:
+              parser.feed(source.read())
+          duplicates = [item for item, count in Counter(parser.ids).items() if count > 1]
+          if duplicates:
+              raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
+          print(f"Checked {len(parser.ids)} unique HTML IDs.")
+          PY
+      - name: Check pending display-name onboarding is wired
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          app = Path("app.js").read_text(encoding="utf-8")
+          for element_id in ("pendingProfileForm", "pendingDisplayNameInput", "savePendingProfileBtn"):
+              assert f'id="{element_id}"' in html, f"Missing onboarding element: {element_id}"
+          assert ('bind("#pendingProfileForm", "submit"' in app or '$("#pendingProfileForm").addEventListener("submit"' in app), "Pending profile form has no submit handler."
+          assert "updateProfile(currentUser, { displayName })" in app, "Display name is not saved to Firebase Authentication."
+          print("Pending display-name form and Firebase Auth update are connected.")
+          PY
+
+      - name: Validate account-based room access rules
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          rules = json.loads(Path("database.rules.json").read_text(encoding="utf-8"))["rules"]
+          room = rules["rooms"]["$roomCode"]
+          checks = {
+              "public directory requires active membership": "active" in rules["publicRooms"][".read"],
+              "member directory requires active membership": "active" in rules["memberDirectory"][".read"],
+              "private room participant join checks invitation": "access" in room["participants"]["$uid"][".write"],
+              "private room invitation list is owner-scoped": "meta" in room["access"][".read"],
+              "owner-offline marker uses presence check": "ownerPresence" in room["meta"][".write"],
+              "last-member closure uses empty presence": "presence" in room["meta"][".write"],
+              "Instagram embed state remains valid": "embedded" in room["playback"]["state"][".validate"],
+              "presence rules use the correct room variable": "$roomId" not in json.dumps(room)
+          }
+          for label, ok in checks.items():
+              if not ok:
+                  raise SystemExit("Failed rule check: " + label)
+          print(f"Validated {len(checks)} room-access rule invariants.")
+          PY
+      - name: Set up Java for the Realtime Database emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Firebase emulator test tools
+        run: npm install --no-save --legacy-peer-deps firebase-tools firebase @firebase/rules-unit-testing
+      - name: Run Realtime Database security rules tests
+        run: npx firebase emulators:exec --only database --project demo-synctube --config firebase.json "node --test tests/database.rules.test.mjs"
+
+      - name: Validate Firebase presence-session rules
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("database.rules.json", encoding="utf-8") as source:
+              rules = json.load(source)["rules"]
+          presence = rules["rooms"]["$roomCode"]["presence"]["$uid"]
+          assert "$sessionId" in presence, "Presence rules must validate per-tab session children."
+          assert ".validate" not in presence, "Legacy flat presence validation conflicts with per-tab sessions."
+          assert ".validate" in presence["$sessionId"], "Presence session validation is missing."
+          playback_state = rules["rooms"]["$roomCode"]["playback"]["state"][".validate"]
+          assert "embedded" in playback_state, "Playback rules must allow the Instagram embedded state."
+          participants = rules["rooms"]["$roomCode"]["participants"]["$uid"]
+          participant_write = participants[".write"]
+          assert "auth.uid === $uid" in participant_write, "Members must only change their own participant record."
+          assert "!newData.exists()" in participant_write, "Members must be allowed to leave their own room."
+          print("Firebase presence and participant rules match the app's per-tab and leave-room flows.")
+          PY
