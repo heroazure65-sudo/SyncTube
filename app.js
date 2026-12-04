@@ -1318,7 +1318,11 @@ function syncHostPlaybackControls() {
   if (document.activeElement !== seek && duration > 0) seek.value = String(Math.round(Math.min(1, position / duration) * 1000));
   seek.disabled = duration <= 0;
   const state = safePlayerState();
-  $("#hostPlayPauseBtn").textContent = state === window.YT.PlayerState.PLAYING ? "Ⅱ Pause" : "▶ Play";
+  const playing = state === window.YT.PlayerState.PLAYING;
+  const playButton = $("#hostPlayPauseBtn");
+  playButton.textContent = playing ? "Ⅱ" : "▶";
+  playButton.setAttribute("aria-label", playing ? "Pause shared video" : "Play shared video");
+  playButton.title = playing ? "Pause" : "Play";
   let playlistLength = 0;
   try { playlistLength = hasActivePlaylist() ? (ytPlayer.getPlaylist?.() || []).length : 0; } catch { playlistLength = 0; }
   $("#previousVideoBtn").disabled = playlistLength < 2;
