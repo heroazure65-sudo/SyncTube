@@ -1061,8 +1061,21 @@ function updateNowPlaying(video) {
 }
 function hideInstagramEmbed() {
   currentInstagramUrl = "";
+  if (instagramSizingObserver) { instagramSizingObserver.disconnect(); instagramSizingObserver = null; }
   const container = $("#instagramPlayer");
-  if (container) { container.replaceChildren(); container.classList.add("hidden"); }
+  if (container) {
+    container._syncResizeObserver?.disconnect?.();
+    container._syncResizeObserver = null;
+    container.replaceChildren();
+    container.classList.add("hidden");
+    container.style.removeProperty("--instagram-embed-height");
+    container.style.height = "";
+    container.style.minHeight = "";
+    container.style.maxHeight = "";
+  }
+  $("#playerCard")?.classList.remove("is-instagram");
+  const frame = $("#playerFrame");
+  if (frame) { frame.style.height = ""; frame.style.aspectRatio = ""; }
   $("#player").classList.remove("hidden");
   $("#hostPlaybackControls").classList.toggle("hidden", !canHostEditRoom());
 }
@@ -1073,6 +1086,14 @@ function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
   if (!container) return toast("Instagram player container is missing. Reload SyncTube.");
   if (currentInstagramUrl === resource.instagramUrl && container.childElementCount) return;
   currentInstagramUrl = resource.instagramUrl;
+  $("#playerCard")?.classList.add("is-instagram");
+  const playerFrame = $("#playerFrame");
+  if (playerFrame) { playerFrame.style.height = "auto"; playerFrame.style.aspectRatio = "auto"; }
+  if (instagramSizingObserver) { instagramSizingObserver.disconnect(); instagramSizingObserver = null; }
+  container._syncResizeObserver?.disconnect?.();
+  container._syncResizeObserver = null;
+  container.classList.toggle("instagram-reel", ["reel", "reels", "tv"].includes(resource.mediaType));
+  container.classList.toggle("instagram-post", resource.mediaType === "p");
   if (playerReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch { /* player may not be ready to stop */ } }
   $("#player").classList.add("hidden");
   container.classList.remove("hidden");
@@ -1092,8 +1113,58 @@ function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
   $("#playerStateBadge").innerHTML = "<span></span> INSTAGRAM";
   $("#hostPlaybackControls").classList.add("hidden");
   $("#memberStartOverlay").classList.add("hidden");
+  const fitInstagramEmbed = () => {
+    const frameNode = $("#playerFrame");
+    const blockquote = container.querySelector("blockquote.instagram-media");
+    const iframe = container.querySelector("iframe");
+    if (frameNode) {
+      frameNode.style.height = "auto";
+      frameNode.style.aspectRatio = "auto";
+    }
+    container.style.height = "auto";
+    container.style.minHeight = "0";
+    container.style.maxHeight = "none";
+    if (blockquote) {
+      blockquote.style.setProperty("width", "100%", "important");
+      blockquote.style.setProperty("max-width", "540px", "important");
+      blockquote.style.setProperty("min-width", "0", "important");
+      blockquote.style.setProperty("margin", "0 auto", "important");
+    }
+    if (iframe) {
+      iframe.style.setProperty("display", "block", "important");
+      iframe.style.setProperty("width", "100%", "important");
+      iframe.style.setProperty("max-width", "540px", "important");
+      iframe.style.setProperty("min-width", "0", "important");
+      iframe.style.setProperty("margin", "0 auto", "important");
+    }
+    const measured = Math.ceil(iframe?.getBoundingClientRect().height || blockquote?.getBoundingClientRect().height || 0);
+    if (measured > 200) container.style.setProperty("--instagram-embed-height", `${measured}px`);
+    // Watch the generated provider frame itself; use its real dimensions instead of forcing 16:9.
+    if (container._syncResizeObserver) {
+      [container, blockquote, iframe].filter(Boolean).forEach((node) => {
+        if (!node.dataset.syncResizeObserved) {
+          node.dataset.syncResizeObserved = "true";
+          container._syncResizeObserver.observe(node);
+        }
+      });
+    }
+  };
+  const observeInstagramEmbed = () => {
+    fitInstagramEmbed();
+    if ("ResizeObserver" in window) {
+      container._syncResizeObserver = new ResizeObserver(fitInstagramEmbed);
+      container._syncResizeObserver.observe(container);
+      fitInstagramEmbed();
+    }
+    instagramSizingObserver = new MutationObserver(fitInstagramEmbed);
+    instagramSizingObserver.observe(container, { childList: true, subtree: true });
+    window.setTimeout(fitInstagramEmbed, 250);
+    window.setTimeout(fitInstagramEmbed, 900);
+    window.setTimeout(fitInstagramEmbed, 1800);
+  };
   const processEmbeds = () => {
     if (window.instgrm?.Embeds?.process) window.instgrm.Embeds.process();
+    window.setTimeout(observeInstagramEmbed, 80);
   };
   if (window.instgrm?.Embeds?.process) processEmbeds();
   else if (!document.querySelector('script[data-instagram-embed="1"]')) {
