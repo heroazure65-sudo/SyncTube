@@ -1042,7 +1042,7 @@ function createPlayer() {
       onStateChange: onPlayerStateChange,
       onPlaybackRateChange: () => syncPlayerSettingsControls(),
       onPlaybackQualityChange: () => syncPlayerSettingsControls(),
-      onApiChange: () => syncPlayerSettingsControls(),
+      onApiChange: () => applyLocalPlayerPreferences(),
       onError: onPlayerError
     }
   });
