@@ -2405,7 +2405,7 @@ function revealFullscreenControls() {
   document.body.classList.remove("player-controls-idle");
   if (fullscreenControlsTimer) window.clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = window.setTimeout(() => {
-    if (document.body.classList.contains("player-fullscreen-active")) {
+    if (document.body.classList.contains("player-fullscreen-active") && window.matchMedia("(orientation: landscape)").matches) {
       document.body.classList.add("player-controls-idle");
     }
   }, 2600);
@@ -2427,25 +2427,10 @@ bind("#playerFullscreenBtn", "click", async () => {
     leaveCustomPlayerFullscreen();
     return;
   }
+  // CSS immersive mode deliberately avoids Android's five-second native
+  // fullscreen exit notice. Keep controls visible in portrait orientation.
   document.body.classList.add("player-fullscreen-active");
   revealFullscreenControls();
-  // Android browsers only permit a reliable orientation lock while an element
-  // is in native fullscreen. Request it directly inside this tap gesture.
-  const surface = $("#playerCard");
-  try {
-    if (surface?.requestFullscreen && !document.fullscreenElement) {
-      await surface.requestFullscreen({ navigationUI: "hide" });
-    }
-  } catch (error) {
-    console.info("Native fullscreen unavailable; keeping immersive player mode", error);
-  }
-  try {
-    if (screen.orientation?.lock) await screen.orientation.lock("landscape");
-  } catch (error) {
-    // Some browsers/WebViews disallow orientation locking; device auto-rotate
-    // remains available and the player still uses a centred 16:9 surface.
-    console.info("Landscape lock unavailable on this browser", error);
-  }
   resizeYouTubePlayer();
 });
 document.addEventListener("fullscreenchange", () => {
