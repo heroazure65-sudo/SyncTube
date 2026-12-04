@@ -1011,9 +1011,11 @@ function getPlayerFrameSize() {
   const rect = frame.getBoundingClientRect();
   if (rect.width < 200 || rect.height < 200) return null;
   if (document.body.classList.contains("player-fullscreen-active")) {
-    const width = Math.max(window.innerWidth, window.innerHeight * (16 / 9));
-    const height = Math.max(window.innerHeight, window.innerWidth * (9 / 16));
-    return { width: Math.round(width), height: Math.round(height) };
+    const videoSurface = $("#player");
+    const videoRect = videoSurface?.getBoundingClientRect();
+    if (videoRect && videoRect.width >= 200 && videoRect.height >= 120) {
+      return { width: Math.round(videoRect.width), height: Math.round(videoRect.height) };
+    }
   }
   return { width: Math.round(rect.width), height: Math.round(rect.height) };
 }
@@ -2415,6 +2417,7 @@ function leaveCustomPlayerFullscreen() {
   try { screen.orientation?.unlock?.(); } catch { /* optional API */ }
   resizeYouTubePlayer();
 }
+bind("#playerSettingsBtnInline", "click", () => $("#playerSettingsBtn")?.click());
 bind("#playerFullscreenBtn", "click", async () => {
   const active = document.body.classList.contains("player-fullscreen-active");
   if (active) {
