@@ -25,6 +25,7 @@ function bind(selector, eventName, handler, options) {
 const requiredFirebaseValues = [firebaseConfig.apiKey, firebaseConfig.authDomain, firebaseConfig.databaseURL, firebaseConfig.projectId, firebaseConfig.appId];
 const configReady = requiredFirebaseValues.every((value) => typeof value === "string" && value && !value.includes("YOUR_"));
 let app = null, auth = null, db = null, currentUser = null, memberProfile = null;
+let hostPlaybackClaimed = false;
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
@@ -1285,6 +1286,7 @@ function onPlayerStateChange(event) {
     }
     return;
   }
+  hostPlaybackClaimed = true;
   const state = event.data === window.YT.PlayerState.PLAYING ? "playing" : event.data === window.YT.PlayerState.ENDED ? "ended" : event.data === window.YT.PlayerState.PAUSED ? "paused" : null;
   if (state) {
     if (hasActivePlaylist()) refreshCurrentPlaylistPosition();
@@ -1479,9 +1481,13 @@ function setPlaybackSyncStatus(status, error = null) {
 }
 function applyRemotePlayback(playback) {
   if (!activeRoomCode || !playback) return;
+  // The host's player is authoritative on this device. Once it has adopted the
+  // room's initial media, never let an older Firebase snapshot toggle it back.
+  if (roomIsHost() && hostPlaybackClaimed) return;
   if (playback.provider === "instagram") {
     const parsed = parseInstagramLink(playback.instagramUrl);
     if (!parsed) return toast("The room has an invalid Instagram link.");
+    if (roomIsHost()) hostPlaybackClaimed = true;
     currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
     renderInstagramEmbed(parsed.instagramUrl, playback.videoTitle || "Instagram video");
     showQueueMessage("Instagram video shared", "Instagram controls playback inside its official embed. SyncTube shares the post with everyone in the room.");
@@ -1489,6 +1495,7 @@ function applyRemotePlayback(playback) {
     return;
   }
   if (!playerReady || !ytPlayer) return;
+  if (roomIsHost()) hostPlaybackClaimed = true;
   if (currentInstagramUrl) hideInstagramEmbed();
   const nativePlaylistId = safePlaylistId(playback.playlistId || "");
   const remoteQueueIds = splitSafeQueue(playback.queueIds);
@@ -1601,6 +1608,7 @@ function cleanupRoomListeners() {
 }
 function resetRoomUi() {
   clearOwnerOfflineTimer();
+  hostPlaybackClaimed = false;
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null;
   latestParticipants = {}; latestPresence = {};
@@ -1663,6 +1671,7 @@ function handleRoomListenerError(code, error) {
 }
 async function enterRoom(code) {
   cleanupRoomListeners();
+  hostPlaybackClaimed = false;
   sharedPlayback = null;
   latestOwnerPresence = {};
   const base = `rooms/${code}`;
