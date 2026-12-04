@@ -16,7 +16,7 @@
     <path android:fillColor="#392A49" android:pathData="M83,201a7,8 0,1 0,14 0a7,8 0,1 0,-14 0"/>
     <path android:fillColor="#392A49" android:pathData="M123,201a7,8 0,1 0,14 0a7,8 0,1 0,-14 0"/>
     <path android:fillColor="#E887B9" android:pathData="M65,222a12,6 0,1 0,24 0a12,6 0,1 0,-24 0"/>
-    <path android:fillColor="#E887B9" android:pathData="M131,222a12,6 0,1 0,24 0a12,6 0,1 0,-131 0"/>
+    <path android:fillColor="#E887B9" android:pathData="M131,222a12,6 0,1 0,24 0a12,6 0,1 0,-24 0"/>
     <path android:fillColor="#A94E82" android:pathData="M101,233 C105,238 115,238 119,233 C117,246 103,246 101,233z"/>
     <path android:fillColor="#F6C8E4" android:pathData="M88,276 C69,293 71,316 91,320 C107,322 108,300 104,277z"/>
     <path android:fillColor="#F6C8E4" android:pathData="M132,276 C151,293 149,316 129,320 C113,322 112,300 116,277z"/>
