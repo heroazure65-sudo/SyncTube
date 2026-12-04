@@ -16,6 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./motion-sounds.css">
+  <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css">
 </head>
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -154,16 +155,15 @@
               <div id="instagramPlayer" class="instagram-player hidden" aria-live="polite"></div>
               <div id="playerEmpty" class="player-empty"><div class="player-empty-art"><div class="orbit-ring ring-a"></div><div class="orbit-ring ring-b"></div><div class="play-glyph">▶</div></div><strong>Join a room to get started</strong><span>The host starts one shared playlist for everyone.</span></div>
               <div id="memberStartOverlay" class="member-start-overlay hidden"><strong>Ready to watch together?</strong><span>Your browser may need one tap to start the shared stream.</span><button id="enablePlaybackBtn" class="btn btn-primary btn-small" type="button">Start synced playback</button></div>
-              <div id="hostPlaybackControls" class="host-playback-controls hidden" aria-label="Host playback controls">
-                <div class="cinema-transport-row">
-                  <button id="previousVideoBtn" class="cinema-transport-btn" type="button" aria-label="Previous episode" title="Previous episode">‹‹</button>
-                  <button id="hostPlayPauseBtn" class="cinema-play-btn" type="button" aria-label="Play shared video" title="Play">▶</button>
-                  <button id="nextVideoBtn" class="cinema-transport-btn" type="button" aria-label="Next episode" title="Next episode">››</button>
-                </div>
-                <div class="cinema-seek-row">
-                  <span id="currentTimeLabel">0:00</span>
-                  <input id="playbackSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek shared video">
-                  <span id="durationTimeLabel">0:00</span>
+              <div id="hostPlaybackControls" class="host-playback-controls plyr__controls hidden" aria-label="Host playback controls">
+                <div class="plyr-control-strip">
+                  <button id="previousVideoBtn" class="plyr__control" type="button" aria-label="Previous episode" title="Previous episode"><span class="plyr-icon">↶</span></button>
+                  <button id="hostPlayPauseBtn" class="plyr__control plyr-play-toggle" type="button" aria-label="Play shared video" title="Play"><span class="plyr-icon">▶</span></button>
+                  <button id="nextVideoBtn" class="plyr__control" type="button" aria-label="Next episode" title="Next episode"><span class="plyr-icon">↷</span></button>
+                  <span class="plyr-time-current" id="currentTimeLabel">0:00</span>
+                  <input id="playbackSeek" class="plyr__progress__input" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek shared video">
+                  <span class="plyr-time-duration" id="durationTimeLabel">0:00</span>
+                  <button id="playerSettingsBtnInline" class="plyr__control" type="button" aria-label="Player settings" title="Player settings">⚙</button>
                 </div>
               </div>
             </div>
