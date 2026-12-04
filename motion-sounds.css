@@ -846,3 +846,44 @@ body.player-controls-idle #playerCard .player-frame::after {
 @media (prefers-reduced-motion:reduce) {
   body.player-fullscreen-active #playerCard .host-playback-controls { transition:none; }
 }
+
+
+/* SyncTube player controls use the open-source Plyr control skin (Plyr 3.8.5). */
+:root { --plyr-color-main: #a78bfa; --plyr-video-control-color: #fff; --plyr-video-control-color-hover: #fff; --plyr-video-background: #000; }
+#playerFrame { background:#000; overflow:hidden; }
+#playerFrame .host-playback-controls.plyr__controls {
+  display:block; width:100%; padding:clamp(12px,2.4vw,22px) clamp(14px,3vw,28px) max(14px,env(safe-area-inset-bottom));
+  background:linear-gradient(0deg,rgba(0,0,0,.9),rgba(0,0,0,.28) 78%,transparent);
+  border:0; border-radius:0; box-shadow:none;
+}
+#playerFrame .plyr-control-strip { display:flex; align-items:center; gap:clamp(8px,1.5vw,18px); width:100%; }
+#playerFrame .plyr__control {
+  display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
+  min-width:40px; min-height:40px; padding:8px; border:0; border-radius:8px;
+  background:transparent; color:#fff; font-size:19px; cursor:pointer;
+}
+#playerFrame .plyr__control:hover { background:rgba(255,255,255,.14); }
+#playerFrame .plyr-play-toggle { width:44px; height:44px; border-radius:50%; background:#fff; color:#111; font-size:17px; }
+#playerFrame .plyr-play-toggle:hover { background:#e9e5f4; color:#111; }
+#playerFrame .plyr-icon { line-height:1; }
+#playerFrame .plyr-time-current, #playerFrame .plyr-time-duration { color:#fff; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#playerFrame #playbackSeek {
+  appearance:none; -webkit-appearance:none; flex:1 1 auto; min-width:40px; height:4px; margin:0;
+  border:0; border-radius:999px; background:linear-gradient(90deg,var(--plyr-color-main),rgba(255,255,255,.38));
+  accent-color:var(--plyr-color-main); cursor:pointer;
+}
+#playerFrame #playbackSeek::-webkit-slider-thumb { appearance:none; width:13px; height:13px; border-radius:50%; background:#fff; box-shadow:0 1px 5px #0008; }
+#playerFrame #playbackSeek::-moz-range-thumb { width:13px; height:13px; border:0; border-radius:50%; background:#fff; }
+body.player-fullscreen-active { background:#000 !important; overflow:hidden !important; }
+body.player-fullscreen-active #playerCard { position:fixed!important; inset:0!important; z-index:10000!important; width:100vw!important; height:100dvh!important; margin:0!important; padding:0!important; border:0!important; border-radius:0!important; background:#000!important; overflow:hidden!important; }
+body.player-fullscreen-active #playerCard .player-card-head { position:absolute!important; inset:0 0 auto!important; z-index:12!important; background:linear-gradient(#0009,transparent)!important; padding:calc(env(safe-area-inset-top) + 8px) 14px 24px!important; }
+body.player-fullscreen-active #playerCard .player-card-title, body.player-fullscreen-active #playerCard #playerSyncBadge, body.player-fullscreen-active #playerCard #playerStateBadge { display:none!important; }
+body.player-fullscreen-active #playerCard .player-frame { position:absolute!important; inset:0!important; width:100vw!important; height:100dvh!important; min-height:0!important; max-height:none!important; aspect-ratio:auto!important; border:0!important; border-radius:0!important; background:#000!important; overflow:hidden!important; display:grid!important; place-items:center!important; }
+body.player-fullscreen-active #playerCard #player { width:min(100vw,177.78dvh)!important; height:min(100dvh,56.25vw)!important; position:relative!important; inset:auto!important; }
+body.player-fullscreen-active #playerCard #player iframe { width:100%!important; height:100%!important; border:0!important; }
+body.player-fullscreen-active #playerCard .host-playback-controls { position:absolute!important; z-index:15!important; inset:auto 0 0!important; }
+body.player-fullscreen-active #playerCard .now-playing, body.player-fullscreen-active #playerCard .watch-actions, body.player-fullscreen-active #playerCard #hostNotice, body.player-fullscreen-active #playerCard #playbackSyncNotice { display:none!important; }
+body.player-controls-idle #playerCard .player-card-head, body.player-controls-idle #playerCard .host-playback-controls { opacity:0!important; pointer-events:none!important; transition:opacity .2s ease; }
+@media (orientation:landscape) {
+ body.player-fullscreen-active #playerCard #player { width:min(100vw,177.78dvh)!important; height:min(100dvh,56.25vw)!important; }
+}
