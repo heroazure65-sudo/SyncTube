@@ -143,7 +143,7 @@ final class CherryTreeRenderer implements GLSurfaceView.Renderer {
             V q0=c.add(u.mul((float)Math.cos(t0)*rb)).add(v.mul((float)Math.sin(t0)*rb));
             V q1=c.add(u.mul((float)Math.cos(t1)*rb)).add(v.mul((float)Math.sin(t1)*rb));
             float bark=0.19f + 0.045f*(float)Math.sin(i*13+seed);
-            b.quad(p0,p1,q1,q0,u.mul((float)Math.cos((t0+t1)*0.5f)).add(v.mul((float)Math.sin((t0+t1)*0.5f))),
+            b.quad(p0,q0,q1,p1,u.mul((float)Math.cos((t0+t1)*0.5f)).add(v.mul((float)Math.sin((t0+t1)*0.5f))),
                     bark*1.22f,bark*0.88f,bark*0.68f);
         }
     }
