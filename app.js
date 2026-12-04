@@ -54,6 +54,7 @@ let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt =
 let roomActionBusy = false, lastChatSentAt = 0;
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
+let pendingVideoRating = 0, currentVideoRating = 0, currentVideoRatingKey = "";
 
 function toast(message) {
   const node = $("#toast");
@@ -2313,6 +2314,63 @@ bind("#watchQueueBtn", "click", () => {
   if (episodes) episodes.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 bind("#watchRoomBtn", "click", () => navigateAppView("rooms"));
+function getCurrentVideoRatingKey() {
+  if (currentInstagramUrl) return `instagram:${currentInstagramUrl}`;
+  if (currentVideoId) return `youtube:${currentVideoId}`;
+  if (currentPlaylistId) return `youtube-playlist:${currentPlaylistId}`;
+  return "";
+}
+function renderVideoRating(value) {
+  currentVideoRating = Math.max(0, Math.min(5, Math.round(Number(value) || 0)));
+  const stars = $("#videoRatingStars");
+  if (!stars) return;
+  stars.querySelectorAll("button[data-rating]").forEach((button) => {
+    const rating = Number(button.dataset.rating);
+    const selected = rating <= currentVideoRating;
+    button.textContent = selected ? "★" : "☆";
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(rating === currentVideoRating));
+  });
+  $("#videoRatingLabel").textContent = currentVideoRating
+    ? `${currentVideoRating} out of 5 stars`
+    : "Tap a star to rate.";
+  $("#saveVideoRatingBtn").disabled = currentVideoRating < 1;
+}
+function openVideoRatingSheet() {
+  const key = getCurrentVideoRatingKey();
+  if (!key) return toast("Load a video before rating it.");
+  currentVideoRatingKey = key;
+  pendingVideoRating = 0;
+  let saved = 0;
+  try { saved = Number(localStorage.getItem(`synctube-rating:${encodeURIComponent(key)}`) || 0); } catch {}
+  renderVideoRating(saved);
+  $("#videoRatingMediaTitle").textContent = currentVideoMeta?.title || (currentInstagramUrl ? "Instagram post" : "Shared video");
+  $("#videoRatingSheet").classList.remove("hidden");
+  document.body.classList.add("sheet-open");
+  $("#closeVideoRatingBtn").focus();
+}
+function closeVideoRatingSheet() {
+  $("#videoRatingSheet").classList.add("hidden");
+  if ($("#playerSettingsSheet").classList.contains("hidden") && $("#accountSheet").classList.contains("hidden")) document.body.classList.remove("sheet-open");
+}
+bind("#rateCurrentVideoBtn", "click", openVideoRatingSheet);
+bind("#closeVideoRatingBtn", "click", closeVideoRatingSheet);
+bind("#videoRatingSheet", "click", (event) => { if (event.target === $("#videoRatingSheet")) closeVideoRatingSheet(); });
+$("#videoRatingStars")?.querySelectorAll("button[data-rating]").forEach((button) => {
+  button.addEventListener("click", () => {
+    pendingVideoRating = Number(button.dataset.rating);
+    renderVideoRating(pendingVideoRating);
+  });
+});
+bind("#saveVideoRatingBtn", "click", () => {
+  if (!currentVideoRatingKey || pendingVideoRating < 1) return;
+  try {
+    localStorage.setItem(`synctube-rating:${encodeURIComponent(currentVideoRatingKey)}`, String(pendingVideoRating));
+    toast("Your rating was saved on this device.");
+    closeVideoRatingSheet();
+  } catch { toast("This browser could not save your rating."); }
+});
+
 bind("#shareCurrentVideoBtn", "click", async () => {
   const url = currentInstagramUrl || (currentPlaylistId
     ? `https://www.youtube.com/playlist?list=${encodeURIComponent(currentPlaylistId)}`
@@ -2497,7 +2555,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 showQueueMessage("No shared playlist yet", "Create or join a room. The host can load a playlist or add videos to the room.");
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    closeRoomModal(); closePlayerSettings(); closeAccountSheet();
+    closeRoomModal(); closePlayerSettings(); closeVideoRatingSheet(); closeAccountSheet();
   }
   const activeSheet = !$("#playerSettingsSheet").classList.contains("hidden") ? $("#playerSettingsSheet") : !$("#accountSheet").classList.contains("hidden") ? $("#accountSheet") : null;
   if (event.key === "Tab" && activeSheet) {
