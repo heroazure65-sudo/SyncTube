@@ -2430,7 +2430,6 @@ bind("#playerFullscreenBtn", "click", async () => {
 });
 bind("#playerFrame", "click", (event) => {
   if (!document.body.classList.contains("player-fullscreen-active")) return;
-  if (event.target.closest("button, input")) return;
   revealFullscreenControls();
 });
 document.addEventListener("keydown", (event) => {
