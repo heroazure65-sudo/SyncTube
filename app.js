@@ -2340,10 +2340,10 @@ function openVideoRatingSheet() {
   const key = getCurrentVideoRatingKey();
   if (!key) return toast("Load a video before rating it.");
   currentVideoRatingKey = key;
-  pendingVideoRating = 0;
   let saved = 0;
   try { saved = Number(localStorage.getItem(`synctube-rating:${encodeURIComponent(key)}`) || 0); } catch {}
-  renderVideoRating(saved);
+  pendingVideoRating = Math.max(0, Math.min(5, Math.round(saved)));
+  renderVideoRating(pendingVideoRating);
   $("#videoRatingMediaTitle").textContent = currentVideoMeta?.title || (currentInstagramUrl ? "Instagram post" : "Shared video");
   $("#videoRatingSheet").classList.remove("hidden");
   document.body.classList.add("sheet-open");
