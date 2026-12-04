@@ -96,8 +96,8 @@ final class CherryTreeRenderer implements GLSurfaceView.Renderer {
         treeMesh = tree.toMesh();
 
         Builder ground = new Builder();
-        ground.quad(new V(-12f,-1.07f,-8f), new V(12f,-1.07f,-8f),
-                new V(12f,-1.07f,8f), new V(-12f,-1.07f,8f),
+        ground.quad(new V(-12f,-1.07f,-8f), new V(-12f,-1.07f,8f),
+                new V(12f,-1.07f,8f), new V(12f,-1.07f,-8f),
                 new V(0f,1f,0f), 0.53f,0.66f,0.69f);
         groundMesh = ground.toMesh();
 
@@ -169,7 +169,7 @@ final class CherryTreeRenderer implements GLSurfaceView.Renderer {
                 float t0=(float)(2*Math.PI*x/segments), t1=(float)(2*Math.PI*(x+1)/segments);
                 V a=point(c,r,p0,t0), d=point(c,r,p0,t1), e=point(c,r,p1,t1), f=point(c,r,p1,t0);
                 V n=a.sub(c).norm().add(d.sub(c).norm()).add(e.sub(c).norm()).norm();
-                b.quad(a,d,e,f,n,red,green,blue);
+                b.quad(a,f,e,d,n,red,green,blue);
             }
         }
     }
