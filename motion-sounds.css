@@ -785,3 +785,64 @@ body { background:
 #saveVideoRatingBtn:disabled { opacity:.45; }
 :root[data-theme="light"] .video-rating-stars button { background:#f7f5f9; color:#80798b; }
 :root[data-theme="light"] .video-rating-stars button.selected { color:#9a6a13; border-color:#e8d49f; background:#fff7e4; }
+
+
+/* Immersive player: custom in-page fullscreen, no browser fullscreen prompt. */
+body.player-fullscreen-active { overflow:hidden !important; background:#000 !important; }
+body.player-fullscreen-active #playerCard {
+  position:fixed !important; inset:0 !important; z-index:10000 !important;
+  display:block !important; width:100vw !important; height:100vh !important; height:100dvh !important;
+  margin:0 !important; padding:0 !important; overflow:hidden !important;
+  border:0 !important; border-radius:0 !important; background:#000 !important; box-shadow:none !important;
+}
+body.player-fullscreen-active #playerCard .player-card-head {
+  position:absolute; z-index:12; top:0; left:0; right:0;
+  min-height:64px; padding: max(10px,env(safe-area-inset-top)) 18px 10px;
+  background:linear-gradient(180deg,rgba(0,0,0,.72),transparent);
+}
+body.player-fullscreen-active #playerCard .player-card-title,
+body.player-fullscreen-active #playerCard #playerSyncBadge,
+body.player-fullscreen-active #playerCard #playerStateBadge { display:none !important; }
+body.player-fullscreen-active #playerCard .player-head-actions { margin-left:auto; }
+body.player-fullscreen-active #playerCard .player-frame {
+  position:absolute !important; inset:0 !important; width:100vw !important; height:100vh !important; height:100dvh !important;
+  min-height:0 !important; max-height:none !important; aspect-ratio:auto !important;
+  border:0 !important; border-radius:0 !important; overflow:hidden !important; background:#000 !important;
+}
+body.player-fullscreen-active #playerCard .player-frame > iframe,
+body.player-fullscreen-active #playerCard .player-frame > #player {
+  position:absolute !important; top:50% !important; left:50% !important;
+  width:max(100vw,177.78vh) !important; height:max(100vh,56.25vw) !important;
+  max-width:none !important; max-height:none !important; min-width:0 !important; min-height:0 !important;
+  transform:translate(-50%,-50%) !important; border:0 !important;
+}
+body.player-fullscreen-active #playerCard .host-playback-controls {
+  position:absolute; z-index:14; left:0; right:0; bottom:0;
+  display:block !important; margin:0 !important; padding:55px 5vw max(22px,env(safe-area-inset-bottom));
+  border:0 !important; border-radius:0 !important; background:linear-gradient(0deg,rgba(0,0,0,.82),transparent);
+  transition:opacity .22s ease, transform .22s ease;
+}
+body.player-fullscreen-active #playerCard .cinema-transport-row { gap:clamp(30px,8vw,110px); margin-bottom:12px; }
+body.player-fullscreen-active #playerCard .cinema-play-btn { width:58px; height:58px; }
+body.player-fullscreen-active #playerCard .cinema-seek-row { font-size:12px; grid-template-columns:44px minmax(0,1fr) 48px; }
+body.player-fullscreen-active #playerCard .now-playing,
+body.player-fullscreen-active #playerCard .watch-actions,
+body.player-fullscreen-active #playerCard #hostNotice,
+body.player-fullscreen-active #playerCard #playbackSyncNotice { display:none !important; }
+body.player-controls-idle #playerCard .player-card-head,
+body.player-controls-idle #playerCard .host-playback-controls {
+  opacity:0 !important; pointer-events:none !important;
+}
+body.player-controls-idle #playerCard .host-playback-controls { transform:translateY(12px); }
+body.player-controls-idle #playerCard .player-frame::after {
+  content:""; position:absolute; z-index:10; inset:0; background:transparent; pointer-events:auto;
+}
+@media (orientation:portrait) {
+  body.player-fullscreen-active #playerCard .player-frame > iframe,
+  body.player-fullscreen-active #playerCard .player-frame > #player {
+    width:max(100vw,177.78vh) !important; height:max(100vh,56.25vw) !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.player-fullscreen-active #playerCard .host-playback-controls { transition:none; }
+}
