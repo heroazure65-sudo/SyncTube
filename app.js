@@ -28,6 +28,23 @@ let app = null, auth = null, db = null, currentUser = null, memberProfile = null
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
+const PLAYER_PREFS_KEY = "synctube-player-preferences";
+let localPlayerPrefs = { speed: 1, volume: 100, muted: false };
+let instagramSizingObserver = null;
+try {
+  const savedPlayerPrefs = JSON.parse(localStorage.getItem(PLAYER_PREFS_KEY) || "null");
+  if (savedPlayerPrefs && typeof savedPlayerPrefs === "object") {
+    localPlayerPrefs = {
+      speed: Number.isFinite(Number(savedPlayerPrefs.speed)) ? Math.max(0.25, Math.min(2, Number(savedPlayerPrefs.speed))) : 1,
+      volume: Number.isFinite(Number(savedPlayerPrefs.volume)) ? Math.max(0, Math.min(100, Number(savedPlayerPrefs.volume))) : 100,
+      muted: savedPlayerPrefs.muted === true
+    };
+  }
+} catch { /* private browsing may disable storage */ }
+function saveLocalPlayerPrefs() {
+  try { localStorage.setItem(PLAYER_PREFS_KEY, JSON.stringify(localPlayerPrefs)); } catch {}
+}
+
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
@@ -98,7 +115,7 @@ function parseInstagramLink(input) {
     if (host !== "instagram.com") return null;
     const match = url.pathname.match(/^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)\/?$/i);
     if (!match) return null;
-    return { kind: "instagram", instagramUrl: `https://www.instagram.com/${match[1].toLowerCase()}/${match[2]}/` };
+    return { kind: "instagram", mediaType: match[1].toLowerCase(), instagramUrl: `https://www.instagram.com/${match[1].toLowerCase()}/${match[2]}/` };
   } catch { return null; }
 }
 function parseSharedMediaLink(input) {
@@ -268,10 +285,14 @@ function setupAppScreens() {
   privateRoomsCard.className = "feature-card room-directory-section";
   privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR WATCH PARTIES</span><h2>Your rooms and invitations</h2><p>Public rooms you have joined and private rooms shared with your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Older room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
   rooms.append(privateRoomsCard, roomPanel);
-  watchView.append(playerCard);
+  watchView.append(playerCard, queuePanel);
   library.append(importCard);
   if (playlistForm) library.append(playlistForm);
-  library.append(bulkBuilder, queuePanel, footer);
+  library.append(bulkBuilder);
+  const libraryQueueNote = document.createElement("section");
+  libraryQueueNote.className = "feature-card library-queue-note";
+  libraryQueueNote.innerHTML = '<span class="eyebrow">YOUR ROOM PLAYLIST</span><h2>Episodes live on the Watch screen</h2><p>Load a playlist or build a queue here. The episode list appears directly under the shared player.</p><button class="btn btn-outline btn-small" id="libraryOpenWatchBtn" type="button">View episodes ↗</button>';
+  library.append(libraryQueueNote, footer);
 
   const chatContent = document.createElement("div");
   chatContent.id = "chatPageContent";
@@ -322,6 +343,7 @@ function setupAppScreens() {
   bind("#homeJoinRoomBtn", "click", () => navigateAppView("explore"));
   bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
   bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
+  bind("#libraryOpenWatchBtn", "click", () => navigateAppView("watch"));
   bind("#exploreJoinRoomBtn", "click", () => navigateAppView("explore"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
@@ -1004,15 +1026,23 @@ function createPlayer() {
   ytPlayer = new window.YT.Player("player", {
     width: "100%", height: "100%", videoId: "",
     playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
-    events: { onReady: () => {
-      playerReady = true;
-      resizeYouTubePlayer();
-      if (activeRoomCode && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
-      else {
-        showPlayerEmpty(true);
-        showQueueMessage("No shared playlist yet", activeRoomCode ? "The host can load a YouTube playlist or add videos to the room." : "Create or join a private room to start watching together.");
-      }
-    }, onStateChange: onPlayerStateChange, onError: onPlayerError }
+    events: {
+      onReady: () => {
+        playerReady = true;
+        resizeYouTubePlayer();
+        syncPlayerSettingsControls();
+        applyLocalPlayerPreferences();
+        if (activeRoomCode && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
+        else {
+          showPlayerEmpty(true);
+          showQueueMessage("No shared playlist yet", activeRoomCode ? "The host can load a YouTube playlist or add videos to the room." : "Create or join a private room to start watching together.");
+        }
+      },
+      onStateChange: onPlayerStateChange,
+      onPlaybackRateChange: () => syncPlayerSettingsControls(),
+      onPlaybackQualityChange: () => syncPlayerSettingsControls(),
+      onError: onPlayerError
+    }
   });
 }
 function showPlayerEmpty(show) { $("#playerEmpty").classList.toggle("hidden", !show); }
@@ -1165,7 +1195,7 @@ function renderPlaylistQueue() {
 }
 function onPlayerStateChange(event) {
   if (currentInstagramUrl) return;
-  if (event.data === window.YT.PlayerState.PLAYING) setPlayerState("playing");
+  if (event.data === window.YT.PlayerState.PLAYING) { setPlayerState("playing"); applyLocalPlayerPreferences(); }
   else if (event.data === window.YT.PlayerState.PAUSED) setPlayerState("paused");
   else if (event.data === window.YT.PlayerState.ENDED) setPlayerState("ended");
   else if (event.data === window.YT.PlayerState.BUFFERING) setPlayerState("buffering");
@@ -1224,9 +1254,14 @@ function syncHostPlaybackControls() {
   $("#nextVideoBtn").disabled = playlistLength < 2;
 }
 bind("#hostPlayPauseBtn", "click", () => {
-  if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
-  if (safePlayerState() === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
-  else ytPlayer.playVideo();
+  if (!canHostEditRoom() || !playerReady || !ytPlayer) return toast("The room host controls shared playback.");
+  if (safePlayerState() === window.YT.PlayerState.PLAYING) {
+    ytPlayer.pauseVideo();
+    setPlayerState("paused");
+  } else {
+    ytPlayer.playVideo();
+    setPlayerState("playing");
+  }
 });
 bind("#previousVideoBtn", "click", () => {
   if (!canHostEditRoom() || !playerReady || !ytPlayer) return;
@@ -1326,12 +1361,41 @@ function appendVideoToSharedQueue(videoId) {
   setSharedQueue({ videoIds: ids, playlistIndex: index, positionSec, state: sharedPlayback?.state === "paused" ? "paused" : "playing", title: "Shared room queue" });
   toast("Video added to the end of the shared queue");
 }
-function publishPlayback(state, positionSec) {
-  if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return;
-  if (Date.now() - lastPublishAt < 450 && state === "playing") return;
+async function publishPlayback(state, positionSec) {
+  if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return false;
+  if (Date.now() - lastPublishAt < 450 && state === "playing") return false;
   lastPublishAt = Date.now();
   const payload = { videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
-  set(ref(db, `rooms/${activeRoomCode}/playback`), payload).catch((error) => toast(`Sync update failed: ${error.message}`));
+  setPlaybackSyncStatus("syncing");
+  try {
+    await set(ref(db, `rooms/${activeRoomCode}/playback`), payload);
+    setPlaybackSyncStatus("synced");
+    return true;
+  } catch (error) {
+    setPlaybackSyncStatus("blocked", error);
+    if (error.code === "PERMISSION_DENIED" || /permission_denied|permission denied/i.test(error.message || "")) {
+      toast("Playback changed on your device, but Firebase blocked the room sync. Other members may not receive this change.");
+    } else {
+      toast(`Playback changed here, but room sync failed: ${error.message}`);
+    }
+    return false;
+  }
+}
+function setPlaybackSyncStatus(status, error = null) {
+  const badge = $("#playerSyncBadge");
+  const notice = $("#playbackSyncNotice");
+  if (badge) {
+    const labels = { waiting: "WAITING", syncing: "SYNCING", synced: "SYNCED", blocked: "LOCAL ONLY" };
+    badge.textContent = labels[status] || "WAITING";
+    badge.dataset.syncState = status;
+  }
+  if (notice) {
+    notice.classList.toggle("hidden", status !== "blocked");
+    notice.textContent = status === "blocked"
+      ? "Playback is working on this device, but Firebase rules are rejecting updates to the shared room. Other viewers may keep playing until the room rules are updated."
+      : "";
+  }
+  if (error) console.warn("[SyncTube] Playback synchronization was rejected:", error);
 }
 function applyRemotePlayback(playback) {
   if (!activeRoomCode || !playback) return;
