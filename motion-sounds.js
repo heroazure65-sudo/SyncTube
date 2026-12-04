@@ -154,7 +154,6 @@
     if (now - lastTapAt < 55) return;
     lastTapAt = now;
     if (target.matches("[data-app-view], [data-open-view]")) play("navigate");
-    else if (target.closest("#chatForm") || target.id === "chatForm") play("send");
     else if (target.id === "hostPlayPauseBtn") play("tap");
     else play("tap");
   }
