@@ -770,3 +770,18 @@ body { background:
 @media(prefers-reduced-motion:reduce) {
   #watchView .watch-action-btn { transition:none; }
 }
+
+.video-rating-sheet { gap:14px; }
+.video-rating-media-title { margin:0; color:var(--muted); font-size:11px; line-height:1.55; }
+.video-rating-stars { display:flex; align-items:center; justify-content:center; gap:clamp(7px,3vw,16px); padding:13px 0 3px; }
+.video-rating-stars button {
+  width:clamp(43px,11vw,58px); height:clamp(43px,11vw,58px);
+  padding:0; border:1px solid var(--line); border-radius:14px;
+  background:rgba(255,255,255,.035); color:#8f879c; font-size:29px; line-height:1;
+}
+.video-rating-stars button.selected { color:#efc66f; border-color:rgba(239,198,111,.3); background:rgba(239,198,111,.09); }
+.video-rating-label { margin:0; text-align:center; color:var(--muted); font-size:11px; font-weight:750; }
+.video-rating-footnote { margin:0; text-align:center; color:var(--muted); font-size:9px; }
+#saveVideoRatingBtn:disabled { opacity:.45; }
+:root[data-theme="light"] .video-rating-stars button { background:#f7f5f9; color:#80798b; }
+:root[data-theme="light"] .video-rating-stars button.selected { color:#9a6a13; border-color:#e8d49f; background:#fff7e4; }
