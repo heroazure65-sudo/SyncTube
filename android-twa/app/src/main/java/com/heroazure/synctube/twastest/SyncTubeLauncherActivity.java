@@ -2,12 +2,11 @@ package com.heroazure.synctube.twastest;
 
 import android.app.Activity;
 import android.content.ComponentName;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
-import android.widget.VideoView;
 
 import androidx.browser.customtabs.CustomTabsCallback;
 import androidx.browser.customtabs.CustomTabsClient;
@@ -17,18 +16,19 @@ import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.trusted.TrustedWebActivityIntent;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 
-import com.heroazure.synctube.twastest.R;
-
 /**
- * Plays the bundled SyncTube mascot intro, then launches the verified TWA.
- * If the video cannot be decoded or the trusted browser is unavailable,
- * it falls back to a normal Chrome Custom Tab rather than exiting silently.
+ * Runs the native 3D cherry blossom intro, then launches the existing verified TWA.
+ * The website, authentication, and browser handoff remain unchanged.
  */
 public final class SyncTubeLauncherActivity extends Activity {
     private static final Uri START_URL = Uri.parse("https://synctube.pntr.dev/");
+    private static final long INTRO_DURATION_MS = 6800L;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean launchStarted;
     private boolean serviceBound;
+    private CherryTreeSceneView sceneView;
 
+    private final Runnable finishIntro = this::launchBrowser;
     private final CustomTabsServiceConnection serviceConnection =
             new CustomTabsServiceConnection() {
         @Override
@@ -39,7 +39,6 @@ public final class SyncTubeLauncherActivity extends Activity {
                 launchCustomTab();
                 return;
             }
-
             try {
                 TrustedWebActivityIntent twaIntent =
                         new TrustedWebActivityIntentBuilder(START_URL)
@@ -67,41 +66,18 @@ public final class SyncTubeLauncherActivity extends Activity {
     }
 
     private void playIntroThenLaunch() {
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(105, 185, 213));
-
-        VideoView video = new VideoView(this);
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+        sceneView = new CherryTreeSceneView(this);
+        sceneView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT);
-        params.gravity = android.view.Gravity.CENTER;
-        root.addView(video, params);
-        setContentView(root);
-
-        video.setOnCompletionListener(mp -> launchBrowser());
-        video.setOnErrorListener((mp, what, extra) -> {
-            launchBrowser();
-            return true;
-        });
-
-        try {
-            Uri intro = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.synctube_intro);
-            video.setVideoURI(intro);
-            video.setOnPreparedListener(mp -> {
-                mp.setLooping(false);
-                video.start();
-            });
-        } catch (RuntimeException error) {
-            launchBrowser();
-        }
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(sceneView);
+        handler.postDelayed(finishIntro, INTRO_DURATION_MS);
     }
 
     private void launchBrowser() {
         if (launchStarted || isFinishing()) return;
-
         String browser = CustomTabsClient.getPackageName(this, null);
         if (browser == null) browser = "com.android.chrome";
-
         serviceBound = CustomTabsClient.bindCustomTabsService(
                 this, browser, serviceConnection);
         if (!serviceBound) launchCustomTab();
@@ -121,7 +97,20 @@ public final class SyncTubeLauncherActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (sceneView != null) sceneView.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (sceneView != null) sceneView.onPause();
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        handler.removeCallbacks(finishIntro);
         if (serviceBound) {
             try {
                 unbindService(serviceConnection);
