@@ -218,11 +218,13 @@ function setupAppScreens() {
   const primaryNav = document.querySelector(".app-primary-nav");
   if (primaryNav) {
     primaryNav.replaceChildren();
-    const destinations = [["home", "⌂", "Home"], ["explore", "⌕", "New rooms"], ["rooms", "▣", "My rooms"], ["profile", "●", "Profile"]];
+    const destinations = [["home", "⌂", "Home"], ["explore", "⌕", "Explore"], ["rooms", "▣", "My rooms"], ["watch", "▶", "Watch"], ["library", "♫", "Queue"], ["chat", "☰", "Chat"], ["members", "♙", "Members"], ["profile", "●", "Profile"]];
     for (const [id, icon, label] of destinations) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "nav-item"; button.dataset.appView = id;
       button.innerHTML = `<span class="nav-icon">${icon}</span> ${label}`;
+      button.title = label;
+      button.setAttribute("aria-label", label);
       primaryNav.append(button);
     }
   }
