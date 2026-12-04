@@ -177,6 +177,7 @@
             </div>
             <div class="watch-actions" aria-label="Video actions">
               <button id="shareCurrentVideoBtn" class="watch-action-btn" type="button"><span>↗</span><strong>Share</strong></button>
+              <button id="rateCurrentVideoBtn" class="watch-action-btn" type="button"><span>☆</span><strong>Rate</strong></button>
               <button id="watchQueueBtn" class="watch-action-btn" type="button"><span>☷</span><strong>Episodes</strong></button>
               <button id="watchRoomBtn" class="watch-action-btn" type="button"><span>◉</span><strong>Room</strong></button>
             </div>
@@ -250,6 +251,24 @@
         <small id="playerCaptionHint" class="player-setting-hint">This video has not exposed caption-size controls in the embedded player.</small>
       </div>
       <p id="settingsHostHint" class="settings-footnote">The host controls shared play, pause, episode selection and seeking. Speed and volume remain personal settings.</p>
+    </section>
+  </div>
+
+<div id="videoRatingSheet" class="settings-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="videoRatingTitle">
+    <section class="settings-sheet video-rating-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="settings-sheet-head"><div><span class="eyebrow">YOUR LIBRARY</span><h2 id="videoRatingTitle">Rate this video</h2></div><button id="closeVideoRatingBtn" class="sheet-close" type="button" aria-label="Close rating">×</button></div>
+      <p id="videoRatingMediaTitle" class="video-rating-media-title">Your rating is saved on this device.</p>
+      <div id="videoRatingStars" class="video-rating-stars" role="group" aria-label="Choose a rating from one to five stars">
+        <button type="button" data-rating="1" aria-label="1 star">☆</button>
+        <button type="button" data-rating="2" aria-label="2 stars">☆</button>
+        <button type="button" data-rating="3" aria-label="3 stars">☆</button>
+        <button type="button" data-rating="4" aria-label="4 stars">☆</button>
+        <button type="button" data-rating="5" aria-label="5 stars">☆</button>
+      </div>
+      <p id="videoRatingLabel" class="video-rating-label">Tap a star to rate.</p>
+      <button id="saveVideoRatingBtn" class="btn btn-primary btn-wide" type="button" disabled>Save rating</button>
+      <p class="video-rating-footnote">Personal rating only · Not shared with the room.</p>
     </section>
   </div>
 
