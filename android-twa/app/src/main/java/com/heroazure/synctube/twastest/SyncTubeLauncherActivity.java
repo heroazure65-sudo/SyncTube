@@ -1,78 +1,56 @@
 package com.heroazure.synctube.twastest;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
 import android.content.Intent;
-import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.Window;
-
-import androidx.browser.customtabs.CustomTabsCallback;
-import androidx.browser.customtabs.CustomTabsClient;
-import androidx.browser.customtabs.CustomTabsIntent;
-import androidx.browser.customtabs.CustomTabsServiceConnection;
-import androidx.browser.customtabs.CustomTabsSession;
-import androidx.browser.trusted.TrustedWebActivityIntent;
-import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.Toast;
 
 /**
- * Plays the native intro, then hands off to the installed, verified SyncTube app.
- * The original TWA remains the owner of web content, sign-in and room sessions.
+ * Plays the intro, then launches the user's existing, verified SyncTube app
+ * through its launcher activity. No browser URL or Custom Tab is opened here.
  */
 public final class SyncTubeLauncherActivity extends Activity {
-    private static final Uri START_URL = Uri.parse("https://synctube.pntr.dev/");
-    private static final String VERIFIED_SYNCTUBE_PACKAGE = "com.heroazure.synctube";
+    private static final String SYNCTUBE_PACKAGE = "com.heroazure.synctube";
     private static final long INTRO_DURATION_MS = 6800L;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean launchStarted;
-    private boolean serviceBound;
     private CherryTreeSceneView sceneView;
 
-    private final Runnable finishIntro = this::launchDestination;
-    private final CustomTabsServiceConnection serviceConnection =
-            new CustomTabsServiceConnection() {
-        @Override
-        public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
-            client.warmup(0L);
-            CustomTabsSession session = client.newSession(new CustomTabsCallback());
-            if (session == null) {
-                launchCustomTabFallback();
-                return;
-            }
-            try {
-                TrustedWebActivityIntent twaIntent =
-                        new TrustedWebActivityIntentBuilder(START_URL)
-                                .setToolbarColor(getColor(R.color.sync_dark))
-                                .setNavigationBarColor(getColor(R.color.sync_dark))
-                                .build(session);
-                launchStarted = true;
-                twaIntent.launchTrustedWebActivity(SyncTubeLauncherActivity.this);
-                finish();
-            } catch (RuntimeException error) {
-                launchCustomTabFallback();
-            }
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName name) {
-            if (!launchStarted) launchCustomTabFallback();
-        }
-    };
+    private final Runnable finishIntro = this::launchInstalledSyncTube;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         enterImmersiveMode();
-        playIntroThenLaunch();
+        sceneView = new CherryTreeSceneView(this);
+        setContentView(sceneView);
+        handler.postDelayed(finishIntro, INTRO_DURATION_MS);
     }
 
+    /**
+     * Hide both system bars using Android 11+ insets and the sticky immersive
+     * flags retained for older supported Android versions.
+     */
     private void enterImmersiveMode() {
         Window window = getWindow();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = window.getInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.statusBars()
+                        | WindowInsets.Type.navigationBars());
+                controller.setSystemBarsBehavior(
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }
         window.getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -82,62 +60,35 @@ public final class SyncTubeLauncherActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_FULLSCREEN);
     }
 
-    private void playIntroThenLaunch() {
-        sceneView = new CherryTreeSceneView(this);
-        setContentView(sceneView);
-        handler.postDelayed(finishIntro, INTRO_DURATION_MS);
-    }
-
-    private void launchDestination() {
-        if (launchStarted || isFinishing()) return;
-
-        // This companion build has a different application ID/signature. Hand the
-        // URL to the user's already-installed, domain-verified SyncTube package.
-        // Android will open its fullscreen TWA instead of an ordinary browser tab.
-        if (launchInstalledVerifiedApp()) return;
-
-        // Fallback for devices where the original SyncTube app is not installed.
-        // This path can show browser chrome until the package/signature in
-        // assetlinks.json matches the installed build.
-        launchTwaFallback();
-    }
-
-    private boolean launchInstalledVerifiedApp() {
-        Intent intent = new Intent(Intent.ACTION_VIEW, START_URL);
-        intent.setPackage(VERIFIED_SYNCTUBE_PACKAGE);
-        intent.addCategory(Intent.CATEGORY_BROWSABLE);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        try {
-            startActivity(intent);
-            launchStarted = true;
-            finish();
-            return true;
-        } catch (ActivityNotFoundException | SecurityException unavailable) {
-            return false;
-        }
-    }
-
-    private void launchTwaFallback() {
-        if (launchStarted || isFinishing()) return;
-        String browser = CustomTabsClient.getPackageName(this, null);
-        if (browser == null) browser = "com.android.chrome";
-        serviceBound = CustomTabsClient.bindCustomTabsService(
-                this, browser, serviceConnection);
-        if (!serviceBound) launchCustomTabFallback();
-    }
-
-    private void launchCustomTabFallback() {
+    private void launchInstalledSyncTube() {
         if (launchStarted || isFinishing()) return;
         launchStarted = true;
-        try {
-            new CustomTabsIntent.Builder().build().launchUrl(this, START_URL);
-        } catch (RuntimeException error) {
-            android.widget.TextView message = new android.widget.TextView(this);
-            message.setText("SyncTube couldn't open. Please check Chrome is installed and enabled.");
-            message.setPadding(32, 48, 32, 32);
-            setContentView(message);
+
+        // Launch the installed app's own launcher activity. Starting a URL with
+        // ACTION_VIEW can be routed into Chrome's Custom Tab and expose its URL bar.
+        Intent launchIntent = getPackageManager()
+                .getLaunchIntentForPackage(SYNCTUBE_PACKAGE);
+
+        if (launchIntent == null) {
+            Toast.makeText(this,
+                    "The original SyncTube app wasn't found. Keep it installed and try again.",
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
         }
-        finish();
+
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+        try {
+            startActivity(launchIntent);
+            finish();
+        } catch (RuntimeException error) {
+            launchStarted = false;
+            Toast.makeText(this,
+                    "Couldn't open the installed SyncTube app.",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
@@ -162,13 +113,6 @@ public final class SyncTubeLauncherActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(finishIntro);
-        if (serviceBound) {
-            try {
-                unbindService(serviceConnection);
-            } catch (IllegalArgumentException ignored) {
-                // The service was already disconnected.
-            }
-        }
         super.onDestroy();
     }
 }
