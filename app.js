@@ -1188,6 +1188,7 @@ function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
 }
 function setSharedInstagram(resource) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can load content into the shared room.");
+  hostPlaybackClaimed = true;
   const parsed = parseInstagramLink(resource.instagramUrl);
   if (!parsed) return toast("Paste a public Instagram Reel or post link.");
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
@@ -1377,6 +1378,7 @@ function onPlayerError(event) {
 }
 function setSharedVideo(video) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
+  hostPlaybackClaimed = true;
   const id = safeVideoId(video.videoId);
   if (!id) return toast("That video ID is not valid");
   hideInstagramEmbed();
@@ -1392,6 +1394,7 @@ function setSharedVideo(video) {
 }
 function setSharedPlaylist(playlist) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
+  hostPlaybackClaimed = true;
   const id = safePlaylistId(playlist.playlistId);
   if (!id) return toast("That YouTube playlist link is not valid");
   hideInstagramEmbed();
@@ -1407,6 +1410,7 @@ function setSharedPlaylist(playlist) {
 }
 function setSharedQueue(queue) {
   if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
+  hostPlaybackClaimed = true;
   const ids = splitSafeQueue(queue.videoIds);
   if (!ids.length) return toast("This custom queue has no valid video IDs");
   const playlistIndex = Math.min(ids.length - 1, Math.max(0, Math.floor(Number(queue.playlistIndex) || 0)));
