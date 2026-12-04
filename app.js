@@ -247,7 +247,21 @@ function setupAppScreens() {
   const gettingStarted = document.createElement("section");
   gettingStarted.className = "feature-card getting-started-card";
   gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Choose public discovery or invite-only access. Friends need approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
-  home.append(welcome, homeActions, gettingStarted, importCard);
+  const homeHero = document.createElement("section");
+  homeHero.className = "sync-home-hero";
+  const homeHeroCopy = document.createElement("div");
+  homeHeroCopy.className = "sync-home-copy";
+  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> YOUR CREW. ONE SHARED SCREEN.</span><h2>Every screen.<br><span>Same moment.</span></h2><p>Start a watch party, bring your people together, and let the room stay in sync.</p><div class="sync-home-proof"><span>● Shared YouTube playback</span><span>◈ Public or invite-only rooms</span></div>';
+  const homeActions = document.createElement("div");
+  homeActions.className = "home-actions sync-home-actions";
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Start a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms <span>↗</span></button><button class="sync-home-watch-link" id="homeOpenWatchBtn" type="button">Continue to your watch screen <span>→</span></button>';
+  homeHeroCopy.append(homeActions);
+  const homeArt = document.createElement("div");
+  homeArt.className = "sync-home-art";
+  homeArt.setAttribute("aria-hidden", "true");
+  homeArt.innerHTML = '<div class="sync-orbit sync-orbit-one"></div><div class="sync-orbit sync-orbit-two"></div><div class="sync-orbit sync-orbit-three"></div><div class="sync-home-core"><span>▶</span></div><div class="sync-float-card sync-float-live"><i></i><strong>ROOM IN SYNC</strong><small>Playback shared</small></div><div class="sync-float-card sync-float-crew"><div class="sync-faces"><i>A</i><i>J</i><i>M</i></div><strong>Your people</strong><small>All on one screen</small></div>';
+  homeHero.append(homeHeroCopy, homeArt);
+  home.append(homeHero, gettingStarted);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
@@ -258,6 +272,7 @@ function setupAppScreens() {
   privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR WATCH PARTIES</span><h2>Your rooms and invitations</h2><p>Public rooms you have joined and private rooms shared with your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Older room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
   rooms.append(privateRoomsCard, roomPanel);
   watchView.append(playerCard);
+  library.append(importCard);
   if (playlistForm) library.append(playlistForm);
   library.append(bulkBuilder, queuePanel, footer);
 
@@ -297,7 +312,7 @@ function setupAppScreens() {
 
   const moreCard = document.createElement("section");
   moreCard.className = "feature-card more-links";
-  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore</strong><small>Shared links and room discovery</small></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Room status and invitations</small></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Conversation with your group</small></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>Participants and online status</small></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account and appearance</small></button>';
+  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore rooms</strong><small>Find public watch parties</small><b>↗</b></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Your rooms and invitations</small><b>↗</b></button><button type="button" data-open-view="watch"><span>▶</span><strong>Watch</strong><small>Open the shared screen</small><b>↗</b></button><button type="button" data-open-view="library"><span>♫</span><strong>Library & queue</strong><small>Videos and playlist controls</small><b>↗</b></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Talk with your watch party</small><b>↗</b></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>People and online presence</small><b>↗</b></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account, theme and interface sounds</small><b>↗</b></button>';
   const adminMoreLink = document.createElement("button");
   adminMoreLink.type = "button"; adminMoreLink.id = "adminMoreLink"; adminMoreLink.dataset.openView = "admin";
   adminMoreLink.innerHTML = '<span>⚙</span><strong>Owner console</strong><small>Approvals and administration</small>';
@@ -325,8 +340,9 @@ function navigateAppView(view) {
     panel.hidden = !active;
     panel.classList.toggle("active", active);
   });
+  const bottomNavView = ["home", "explore", "rooms"].includes(next) ? next : "more";
   document.querySelectorAll("[data-app-view]").forEach((button) => {
-    const active = button.dataset.appView === next;
+    const active = button.classList.contains("bottom-nav-item") ? button.dataset.appView === bottomNavView : button.dataset.appView === next;
     button.classList.toggle("active", active);
     if (button.classList.contains("nav-item")) button.classList.toggle("selected", active);
     button.setAttribute("aria-current", active ? "page" : "false");
@@ -355,9 +371,9 @@ function updateRoomPageAvailability() {
 function setupThemeControl() {
   const select = $("#themeModeSelect");
   if (!select) return;
-  let mode = "system";
-  try { mode = localStorage.getItem("synctube-theme") || "system"; } catch {}
-  select.value = ["system","dark","light"].includes(mode) ? mode : "system";
+  let mode = "dark";
+  try { mode = localStorage.getItem("synctube-theme") || "dark"; } catch {}
+  select.value = ["system","dark","light"].includes(mode) ? mode : "dark";
   applyTheme(select.value);
   select.addEventListener("change", () => {
     try { localStorage.setItem("synctube-theme", select.value); } catch {}
