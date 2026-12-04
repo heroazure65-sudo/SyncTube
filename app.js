@@ -1445,7 +1445,7 @@ async function publishPlayback(state, positionSec) {
   if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return false;
   if (Date.now() - lastPublishAt < 450 && state === "playing") return false;
   lastPublishAt = Date.now();
-  const payload = { videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   setPlaybackSyncStatus("syncing");
   try {
     await set(ref(db, `rooms/${activeRoomCode}/playback`), payload);
