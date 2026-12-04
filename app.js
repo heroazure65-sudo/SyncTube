@@ -241,9 +241,6 @@ function setupAppScreens() {
   }
   const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
 
-  const homeActions = document.createElement("div");
-  homeActions.className = "home-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room</button><button class="btn btn-outline" id="homeOpenWatchBtn" type="button">Continue watching</button>';
   const gettingStarted = document.createElement("section");
   gettingStarted.className = "feature-card getting-started-card";
   gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Choose public discovery or invite-only access. Friends need approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
