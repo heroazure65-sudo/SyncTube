@@ -242,9 +242,12 @@
         <div><strong>Video quality</strong><span class="player-setting-auto">AUTO</span></div>
         <p>YouTube automatically selects and adjusts stream quality. The embedded player does not offer a working manual quality selector.</p>
       </div>
-      <div class="player-setting-info">
-        <div><strong>Captions</strong><span class="player-setting-auto">YOUTUBE</span></div>
-        <p>Caption availability and track selection are provided by the original YouTube video. Open the original video to change caption tracks.</p>
+      <div class="player-setting-block">
+        <div class="player-setting-label"><div><strong>Subtitle size</strong><small>Adjust text size when this video exposes the YouTube caption setting.</small></div></div>
+        <select id="playerCaptionSizeSelect" class="player-setting-select" aria-label="Subtitle text size" disabled>
+          <option value="-1">Smallest</option><option value="0" selected>Default</option><option value="1">Large</option><option value="2">Larger</option><option value="3">Largest</option>
+        </select>
+        <small id="playerCaptionHint" class="player-setting-hint">This video has not exposed caption-size controls in the embedded player.</small>
       </div>
       <p id="settingsHostHint" class="settings-footnote">The host controls shared play, pause, episode selection and seeking. Speed and volume remain personal settings.</p>
     </section>
