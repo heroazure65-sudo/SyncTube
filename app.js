@@ -29,7 +29,7 @@ let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = nu
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 const PLAYER_PREFS_KEY = "synctube-player-preferences";
-let localPlayerPrefs = { speed: 1, volume: 100, muted: false };
+let localPlayerPrefs = { speed: 1, volume: 100, muted: false, captionSize: 0 };
 let instagramSizingObserver = null;
 try {
   const savedPlayerPrefs = JSON.parse(localStorage.getItem(PLAYER_PREFS_KEY) || "null");
@@ -37,7 +37,8 @@ try {
     localPlayerPrefs = {
       speed: Number.isFinite(Number(savedPlayerPrefs.speed)) ? Math.max(0.25, Math.min(2, Number(savedPlayerPrefs.speed))) : 1,
       volume: Number.isFinite(Number(savedPlayerPrefs.volume)) ? Math.max(0, Math.min(100, Number(savedPlayerPrefs.volume))) : 100,
-      muted: savedPlayerPrefs.muted === true
+      muted: savedPlayerPrefs.muted === true,
+      captionSize: Number.isFinite(Number(savedPlayerPrefs.captionSize)) ? Math.max(-1, Math.min(3, Math.round(Number(savedPlayerPrefs.captionSize)))) : 0
     };
   }
 } catch { /* private browsing may disable storage */ }
@@ -1041,6 +1042,7 @@ function createPlayer() {
       onStateChange: onPlayerStateChange,
       onPlaybackRateChange: () => syncPlayerSettingsControls(),
       onPlaybackQualityChange: () => syncPlayerSettingsControls(),
+      onApiChange: () => syncPlayerSettingsControls(),
       onError: onPlayerError
     }
   });
@@ -2158,6 +2160,8 @@ function applyLocalPlayerPreferences() {
     ytPlayer.setPlaybackRate(supported ? requested : 1);
     ytPlayer.setVolume(Math.round(localPlayerPrefs.volume));
     if (localPlayerPrefs.muted) ytPlayer.mute(); else ytPlayer.unMute();
+    const captionOptions = ytPlayer.getOptions?.("captions") || [];
+    if (captionOptions.includes("fontSize")) ytPlayer.setOption("captions", "fontSize", localPlayerPrefs.captionSize);
   } catch (error) {
     console.warn("[SyncTube] Could not apply local player preferences:", error);
   }
@@ -2167,13 +2171,22 @@ function syncPlayerSettingsControls() {
   const speedSelect = $("#playerSpeedSelect");
   const volumeRange = $("#playerVolumeRange");
   const muteButton = $("#playerMuteBtn");
-  if (!speedSelect || !volumeRange || !muteButton) return;
+  const captionSelect = $("#playerCaptionSizeSelect");
+  if (!speedSelect || !volumeRange || !muteButton || !captionSelect) return;
   const ready = Boolean(playerReady && ytPlayer);
   let hasMedia = false;
   let rates = [1], actualSpeed = 1, actualVolume = localPlayerPrefs.volume, muted = localPlayerPrefs.muted;
+  let captionOptions = [], actualCaptionSize = localPlayerPrefs.captionSize;
   try {
-    hasMedia = ready && safePlayerState() >= 0 && Number(ytPlayer.getDuration?.() || 0) > 0;
+    hasMedia = ready && !currentInstagramUrl && safePlayerState() >= 0 && Number(ytPlayer.getDuration?.() || 0) > 0;
     rates = hasMedia ? (ytPlayer.getAvailablePlaybackRates?.() || [1]) : [1];
+    if (ready && !currentInstagramUrl) {
+      captionOptions = ytPlayer.getOptions?.("captions") || [];
+      if (captionOptions.includes("fontSize")) {
+        const currentCaptionSize = Number(ytPlayer.getOption?.("captions", "fontSize"));
+        if (Number.isFinite(currentCaptionSize)) actualCaptionSize = Math.max(-1, Math.min(3, Math.round(currentCaptionSize)));
+      }
+    }
     if (ready) {
       actualSpeed = Number(ytPlayer.getPlaybackRate?.() || 1);
       actualVolume = Number(ytPlayer.getVolume?.() ?? localPlayerPrefs.volume);
@@ -2204,6 +2217,14 @@ function syncPlayerSettingsControls() {
   $("#playerVolumeValue").textContent = `${Math.round(actualVolume)}%`;
   muteButton.textContent = muted ? "Unmute" : "Mute";
   muteButton.setAttribute("aria-pressed", String(muted));
+  const captionSupported = ready && !currentInstagramUrl && captionOptions.includes("fontSize");
+  captionSelect.disabled = !captionSupported;
+  captionSelect.value = String(actualCaptionSize);
+  $("#playerCaptionHint").textContent = currentInstagramUrl
+    ? "Instagram provides its own playback and subtitle controls."
+    : captionSupported
+      ? "Subtitle text size is controlled by YouTube."
+      : "This video has not exposed caption-size controls in the embedded player.";
 }
 bind("#playerSpeedSelect", "change", (event) => {
   if (!playerReady || !ytPlayer) return;
@@ -2251,6 +2272,18 @@ bind("#playerMuteBtn", "click", () => {
     saveLocalPlayerPrefs();
     syncPlayerSettingsControls();
   } catch (error) { toast(`Mute setting could not be changed: ${error.message}`); }
+});
+bind("#playerCaptionSizeSelect", "change", (event) => {
+  if (!playerReady || !ytPlayer || currentInstagramUrl) return;
+  const captionOptions = ytPlayer.getOptions?.("captions") || [];
+  if (!captionOptions.includes("fontSize")) return toast("This video has not exposed caption-size controls.");
+  const size = Math.max(-1, Math.min(3, Math.round(Number(event.target.value))));
+  try {
+    ytPlayer.setOption("captions", "fontSize", size);
+    localPlayerPrefs.captionSize = size;
+    saveLocalPlayerPrefs();
+    syncPlayerSettingsControls();
+  } catch (error) { toast(`Subtitle size could not be changed: ${error.message}`); }
 });
 function closePlayerSettings() {
   $("#playerSettingsSheet").classList.add("hidden");
