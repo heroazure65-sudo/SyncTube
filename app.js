@@ -2064,11 +2064,115 @@ bind("#mobileCreateRoomBtn", "click", () => openRoomModal("create"));
 
 function openPlayerSettings() {
   settingsReturnFocus = document.activeElement;
-  $("#settingsHostHint").textContent = roomIsHost() ? "You control playback for everyone in this room." : "The room host controls play, pause and seeking.";
+  $("#settingsHostHint").textContent = roomIsHost()
+    ? "You control shared play, pause, episode selection and seeking. Speed and volume remain personal settings."
+    : "The room host controls shared play, pause, episode selection and seeking. Speed and volume remain personal settings.";
+  syncPlayerSettingsControls();
   $("#playerSettingsSheet").classList.remove("hidden");
   document.body.classList.add("sheet-open");
   $("#closePlayerSettingsBtn").focus();
 }
+function applyLocalPlayerPreferences() {
+  if (!playerReady || !ytPlayer) return;
+  try {
+    const rates = ytPlayer.getAvailablePlaybackRates?.() || [1];
+    const requested = Number(localPlayerPrefs.speed) || 1;
+    const supported = rates.some((rate) => Math.abs(Number(rate) - requested) < 0.001);
+    ytPlayer.setPlaybackRate(supported ? requested : 1);
+    ytPlayer.setVolume(Math.round(localPlayerPrefs.volume));
+    if (localPlayerPrefs.muted) ytPlayer.mute(); else ytPlayer.unMute();
+  } catch (error) {
+    console.warn("[SyncTube] Could not apply local player preferences:", error);
+  }
+  syncPlayerSettingsControls();
+}
+function syncPlayerSettingsControls() {
+  const speedSelect = $("#playerSpeedSelect");
+  const volumeRange = $("#playerVolumeRange");
+  const muteButton = $("#playerMuteBtn");
+  if (!speedSelect || !volumeRange || !muteButton) return;
+  const ready = Boolean(playerReady && ytPlayer);
+  let hasMedia = false;
+  let rates = [1], actualSpeed = 1, actualVolume = localPlayerPrefs.volume, muted = localPlayerPrefs.muted;
+  try {
+    hasMedia = ready && safePlayerState() >= 0 && Number(ytPlayer.getDuration?.() || 0) > 0;
+    rates = hasMedia ? (ytPlayer.getAvailablePlaybackRates?.() || [1]) : [1];
+    if (ready) {
+      actualSpeed = Number(ytPlayer.getPlaybackRate?.() || 1);
+      actualVolume = Number(ytPlayer.getVolume?.() ?? localPlayerPrefs.volume);
+      muted = Boolean(ytPlayer.isMuted?.());
+    }
+  } catch {}
+  speedSelect.replaceChildren();
+  rates.forEach((rate) => {
+    const option = document.createElement("option");
+    option.value = String(rate);
+    option.textContent = Math.abs(Number(rate) - 1) < 0.001 ? "1× · Normal" : `${rate}×`;
+    speedSelect.append(option);
+  });
+  const isRateAvailable = rates.some((rate) => Math.abs(Number(rate) - actualSpeed) < 0.001);
+  speedSelect.value = String(isRateAvailable ? actualSpeed : 1);
+  speedSelect.disabled = !hasMedia || rates.length <= 1;
+  $("#playerSpeedValue").textContent = `${Number(speedSelect.value || 1)}×`;
+  $("#playerSpeedHint").textContent = !hasMedia
+    ? "Load a YouTube video to enable speed controls."
+    : rates.length <= 1
+      ? "This video only supports normal speed."
+      : "Choose one of the playback rates offered by YouTube for this video.";
+  volumeRange.disabled = !ready;
+  muteButton.disabled = !ready;
+  volumeRange.value = String(Math.max(0, Math.min(100, Math.round(actualVolume))));
+  $("#playerVolumeValue").textContent = `${Math.round(actualVolume)}%`;
+  muteButton.textContent = muted ? "Unmute" : "Mute";
+  muteButton.setAttribute("aria-pressed", String(muted));
+}
+bind("#playerSpeedSelect", "change", (event) => {
+  if (!playerReady || !ytPlayer) return;
+  const rate = Number(event.target.value);
+  if (!Number.isFinite(rate) || rate <= 0) return;
+  try {
+    ytPlayer.setPlaybackRate(rate);
+    localPlayerPrefs.speed = rate;
+    saveLocalPlayerPrefs();
+    window.setTimeout(() => {
+      syncPlayerSettingsControls();
+      const actual = Number(ytPlayer.getPlaybackRate?.() || 1);
+      if (Math.abs(actual - rate) > 0.001) {
+        localPlayerPrefs.speed = actual;
+        saveLocalPlayerPrefs();
+        toast(`This video supports ${actual}×, not ${rate}×.`);
+      }
+    }, 450);
+  } catch (error) { toast(`Speed could not be changed: ${error.message}`); }
+});
+bind("#playerVolumeRange", "input", (event) => {
+  if (!playerReady || !ytPlayer) return;
+  const volume = Math.max(0, Math.min(100, Number(event.target.value)));
+  try {
+    ytPlayer.setVolume(volume);
+    if (volume > 0 && ytPlayer.isMuted?.()) ytPlayer.unMute();
+    localPlayerPrefs.volume = volume;
+    localPlayerPrefs.muted = volume === 0;
+    saveLocalPlayerPrefs();
+    $("#playerVolumeValue").textContent = `${volume}%`;
+    $("#playerMuteBtn").textContent = volume === 0 ? "Unmute" : "Mute";
+  } catch (error) { toast(`Volume could not be changed: ${error.message}`); }
+});
+bind("#playerMuteBtn", "click", () => {
+  if (!playerReady || !ytPlayer) return;
+  try {
+    if (ytPlayer.isMuted?.()) {
+      ytPlayer.unMute();
+      if (Number(ytPlayer.getVolume?.() || 0) === 0) ytPlayer.setVolume(Math.max(35, localPlayerPrefs.volume));
+      localPlayerPrefs.muted = false;
+    } else {
+      ytPlayer.mute();
+      localPlayerPrefs.muted = true;
+    }
+    saveLocalPlayerPrefs();
+    syncPlayerSettingsControls();
+  } catch (error) { toast(`Mute setting could not be changed: ${error.message}`); }
+});
 function closePlayerSettings() {
   $("#playerSettingsSheet").classList.add("hidden");
   if ($("#accountSheet").classList.contains("hidden")) document.body.classList.remove("sheet-open");
@@ -2091,6 +2195,31 @@ function closeAccountSheet() {
   accountReturnFocus?.focus?.();
   accountReturnFocus = null;
 }
+bind("#playerBackBtn", "click", () => navigateAppView(activeRoomCode ? "rooms" : "home"));
+bind("#watchQueueBtn", "click", () => {
+  const episodes = $("#queuePanel");
+  if (episodes) episodes.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+bind("#watchRoomBtn", "click", () => navigateAppView("rooms"));
+bind("#shareCurrentVideoBtn", "click", async () => {
+  const url = currentInstagramUrl || (currentPlaylistId
+    ? `https://www.youtube.com/playlist?list=${encodeURIComponent(currentPlaylistId)}`
+    : currentVideoId ? `https://youtu.be/${encodeURIComponent(currentVideoId)}` : "");
+  if (!url) return toast("There is no video to share yet.");
+  const title = currentVideoMeta?.title || "Watch with me on SyncTube";
+  try {
+    if (navigator.share) await navigator.share({ title, text: "Watch this with me on SyncTube", url });
+    else {
+      await navigator.clipboard.writeText(url);
+      toast("Video link copied.");
+    }
+  } catch (error) {
+    if (error?.name !== "AbortError") {
+      try { await navigator.clipboard.writeText(url); toast("Video link copied."); }
+      catch { toast("Sharing is not available in this browser."); }
+    }
+  }
+});
 bind("#playerSettingsBtn", "click", openPlayerSettings);
 bind("#closePlayerSettingsBtn", "click", closePlayerSettings);
 bind("#playerSettingsSheet", "click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
