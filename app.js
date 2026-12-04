@@ -1066,6 +1066,7 @@ function hideInstagramEmbed() {
   if (container) {
     container._syncResizeObserver?.disconnect?.();
     container._syncResizeObserver = null;
+    delete container.dataset.syncResizeObserved;
     container.replaceChildren();
     container.classList.add("hidden");
     container.style.removeProperty("--instagram-embed-height");
@@ -1092,6 +1093,7 @@ function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
   if (instagramSizingObserver) { instagramSizingObserver.disconnect(); instagramSizingObserver = null; }
   container._syncResizeObserver?.disconnect?.();
   container._syncResizeObserver = null;
+  delete container.dataset.syncResizeObserved;
   container.classList.toggle("instagram-reel", ["reel", "reels", "tv"].includes(resource.mediaType));
   container.classList.toggle("instagram-post", resource.mediaType === "p");
   if (playerReady && ytPlayer) { try { ytPlayer.stopVideo(); } catch { /* player may not be ready to stop */ } }
@@ -2189,13 +2191,15 @@ function syncPlayerSettingsControls() {
   speedSelect.value = String(isRateAvailable ? actualSpeed : 1);
   speedSelect.disabled = !hasMedia || rates.length <= 1;
   $("#playerSpeedValue").textContent = `${Number(speedSelect.value || 1)}×`;
-  $("#playerSpeedHint").textContent = !hasMedia
-    ? "Load a YouTube video to enable speed controls."
+  $("#playerSpeedHint").textContent = currentInstagramUrl
+    ? "Instagram provides its own playback controls inside the post."
+    : !hasMedia
+      ? "Load a YouTube video to enable speed controls."
     : rates.length <= 1
       ? "This video only supports normal speed."
       : "Choose one of the playback rates offered by YouTube for this video.";
-  volumeRange.disabled = !ready;
-  muteButton.disabled = !ready;
+  volumeRange.disabled = !ready || Boolean(currentInstagramUrl);
+  muteButton.disabled = !ready || Boolean(currentInstagramUrl);
   volumeRange.value = String(Math.max(0, Math.min(100, Math.round(actualVolume))));
   $("#playerVolumeValue").textContent = `${Math.round(actualVolume)}%`;
   muteButton.textContent = muted ? "Unmute" : "Mute";
