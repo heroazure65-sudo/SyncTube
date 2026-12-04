@@ -1010,6 +1010,11 @@ function getPlayerFrameSize() {
   if (!frame) return null;
   const rect = frame.getBoundingClientRect();
   if (rect.width < 200 || rect.height < 200) return null;
+  if (document.body.classList.contains("player-fullscreen-active")) {
+    const width = Math.max(window.innerWidth, window.innerHeight * (16 / 9));
+    const height = Math.max(window.innerHeight, window.innerWidth * (9 / 16));
+    return { width: Math.round(width), height: Math.round(height) };
+  }
   return { width: Math.round(rect.width), height: Math.round(rect.height) };
 }
 function resizeYouTubePlayer() {
@@ -2393,37 +2398,50 @@ bind("#shareCurrentVideoBtn", "click", async () => {
 bind("#playerSettingsBtn", "click", openPlayerSettings);
 bind("#closePlayerSettingsBtn", "click", closePlayerSettings);
 bind("#playerSettingsSheet", "click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
-bind("#playerFullscreenBtn", "click", async () => {
-  const playerCard = $("#playerCard");
-  try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen();
-      return;
+let fullscreenControlsTimer = null;
+function revealFullscreenControls() {
+  document.body.classList.remove("player-controls-idle");
+  if (fullscreenControlsTimer) window.clearTimeout(fullscreenControlsTimer);
+  fullscreenControlsTimer = window.setTimeout(() => {
+    if (document.body.classList.contains("player-fullscreen-active")) {
+      document.body.classList.add("player-controls-idle");
     }
-    if (!playerCard.requestFullscreen) {
-      toast("Fullscreen is not supported here. Rotate your phone to landscape instead.");
-      return;
-    }
-    await playerCard.requestFullscreen();
-    // Android browsers can lock orientation after entering fullscreen. If not
-    // supported, the player still fills the screen and follows device rotation.
-    try { await screen.orientation?.lock?.("landscape"); } catch { /* browser/device may not allow orientation lock */ }
-  } catch {
-    toast("Could not open fullscreen. Rotate your phone to landscape and try again.");
-  }
-});
-document.addEventListener("fullscreenchange", () => {
-  const active = document.fullscreenElement === $("#playerCard");
-  document.body.classList.toggle("player-fullscreen-active", active);
-  const button = $("#playerFullscreenBtn");
-  button.textContent = active ? "⤢" : "⛶";
-  button.title = active ? "Exit fullscreen" : "Fullscreen landscape player";
-  button.setAttribute("aria-label", button.title);
+  }, 2600);
+}
+function leaveCustomPlayerFullscreen() {
+  document.body.classList.remove("player-fullscreen-active", "player-controls-idle");
+  if (fullscreenControlsTimer) window.clearTimeout(fullscreenControlsTimer);
+  fullscreenControlsTimer = null;
+  try { screen.orientation?.unlock?.(); } catch { /* optional API */ }
   resizeYouTubePlayer();
-  if (!active) {
-    try { screen.orientation?.unlock?.(); } catch { /* optional API */ }
+}
+bind("#playerFullscreenBtn", "click", async () => {
+  const active = document.body.classList.contains("player-fullscreen-active");
+  if (active) {
+    leaveCustomPlayerFullscreen();
+    return;
+  }
+  // Use an in-page immersive player instead of the browser Fullscreen API.
+  // This avoids Android's persistent "drag from the top to exit" system toast.
+  document.body.classList.add("player-fullscreen-active");
+  revealFullscreenControls();
+  try { await screen.orientation?.lock?.("landscape"); } catch { /* rotation can be manual */ }
+  resizeYouTubePlayer();
+});
+bind("#playerFrame", "click", (event) => {
+  if (!document.body.classList.contains("player-fullscreen-active")) return;
+  if (event.target.closest("button, input")) return;
+  revealFullscreenControls();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("player-fullscreen-active")) {
+    leaveCustomPlayerFullscreen();
   }
 });
+window.addEventListener("resize", () => {
+  if (document.body.classList.contains("player-fullscreen-active")) revealFullscreenControls();
+  resizeYouTubePlayer();
+}, { passive: true });
 window.addEventListener("resize", resizeYouTubePlayer, { passive: true });
 bind("#closeAccountSheetBtn", "click", closeAccountSheet);
 bind("#accountSheet", "click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
