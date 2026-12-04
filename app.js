@@ -2427,10 +2427,26 @@ bind("#playerFullscreenBtn", "click", async () => {
     leaveCustomPlayerFullscreen();
     return;
   }
-  // CSS immersive mode deliberately avoids Android's five-second native
-  // fullscreen exit notice. Keep controls visible in portrait orientation.
+  const surface = $("#playerCard");
+  try {
+    if (surface?.requestFullscreen && !document.fullscreenElement) {
+      await surface.requestFullscreen({ navigationUI: "hide" });
+    } else if (!surface?.requestFullscreen) {
+      document.body.classList.add("player-fullscreen-active");
+    }
+  } catch (error) {
+    console.info("Native fullscreen unavailable; keeping immersive player mode", error);
+    document.body.classList.add("player-fullscreen-active");
+  }
   document.body.classList.add("player-fullscreen-active");
   revealFullscreenControls();
+  // Restore the previous working Android behavior: enter native fullscreen,
+  // then request landscape orientation from the same user gesture.
+  try {
+    if (screen.orientation?.lock) await screen.orientation.lock("landscape");
+  } catch (error) {
+    console.info("Landscape lock unavailable on this browser", error);
+  }
   resizeYouTubePlayer();
 });
 document.addEventListener("fullscreenchange", () => {
