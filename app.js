@@ -2430,7 +2430,7 @@ bind("#playerFullscreenBtn", "click", async () => {
   const surface = $("#playerCard");
   try {
     if (surface?.requestFullscreen && !document.fullscreenElement) {
-      await surface.requestFullscreen({ navigationUI: "hide" });
+      await surface.requestFullscreen();
     } else if (!surface?.requestFullscreen) {
       document.body.classList.add("player-fullscreen-active");
     }
