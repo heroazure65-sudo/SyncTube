@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090a10">
+<meta name="description" content="SyncTube 3D home concept — a visual prototype, separate from the live app.">
+<title>SyncTube — 3D Home Concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div><div class="glow glow-a" aria-hidden="true"></div><div class="glow glow-b" aria-hidden="true"></div>
+<header class="topbar">
+ <a class="brand" href="#" aria-label="SyncTube"><span class="brand-icon"><svg viewBox="0 0 48 48"><path d="M24 4 43 14.8v18.4L24 44 5 33.2V14.8L24 4Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m19 15 14 9-14 9V15Z" fill="currentColor"/></svg></span><span>sync<span>tube</span></span></a>
+ <nav><a class="active" href="#home">Discover</a><a href="#rooms">Rooms</a><a href="#how">How it works</a></nav>
+ <button class="profile" type="button" aria-label="Profile"><span>H</span><i></i></button>
+</header>
+<main id="home">
+ <section class="hero">
+  <div class="hero-copy">
+   <div class="eyebrow"><span class="pulse"></span> YOUR PEOPLE. ONE SHARED SCREEN.</div>
+   <h1>Make watching<br>feel <em>together.</em></h1>
+   <p class="intro">Find your people, settle into a room, and press play. Every moment stays in sync — wherever everyone is.</p>
+   <div class="actions"><a class="primary" href="#rooms">Explore rooms <span>↗</span></a><a class="secondary" href="#how">See how it works <span>→</span></a></div>
+   <div class="proof"><div class="avatars"><span>A</span><span>J</span><span>M</span><span>+</span></div><span>Good videos are better shared.</span></div>
+  </div>
+  <div class="stage-wrap" id="stage" aria-label="Interactive 3D illustration of a shared watch room">
+   <div class="stage-grid"></div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+   <div class="float-chip chip-live"><span class="pulse"></span> ROOM LIVE <b>· 4 watching</b></div>
+   <div class="scene" id="scene">
+    <div class="back-panel"></div>
+    <div class="screen-card">
+     <div class="screen-top"><span class="screen-brand"><i></i> SYNC ROOM</span><span class="live-label">● LIVE</span></div>
+     <div class="screen-art"><div class="sun"></div><div class="mountain mountain-back"></div><div class="mountain mountain-front"></div><div class="play-button">▶</div><div class="screen-caption">THE NIGHT IS YOUNG</div></div>
+     <div class="screen-bottom"><div class="track"><b></b></div><div class="screen-controls"><span>▶</span><span>01:24 / 08:42</span><span>◖))</span></div></div>
+    </div>
+    <div class="float-card member-card"><div class="member-avatars"><span>H</span><span>J</span><span>M</span></div><div><b>Your crew</b><small>watching together</small></div><span class="online-dot"></span></div>
+    <div class="float-card sync-card"><span class="sync-symbol">⌁</span><div><b>Perfectly in sync</b><small>Playback connected</small></div><span class="check">✓</span></div>
+    <div class="mini-tile"><span class="mini-play">▶</span><span><b>Up next</b><small>Shared playlist · 12 videos</small></span></div>
+   </div>
+   <div class="float-chip chip-bottom">✦ <b>ONE LINK.</b> ALL TOGETHER.</div>
+  </div>
+ </section>
+ <section class="room-section" id="rooms">
+  <div class="section-head"><div><div class="eyebrow">A LITTLE SOMETHING TO WATCH</div><h2>Rooms worth dropping into.</h2></div><a href="#how">View all rooms <span>→</span></a></div>
+  <div class="room-grid">
+   <article class="room-card room-one"><div class="room-visual"><span class="room-tag">TRENDING</span><div class="visual-moon"></div><div class="visual-hill"></div><span class="visual-word">AFTER<br>HOURS</span></div><div class="room-info"><div><h3>Late night lounge</h3><p>Music · mixes · good energy</p></div><span class="watching"><i></i> 8</span></div></article>
+   <article class="room-card room-two"><div class="room-visual"><span class="room-tag">CHILL</span><div class="visual-sphere"></div><span class="visual-word">SLOW<br>SUNDAY</span></div><div class="room-info"><div><h3>Sunday cinema</h3><p>Films · trailers · conversations</p></div><span class="watching"><i></i> 5</span></div></article>
+   <article class="room-card room-three"><div class="room-visual"><span class="room-tag">NEW</span><div class="visual-rings"></div><span class="visual-word">PLAY<br>AGAIN</span></div><div class="room-info"><div><h3>The rewind room</h3><p>Classics · clips · nostalgia</p></div><span class="watching"><i></i> 3</span></div></article>
+  </div>
+ </section>
+ <section class="bottom-note" id="how"><span class="note-icon">⌁</span><div><b>Not another group chat.</b><p>It's your shared screen. The conversation happens around what you're watching.</p></div><span class="note-spark">✦</span></section>
+</main>
+<footer><span class="brand small"><span class="brand-icon"><svg viewBox="0 0 48 48"><path d="M24 4 43 14.8v18.4L24 44 5 33.2V14.8L24 4Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m19 15 14 9-14 9V15Z" fill="currentColor"/></svg></span><span>sync<span>tube</span></span></span><span>3D HOME CONCEPT · NOT CONNECTED TO LIVE ROOMS</span></footer>
+<script src="./prototype.js" defer></script>
+</body></html>
