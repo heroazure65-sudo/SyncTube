@@ -829,3 +829,38 @@ body[data-gate="pending"] #pendingGate {
 .mobile-bottom-nav.hidden {
   display: none !important;
 }
+
+
+/* Repair the custom host play/pause control. Plyr's global button defaults
+   must not turn the icon into a white block on mobile browsers. */
+.host-playback-controls .plyr-control-strip {
+  display:flex; align-items:center; gap:8px; min-width:0;
+}
+.host-playback-controls .plyr__control {
+  appearance:none; -webkit-appearance:none;
+  display:inline-flex; align-items:center; justify-content:center;
+  flex:0 0 38px; width:38px; min-width:38px; height:38px;
+  padding:0; border:1px solid rgba(220,230,220,.2);
+  border-radius:4px; background:#202720; color:#f0f4ee;
+  font:600 18px/1 Inter, sans-serif; opacity:1;
+}
+.host-playback-controls .plyr__control .plyr-icon {
+  display:block; color:inherit; font:700 18px/1 Inter,sans-serif;
+  background:transparent; border:0; padding:0; margin:0;
+}
+.host-playback-controls .plyr__control:disabled { opacity:.4; }
+.host-playback-controls .plyr-play-toggle {
+  flex-basis:42px; width:42px; min-width:42px;
+  background:#c9e56b; border-color:#c9e56b; color:#172014;
+}
+.host-playback-controls .plyr-play-toggle .plyr-icon { color:#172014; }
+.host-playback-controls .plyr-time-current,
+.host-playback-controls .plyr-time-duration { flex:0 0 auto; white-space:nowrap; }
+.host-playback-controls .plyr__progress__input { min-width:20px; flex:1 1 80px; }
+@media(max-width:420px) {
+  .host-playback-controls .plyr-control-strip { gap:5px; }
+  .host-playback-controls .plyr__control { flex-basis:32px; width:32px; min-width:32px; height:34px; }
+  .host-playback-controls .plyr-play-toggle { flex-basis:36px; width:36px; min-width:36px; }
+  .host-playback-controls .plyr-time-current,
+  .host-playback-controls .plyr-time-duration { font-size:10px; }
+}
