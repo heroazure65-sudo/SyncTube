@@ -76,6 +76,9 @@ function initials(value) {
 function escapeText(value) { return String(value ?? ""); }
 function boundedText(value, maxLength, fallback) { return String(value ?? "").trim().slice(0, maxLength) || fallback; }
 function showGate(which) {
+  // Set the page-level gate first. CSS uses this as a second, fail-safe
+  // visibility boundary so stale app markup can never sit below login.
+  document.body.dataset.gate = which;
   $("#authGate").classList.toggle("hidden", which !== "auth");
   $("#pendingGate").classList.toggle("hidden", which !== "pending");
   $("#appShell").classList.toggle("hidden", which !== "app");
