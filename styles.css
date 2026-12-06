@@ -784,3 +784,18 @@ body { font-size:14px; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important; }
 }
+
+
+/* Final restraint pass: no decorative glow, pill labels, or competing bright login action */
+*,*::before,*::after { box-shadow:none!important; text-shadow:none!important; }
+.live-dot,.room-chip-dot { box-shadow:none!important; }
+.eyebrow,.side-label,.owner-tag,.state-badge,.player-sync-badge,.room-status,.room-privacy-tag {
+  text-transform:capitalize!important; letter-spacing:0!important; font-size:11px!important;
+}
+.google-auth-btn {
+  background:transparent!important; color:var(--text)!important;
+  border:1px solid #536055!important; font-weight:600!important;
+}
+button,input,select,textarea,.room-chip,.category-chip,.person-pill,.owner-tag,.state-badge,.room-status,.room-privacy-tag {
+  border-radius:4px!important;
+}
