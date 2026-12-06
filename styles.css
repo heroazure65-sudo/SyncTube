@@ -799,3 +799,33 @@ body { font-size:14px; }
 button,input,select,textarea,.room-chip,.category-chip,.person-pill,.owner-tag,.state-badge,.room-status,.room-privacy-tag {
   border-radius:4px!important;
 }
+
+
+/* Authentication is a mutually exclusive page state, not a panel above the app.
+   Keep this guard last so stale markup or accidental class changes cannot expose
+   the authenticated workspace while signed out or awaiting owner approval. */
+body[data-gate="auth"] #pendingGate,
+body[data-gate="auth"] #appShell,
+body[data-gate="auth"] .mobile-bottom-nav,
+body[data-gate="pending"] #authGate,
+body[data-gate="pending"] #appShell,
+body[data-gate="pending"] .mobile-bottom-nav,
+body[data-gate="app"] #authGate,
+body[data-gate="app"] #pendingGate {
+  display: none !important;
+}
+body[data-gate="auth"],
+body[data-gate="pending"] {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+body[data-gate="auth"] #authGate,
+body[data-gate="pending"] #pendingGate {
+  display: block;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+#appShell.hidden,
+.mobile-bottom-nav.hidden {
+  display: none !important;
+}
