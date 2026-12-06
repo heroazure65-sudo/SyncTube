@@ -13,24 +13,25 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./motion-sounds.css">
   <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css">
 </head>
 <body>
-  <div class="ambient ambient-one" aria-hidden="true"></div>
-  <div class="ambient ambient-two" aria-hidden="true"></div>
+  
 
   <section id="authGate" class="gate-screen">
     <div class="gate-card">
-      <a class="brand brand-large" href="#" aria-label="SyncTube home">
-        <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandGradient" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ad83ff"/><stop offset="1" stop-color="#52e6ed"/></linearGradient></defs><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="url(#brandGradient)" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="url(#brandGradient)"/></svg></span>
-        <span class="brand-word">sync<span>tube</span></span>
-      </a>
-      <div class="gate-eyebrow"><span class="live-dot"></span> PRIVATE WATCH ROOMS</div>
-      <h1 id="authTitle">Your people.<br><span>Your watch party.</span></h1>
-      <p class="gate-copy">Load a playlist once and watch it together in a private room. One shared screen for everyone.</p>
+      <div class="auth-intro">
+        <a class="brand brand-large" href="#" aria-label="SyncTube home">
+          <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#d8ded8" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#d8ded8"/></svg></span>
+          <span class="brand-word">sync<span>tube</span></span>
+        </a>
+        <h1 id="authTitle">Watch videos together,<br><span>in sync.</span></h1>
+        <p class="gate-copy">Create a room, add a YouTube video or playlist, and watch with friends. Playback stays synchronized while everyone can chat.</p>
+      </div>
+      <div class="auth-form-column">
       <div class="auth-tabs" role="tablist" aria-label="Authentication">
         <button class="auth-tab active" id="signInTab" role="tab" aria-selected="true">Sign in</button>
         <button class="auth-tab" id="signUpTab" role="tab" aria-selected="false">Create account</button>
@@ -41,23 +42,21 @@
         <label class="field-wrap">Password<input id="passwordInput" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"></label>
         <button class="btn btn-primary btn-wide" id="authSubmit" type="submit">Sign in <span aria-hidden="true">↗</span></button>
       </form>
-      <div class="auth-divider"><span></span><small>OR CONTINUE WITH</small><span></span></div>
+      <div class="auth-divider"><span></span><small>Or continue with</small><span></span></div>
       <button id="googleSignInBtn" class="google-auth-btn" type="button">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.9c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.38 37.95 46.98 31.85 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.93 7.56 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.73-6c-2.14 1.44-4.88 2.3-8.17 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
         Continue with Google
       </button>
       <p id="authMessage" class="form-message" role="status"></p>
-      <div class="gate-foot"><span class="shield-icon">◈</span> Invite-only access · Firebase-secured rooms</div>
+      <div class="gate-foot">Accounts are approved by the SyncTube owner.</div>
+      </div>
     </div>
-    <div class="gate-side-note">NOT ANOTHER GROUP CHAT.<br><strong>IT'S YOUR SHARED SCREEN.</strong></div>
   </section>
 
   <section id="pendingGate" class="gate-screen hidden">
     <div class="gate-card pending-card">
-      <div class="pending-icon">⌁</div>
-      <div class="gate-eyebrow">ACCOUNT CREATED</div>
-      <h1>You're on<br><span>the guest list.</span></h1>
-      <p class="gate-copy">Choose the name your friends will see and send an approval request to the SyncTube owner.</p>
+      <h1>Your account is<br><span>awaiting approval.</span></h1>
+      <p class="gate-copy">Choose the name your friends will see, then request approval from the SyncTube owner.</p>
       <form id="pendingProfileForm" class="auth-form">
         <label class="field-wrap">Your display name<input id="pendingDisplayNameInput" type="text" maxlength="32" autocomplete="nickname" required placeholder="What should friends call you?"></label>
         <button class="btn btn-primary btn-wide" id="savePendingProfileBtn" type="submit">Save display name</button>
@@ -71,7 +70,7 @@
   <div id="appShell" class="app-shell hidden">
     <aside class="sidebar">
       <a class="brand" href="#top" aria-label="SyncTube home">
-        <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandGradient2" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ad83ff"/><stop offset="1" stop-color="#52e6ed"/></linearGradient></defs><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="url(#brandGradient2)" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="url(#brandGradient2)"/></svg></span>
+        <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#d8ded8" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#d8ded8"/></svg></span>
         <span class="brand-word">sync<span>tube</span></span>
       </a>
       <div class="side-label">WORKSPACE</div>
@@ -98,7 +97,7 @@
 
     <main id="top" class="main-area">
       <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#a98aff" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#6ee7f0"/></svg></span><span class="brand-word">sync<span>tube</span></span></div>
+        <div class="mobile-brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#d8ded8" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#d8ded8"/></svg></span><span class="brand-word">sync<span>tube</span></span></div>
         <form id="playlistForm" class="search-bar playlist-bar">
           <span class="search-icon">↗</span>
           <input id="playlistInput" type="url" maxlength="500" placeholder="Add a YouTube or Instagram link to the room…" aria-label="YouTube or Instagram URL for the shared room" autocomplete="off" required>
@@ -114,13 +113,11 @@
       <div class="workspace">
         <section class="discover-column">
           <div class="welcome-row playlist-welcome">
-            <div><div class="eyebrow" id="pageEyebrow">ONE LINK. THE WHOLE SEASON.</div><h1>Queue the <span>whole story.</span></h1><p>Join a room, add a playlist, and everyone follows the same episode.</p></div>
-            <div class="daily-pill"><span class="sparkle">✦</span> One shared screen</div>
+            <div><h1>Watch videos together, <span>in sync.</span></h1><p>Create a room, add a YouTube video or playlist, and watch together with synchronized playback and room chat.</p></div>
           </div>
-          <section class="playlist-import-card" aria-labelledby="playlistImportTitle">
-            <div class="import-icon">♫</div>
-            <div class="import-copy"><span class="eyebrow">QUICK START</span><h2 id="playlistImportTitle">Bring in a playlist</h2><p>The host loads a complete YouTube playlist or builds a queue. Everyone in the room watches the same shared screen.</p></div>
-            <div class="import-hint"><span>SHARED PLAYBACK</span><strong>YouTube playlists</strong><strong>Custom video queues</strong><button id="installAppBtn" class="btn btn-outline btn-small hidden" type="button">Install app</button></div>
+          <section class="playlist-intro" aria-labelledby="playlistImportTitle">
+            <div class="import-copy"><h2 id="playlistImportTitle">Add a playlist</h2><p>The room host can load a YouTube playlist or build a queue from individual videos. Everyone in the room follows the same playback.</p></div>
+            <button id="installAppBtn" class="btn btn-outline btn-small hidden" type="button">Install app</button>
           </section>
           <details id="bulkQueueBuilder" class="bulk-queue-builder">
             <summary><span>＋</span> Build a custom queue from separate videos</summary>
