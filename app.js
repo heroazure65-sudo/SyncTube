@@ -2430,10 +2430,16 @@ bind("#playerFullscreenBtn", "click", async () => {
     leaveCustomPlayerFullscreen();
     return;
   }
-  // Use SyncTube's CSS immersive mode instead of the browser Fullscreen API.
-  // Android/Chrome displays a system-owned "To exit full screen" prompt when
-  // requestFullscreen() is called; a website cannot dismiss that prompt.
-  // Keeping this in-page avoids triggering it while preserving the player UI.
+  // Enter real fullscreen from this explicit user tap so Android Chrome can
+  // apply the landscape orientation lock and expand the video to the display.
+  const surface = $("#playerCard");
+  try {
+    if (surface?.requestFullscreen && !document.fullscreenElement) {
+      await surface.requestFullscreen();
+    }
+  } catch (error) {
+    console.info("Native fullscreen unavailable; using SyncTube immersive mode", error);
+  }
   document.body.classList.add("player-fullscreen-active");
   revealFullscreenControls();
   try {
