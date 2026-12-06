@@ -267,17 +267,13 @@ function setupAppScreens() {
   homeHero.className = "sync-home-hero";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "sync-home-copy";
-  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> YOUR CREW. ONE SHARED SCREEN.</span><h2>Every screen.<br><span>Same moment.</span></h2><p>Start a watch party, bring your people together, and let the room stay in sync.</p><div class="sync-home-proof"><span>● Shared YouTube playback</span><span>◈ Public or invite-only rooms</span></div>';
+  homeHeroCopy.innerHTML = '<span class="sync-home-kicker">SYNC TUBE / WATCH TOGETHER</span><h2>Good videos.<br><span>Better together.</span></h2><p>Pick a room. Press play. Stay in sync.</p>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions sync-home-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Start a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms <span>↗</span></button><button class="sync-home-watch-link" id="homeOpenWatchBtn" type="button">Continue to your watch screen <span>→</span></button>';
   homeHeroCopy.append(homeActions);
-  const homeArt = document.createElement("div");
-  homeArt.className = "sync-home-art";
-  homeArt.setAttribute("aria-hidden", "true");
-  homeArt.innerHTML = '<div class="sync-orbit sync-orbit-one"></div><div class="sync-orbit sync-orbit-two"></div><div class="sync-orbit sync-orbit-three"></div><div class="sync-home-core"><span>▶</span></div><div class="sync-float-card sync-float-live"><i></i><strong>ROOM IN SYNC</strong><small>Playback shared</small></div><div class="sync-float-card sync-float-crew"><div class="sync-faces"><i>A</i><i>J</i><i>M</i></div><strong>Your people</strong><small>All on one screen</small></div>';
-  homeHero.append(homeHeroCopy, homeArt);
-  home.append(homeHero, gettingStarted);
+  homeHero.append(homeHeroCopy);
+  home.append(homeHero);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
