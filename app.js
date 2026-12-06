@@ -2430,25 +2430,16 @@ bind("#playerFullscreenBtn", "click", async () => {
     leaveCustomPlayerFullscreen();
     return;
   }
-  const surface = $("#playerCard");
-  try {
-    if (surface?.requestFullscreen && !document.fullscreenElement) {
-      await surface.requestFullscreen();
-    } else if (!surface?.requestFullscreen) {
-      document.body.classList.add("player-fullscreen-active");
-    }
-  } catch (error) {
-    console.info("Native fullscreen unavailable; keeping immersive player mode", error);
-    document.body.classList.add("player-fullscreen-active");
-  }
+  // Use SyncTube's CSS immersive mode instead of the browser Fullscreen API.
+  // Android/Chrome displays a system-owned "To exit full screen" prompt when
+  // requestFullscreen() is called; a website cannot dismiss that prompt.
+  // Keeping this in-page avoids triggering it while preserving the player UI.
   document.body.classList.add("player-fullscreen-active");
   revealFullscreenControls();
-  // Restore the previous working Android behavior: enter native fullscreen,
-  // then request landscape orientation from the same user gesture.
   try {
     if (screen.orientation?.lock) await screen.orientation.lock("landscape");
   } catch (error) {
-    console.info("Landscape lock unavailable on this browser", error);
+    console.info("Landscape lock unavailable; rotate the device manually", error);
   }
   resizeYouTubePlayer();
 });
