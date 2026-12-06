@@ -277,7 +277,7 @@ function setupAppScreens() {
   home.append(homeHero);
   const homeLinks = document.createElement("section");
   homeLinks.className = "home-destinations";
-  homeLinks.innerHTML = '<a href="#" class="home-destination" id="homeJoinRoomBtn"><span><strong>Find a room</strong><small>Browse public watch parties and join a video already in progress.</small></span><span aria-hidden="true">→</span></a><a href="#" class="home-destination" id="homeOpenWatchBtn"><span><strong>Your watch screen</strong><small>Open the shared player, playlist, participants and room chat.</small></span><span aria-hidden="true">→</span></a>';
+  homeLinks.innerHTML = '<button type="button" class="home-destination" id="homeJoinRoomBtn"><span><strong>Find a room</strong><small>Browse public watch parties and join a video already in progress.</small></span><span aria-hidden="true">→</span></button><button type="button" class="home-destination" id="homeOpenWatchBtn"><span><strong>Your watch screen</strong><small>Open the shared player, playlist, participants and room chat.</small></span><span aria-hidden="true">→</span></button>';
   home.append(homeLinks);
 
   const publicRoomsCard = document.createElement("section");
