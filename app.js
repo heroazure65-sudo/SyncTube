@@ -208,7 +208,8 @@ function setupAppScreens() {
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
 
-  const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
+  const home = makeAppView("home", "Home", "");
+  home.querySelector(".view-heading")?.remove();
   const explore = makeAppView("explore", "New rooms", "Find a public watch party hosted by an approved SyncTube member.");
   const rooms = makeAppView("rooms", "My rooms", "Your watch parties and invitations, all in one place.");
   const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
@@ -267,13 +268,17 @@ function setupAppScreens() {
   homeHero.className = "sync-home-hero";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "sync-home-copy";
-  homeHeroCopy.innerHTML = '<span class="sync-home-kicker">SYNC TUBE / WATCH TOGETHER</span><h2>Good videos.<br><span>Better together.</span></h2><p>Pick a room. Press play. Stay in sync.</p>';
+  homeHeroCopy.innerHTML = '<h1>Watch together.<br>Stay in sync.</h1><p>SyncTube lets friends watch the same YouTube video in one shared room, with synchronized playback and room chat.</p>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions sync-home-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Start a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms <span>↗</span></button><button class="sync-home-watch-link" id="homeOpenWatchBtn" type="button">Continue to your watch screen <span>→</span></button>';
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Create a room</button>';
   homeHeroCopy.append(homeActions);
   homeHero.append(homeHeroCopy);
   home.append(homeHero);
+  const homeLinks = document.createElement("section");
+  homeLinks.className = "home-destinations";
+  homeLinks.innerHTML = '<a href="#" class="home-destination" id="homeJoinRoomBtn"><span><strong>Find a room</strong><small>Browse public watch parties and join a video already in progress.</small></span><span aria-hidden="true">→</span></a><a href="#" class="home-destination" id="homeOpenWatchBtn"><span><strong>Your watch screen</strong><small>Open the shared player, playlist, participants and room chat.</small></span><span aria-hidden="true">→</span></a>';
+  home.append(homeLinks);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
