@@ -1,4 +1,4 @@
-const CACHE_NAME = "synctube-shell-v8";
+const CACHE_NAME = "synctube-shell-v9";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -40,6 +40,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isCriticalModule = /\/(app\.js|firebase-config\.js)$/.test(url.pathname);
+  const isAppShellAsset = /\/(index\.html|styles\.css|motion-sounds\.css|motion-sounds\.js)$/.test(url.pathname);
 
   if (request.mode === "navigate") {
     event.respondWith(
@@ -56,7 +57,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (isCriticalModule) {
+  if (isCriticalModule || isAppShellAsset) {
     event.respondWith(
       fetch(new Request(request, { cache: "no-store" }))
         .then((response) => {
