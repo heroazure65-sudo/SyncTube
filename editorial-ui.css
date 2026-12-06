@@ -58,3 +58,12 @@ body,button,input,select,textarea{font-family:Inter,system-ui,sans-serif!importa
  .home-destinations{margin-top:28px}
  .home-destination{padding:18px 1px}
 }
+
+/* Remove remaining template-era treatments called out in the brief. */
+:where(.daily-pill,.category-chip,.result-count,.room-chip,.state-badge,.room-status,.sound-status-pill,.owner-tag,.person-pill,.mini-status,.nav-item,.bottom-nav-item,.btn,.auth-tab,.auth-tabs,.gate-card,.feature-card,.player-card,.room-card,.owner-card,.modal-card,.settings-sheet,.search-bar,.field-wrap input,.field-wrap select,.field-wrap textarea){border-radius:3px!important}
+:where(.eyebrow,.gate-eyebrow,.side-label,.auth-divider small,.sound-status-pill,.gate-foot){text-transform:none!important;letter-spacing:0!important}
+:where(.sync-home-copy h1,.sync-home-copy h2,.gate-card h1,.welcome-row h1,.view-heading h1){background:none!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
+*{text-shadow:none}
+.home-destination{width:100%;text-align:left;font:inherit;cursor:pointer;background:transparent;border-top:0;border-left:0;border-right:0;border-radius:0!important}
+.home-destination:hover{color:#fff}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
