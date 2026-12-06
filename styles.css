@@ -864,3 +864,94 @@ body[data-gate="pending"] #pendingGate {
   .host-playback-controls .plyr-time-current,
   .host-playback-controls .plyr-time-duration { font-size:10px; }
 }
+
+
+/* Mobile player controls: keep pause/play inside the video frame,
+   below the title overlay, with a large touch target. These rules load
+   after Plyr so its default control positioning cannot override them. */
+.player-frame #hostPlaybackControls.host-playback-controls {
+  position:absolute !important;
+  z-index:12 !important;
+  left:10px !important;
+  right:10px !important;
+  bottom:10px !important;
+  top:auto !important;
+  width:auto !important;
+  margin:0 !important;
+  padding:8px 10px !important;
+  display:flex;
+  align-items:center;
+  border:1px solid rgba(255,255,255,.2) !important;
+  border-radius:5px !important;
+  background:rgba(8,12,10,.88) !important;
+  backdrop-filter:blur(5px);
+  -webkit-backdrop-filter:blur(5px);
+  pointer-events:auto !important;
+}
+.player-frame #hostPlaybackControls.hidden { display:none !important; }
+#hostPlaybackControls .plyr-control-strip {
+  display:flex !important;
+  align-items:center !important;
+  gap:8px !important;
+  width:100% !important;
+  min-width:0 !important;
+}
+#hostPlaybackControls .plyr__control {
+  flex:0 0 40px !important;
+  width:40px !important;
+  min-width:40px !important;
+  height:40px !important;
+  padding:0 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  touch-action:manipulation;
+}
+#hostPlaybackControls #hostPlayPauseBtn {
+  flex:0 0 48px !important;
+  width:48px !important;
+  min-width:48px !important;
+  height:44px !important;
+  background:#c9e56b !important;
+  border:1px solid #c9e56b !important;
+  color:#172014 !important;
+}
+#hostPlaybackControls #hostPlayPauseBtn .plyr-icon {
+  color:#172014 !important;
+  font-size:20px !important;
+  line-height:1 !important;
+}
+#hostPlaybackControls .plyr-time-current,
+#hostPlaybackControls .plyr-time-duration {
+  flex:0 0 auto !important;
+  white-space:nowrap !important;
+  font-size:11px !important;
+}
+#hostPlaybackControls .plyr__progress__input {
+  flex:1 1 60px !important;
+  min-width:20px !important;
+  width:auto !important;
+  margin:0 !important;
+}
+@media(max-width:480px) {
+  .player-frame #hostPlaybackControls.host-playback-controls {
+    left:7px !important; right:7px !important; bottom:7px !important;
+    padding:6px 7px !important;
+  }
+  #hostPlaybackControls .plyr-control-strip { gap:5px !important; }
+  #hostPlaybackControls .plyr__control {
+    flex-basis:34px !important; width:34px !important; min-width:34px !important;
+    height:36px !important;
+  }
+  #hostPlaybackControls #hostPlayPauseBtn {
+    flex-basis:44px !important; width:44px !important; min-width:44px !important;
+    height:42px !important;
+  }
+  #hostPlaybackControls .plyr-time-current,
+  #hostPlaybackControls .plyr-time-duration { font-size:10px !important; }
+}
+@media(max-width:360px) {
+  #hostPlaybackControls #previousVideoBtn,
+  #hostPlaybackControls #nextVideoBtn,
+  #hostPlaybackControls #playerSettingsBtnInline { display:none !important; }
+}
