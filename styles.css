@@ -955,3 +955,20 @@ body[data-gate="pending"] #pendingGate {
   #hostPlaybackControls #nextVideoBtn,
   #hostPlaybackControls #playerSettingsBtnInline { display:none !important; }
 }
+
+
+/* Shared YouTube playback is controlled by SyncTube, not the embedded
+   YouTube touch layer. Keep the custom room controls interactive above it. */
+#playerFrame #player,
+#playerFrame #player iframe {
+  pointer-events: none !important;
+  -webkit-touch-callout: none;
+}
+#playerFrame #hostPlaybackControls,
+#playerFrame #hostPlaybackControls * {
+  pointer-events: auto !important;
+}
+#playerFrame #memberStartOverlay,
+#playerFrame #memberStartOverlay * {
+  pointer-events: auto !important;
+}
