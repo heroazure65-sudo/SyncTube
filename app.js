@@ -1335,7 +1335,7 @@ function syncHostPlaybackControls() {
   const state = safePlayerState();
   const playing = state === window.YT.PlayerState.PLAYING;
   const playButton = $("#hostPlayPauseBtn");
-  playButton.textContent = playing ? "Ⅱ" : "▶";
+  playButton.innerHTML = `<span class="plyr-icon" aria-hidden="true">${playing ? "Ⅱ" : "▶"}</span>`;
   playButton.setAttribute("aria-label", playing ? "Pause shared video" : "Play shared video");
   playButton.title = playing ? "Pause" : "Play";
   let playlistLength = 0;
