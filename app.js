@@ -2,7 +2,7 @@ import { firebaseConfig } from "./firebase-config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, updateProfile, signOut,
+  createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut,
   GoogleAuthProvider, signInWithPopup
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
@@ -464,6 +464,9 @@ bind("#authForm", "submit", async (event) => {
       const displayName = $("#displayNameInput").value.trim() || email.split("@")[0];
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(credential.user, { displayName });
+      await sendEmailVerification(credential.user);
+      await signOut(auth);
+      setMessage("#authMessage", "Verification email sent. Verify your address, then sign in again to request SyncTube approval.", "success");
     }
   } catch (error) {
     const friendly = ({
@@ -543,6 +546,9 @@ function watchOwnApprovalRequest() {
 }
 bind("#requestApprovalBtn", "click", async () => {
   if (!currentUser || !memberProfile?.displayName) return setMessage("#pendingMessage", "Save your display name first.", "error");
+  if (currentUser.email && currentUser.emailVerified !== true) {
+    return setMessage("#pendingMessage", "Verify your email address first. Open the verification link, then sign in again.", "error");
+  }
   const button = $("#requestApprovalBtn"); setBusy(button, true, "Sending request…");
   try {
     const requestRef = ref(db, `approvalRequests/${currentUser.uid}`);
@@ -582,9 +588,11 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     memberProfile = snapshot.exists() ? snapshot.val() : null;
     if (!memberProfile || memberProfile.active !== true) {
       $("#pendingDisplayNameInput").value = user.displayName || "";
-      setMessage("#pendingMessage", user.displayName
-        ? `Signed in as ${user.displayName}. Save your display name, then request approval.`
-        : "Choose a display name, save it, then request approval.");
+      setMessage("#pendingMessage", user.email && user.emailVerified !== true
+        ? "Your email address is not verified yet. Verify it, then sign in again before requesting approval."
+        : (user.displayName
+          ? `Signed in as ${user.displayName}. Save your display name, then request approval.`
+          : "Choose a display name, save it, then request approval."));
       watchOwnApprovalRequest();
       if (ownMembershipUnsub) ownMembershipUnsub();
       ownMembershipUnsub = onValue(ref(db, `members/${user.uid}`), async (memberSnap) => {
