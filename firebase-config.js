@@ -1,12 +1,11 @@
-// SyncTube Web App configuration in the schoolfriends-dev Firebase project.
-// These browser values are public by design. Protect data with Authentication and Database Rules.
+// SyncTube Security Lab Firebase configuration.
+// This branch is isolated from production and uses the SyncTube-Security-Lab project.
 export const firebaseConfig = {
-  apiKey: "AIzaSyBkHqLMsR_UR_NeRaaGb-0c5MRrWzy3w6Y",
-  authDomain: "schoolfriends-dev.firebaseapp.com",
-  databaseURL: "https://schoolfriends-dev-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "schoolfriends-dev",
-  storageBucket: "schoolfriends-dev.firebasestorage.app",
-  messagingSenderId: "807033346729",
-  appId: "1:807033346729:web:72531d797a9b8f3308e7b8",
-  measurementId: "G-V8RBNKK725"
+  apiKey: "AIzaSyBFt8qwcYj4oQNiDgKV5zAVy5Js4YNMqX4",
+  authDomain: "synctube-security-lab.firebaseapp.com",
+  databaseURL: "https://synctube-security-lab-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "synctube-security-lab",
+  storageBucket: "synctube-security-lab.firebasestorage.app",
+  messagingSenderId: "756654853693",
+  appId: "1:756654853693:web:896d420a0d74e848fae454"
 };
