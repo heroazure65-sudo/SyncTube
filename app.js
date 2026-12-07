@@ -107,6 +107,16 @@ function formatTime(timestamp) {
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 function userName() { return String(memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
+async function ensureCanonicalMemberName(user = currentUser, profile = memberProfile) {
+  if (!user || profile?.active !== true) throw new Error("An approved account is required to update your display name.");
+  const displayName = String(profile.displayName || user.displayName || user.email?.split("@")[0] || "Member")
+    .trim().replace(/\s+/g, " ").slice(0, 32) || "Member";
+  if (profile.displayName !== displayName) {
+    await set(ref(db, `members/${user.uid}/displayName`), displayName);
+    profile.displayName = displayName;
+  }
+  return displayName;
+}
 function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
@@ -601,16 +611,21 @@ if (auth) onAuthStateChanged(auth, async (user) => {
         if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
         if (ownApprovalUnsub) { ownApprovalUnsub(); ownApprovalUnsub = null; }
         memberProfile = approvedProfile;
-        memberProfile.displayName = memberProfile.displayName || user.displayName || user.email?.split("@")[0] || "Member";
         isOwner = memberProfile.role === "owner";
-        await openApp();
-        toast("Your account is approved. Welcome to SyncTube.");
+        try {
+          await ensureCanonicalMemberName(user, memberProfile);
+          await openApp();
+          toast("Your account is approved. Welcome to SyncTube.");
+        } catch (error) {
+          setMessage("#pendingMessage", `Your account is approved, but profile setup failed: ${error.message}. Sign out and retry.`, "error");
+          showGate("pending");
+        }
       }, (error) => setMessage("#pendingMessage", `Could not monitor approval: ${error.message}`, "error"));
       showGate("pending");
       return;
     }
     isOwner = memberProfile.role === "owner";
-    memberProfile.displayName = memberProfile.displayName || user.displayName || user.email?.split("@")[0] || "Member";
+    await ensureCanonicalMemberName(user, memberProfile);
     await openApp();
   } catch (error) {
     setMessage("#pendingMessage", `Could not check membership: ${error.message}. Verify your Realtime Database rules.`, "error");
@@ -2064,9 +2079,19 @@ function renderChat(messages) {
   entries.forEach(([, message]) => {
     const line = document.createElement("div"); line.className = "chat-message";
     const author = document.createElement("strong"); author.textContent = message.name || "Member";
+    const role = document.createElement("span");
+    role.className = message.role === "owner"
+      ? "chat-role-tag chat-role-owner"
+      : message.role === "member"
+        ? "chat-role-tag chat-role-member"
+        : "chat-role-tag chat-role-unverified";
+    role.textContent = message.role === "owner" ? "OWNER" : message.role === "member" ? "MEMBER" : "UNVERIFIED";
+    const identity = document.createElement("span");
+    identity.className = "chat-uid-tag";
+    identity.textContent = message.uid ? `#${String(message.uid).slice(-5)}` : "";
     const body = document.createElement("span"); body.textContent = message.text || "";
     const time = document.createElement("time"); time.textContent = formatTime(message.createdAt);
-    line.append(author, body, time); box.append(line);
+    line.append(author, role, identity, body, time); box.append(line);
   });
   box.scrollTop = box.scrollHeight;
 }
@@ -2080,8 +2105,22 @@ bind("#chatForm", "submit", async (event) => {
   const sendButton = $("#chatForm button[type=submit]");
   sendButton.disabled = true;
   try {
-    const messageRef = push(ref(db, `rooms/${activeRoomCode}/chat`));
-    await set(messageRef, { uid: currentUser.uid, name: userName(), text: textValue, createdAt: serverTimestamp() });
+    const roomCode = activeRoomCode;
+    const idToken = await currentUser.getIdToken();
+    const response = await fetch("/api/chat-message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${idToken}` },
+      body: JSON.stringify({ roomCode, text: textValue }),
+      cache: "no-store",
+      credentials: "same-origin"
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const wait = Number(result.retryAfterMs);
+      throw new Error(response.status === 429 && wait > 0
+        ? `Please wait ${(wait / 1000).toFixed(1)} seconds before sending another message.`
+        : (result.error || `Chat service returned HTTP ${response.status}.`));
+    }
     lastChatSentAt = Date.now();
     $("#chatInput").value = "";
   } catch (error) { toast(`Message was not sent: ${error.message}`); }
@@ -2541,10 +2580,21 @@ async function listenOwnerMembers() {
         button.addEventListener("click", async () => {
           button.disabled=true;
           try {
+            const changes = {
+              [`approvalRequests/${uid}/status`]: status,
+              [`approvalRequests/${uid}/reviewedAt`]: serverTimestamp(),
+              [`approvalRequests/${uid}/reviewedBy`]: currentUser.uid
+            };
             if (status === "approved") {
-              await set(ref(db, `members/${uid}`), {active:true,role:"member",displayName:boundedText(request.displayName,32,"Member"),addedBy:currentUser.uid,createdAt:serverTimestamp()});
+              changes[`members/${uid}`] = {
+                active: true,
+                role: "member",
+                displayName: boundedText(request.displayName, 32, "Member"),
+                addedBy: currentUser.uid,
+                createdAt: serverTimestamp()
+              };
             }
-            await update(ref(db, `approvalRequests/${uid}`), {status, reviewedAt:serverTimestamp(), reviewedBy:currentUser.uid});
+            await update(ref(db), changes);
             toast(status==="approved"?"Account approved.":"Request declined.");
           } catch(error) { setMessage("#ownerMessage", `Could not update request: ${error.message}`, "error"); button.disabled=false; }
         });

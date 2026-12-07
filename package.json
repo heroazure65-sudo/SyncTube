@@ -1,0 +1,20 @@
+{
+  "name": "synctube-security-lab",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "grant-owner": "node scripts/grant-owner.mjs",
+    "test:rules": "firebase emulators:exec --only database --project demo-synctube-security-lab \"node --test database.rules.test.mjs\""
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "firebase-tools": "^15.38.1"
+  }
+}

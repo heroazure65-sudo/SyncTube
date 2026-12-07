@@ -2,3 +2,13 @@
 firebase-debug.log
 firestore-debug.log
 .DS_Store
+
+# Local credentials and environment files (keep .env.example tracked)
+.env
+.env.local
+.env.*
+!.env.example
+service-account*.json
+*-service-account*.json
+firebase-adminsdk-*.json
+*serviceAccount*.json

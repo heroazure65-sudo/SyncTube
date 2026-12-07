@@ -13,9 +13,17 @@ on:
       - "manifest.webmanifest"
       - "firebase.json"
       - "tests/**"
+      - "database.rules.test.mjs"
+      - "api/**"
+      - "lib/**"
+      - "scripts/**"
+      - "package.json"
+      - "vercel.json"
+      - ".env.example"
+      - "SECURITY-HARDENING.md"
       - ".github/workflows/synctube-static-checks.yml"
   push:
-    branches: [main]
+    branches: [main, "security/hardening-pass-2026-12-07"]
     paths:
       - "index.html"
       - "app.js"
@@ -26,6 +34,14 @@ on:
       - "manifest.webmanifest"
       - "firebase.json"
       - "tests/**"
+      - "database.rules.test.mjs"
+      - "api/**"
+      - "lib/**"
+      - "scripts/**"
+      - "package.json"
+      - "vercel.json"
+      - ".env.example"
+      - "SECURITY-HARDENING.md"
       - ".github/workflows/synctube-static-checks.yml"
 
 # Keep only the newest validation for a PR/ref. A newer commit cancels stale checks.
@@ -48,6 +64,9 @@ jobs:
         run: |
           node --check app.js
           node --check sw.js
+          node --check api/chat-message.js
+          node --check lib/firebase-admin.js
+          node --check scripts/grant-owner.mjs
       - name: Check HTML IDs are unique
         run: |
           python3 - <<'PY'
@@ -112,9 +131,9 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Install Firebase emulator test tools
-        run: npm install --no-save --legacy-peer-deps firebase-tools firebase @firebase/rules-unit-testing
+        run: npm install --no-save --legacy-peer-deps firebase-tools@^15.38.1 firebase@^13.4.0 @firebase/rules-unit-testing@^6.0.0 firebase-admin@^14.5.1
       - name: Run Realtime Database security rules tests
-        run: npx firebase emulators:exec --only database --project demo-synctube --config firebase.json "node --test tests/database.rules.test.mjs"
+        run: npx firebase emulators:exec --only database --project demo-synctube-security-lab --config firebase.json "node --test database.rules.test.mjs"
 
       - name: Validate Firebase presence-session rules
         run: |
