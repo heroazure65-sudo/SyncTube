@@ -1112,3 +1112,15 @@ body[data-gate="pending"] #pendingGate {
   .social-profile-card{max-width:760px}
   .social-inbox{max-width:760px}
 }
+
+
+/* Story rings are intentionally conditional: only apply when an official
+   Instagram connection confirms an active, viewable Story. */
+.social-story-avatar.has-story,
+.social-account-avatar.has-story,
+.nav-profile-avatar.has-story{
+  border:3px solid transparent;
+  background-image:linear-gradient(var(--panel,#171c19),var(--panel,#171c19)),linear-gradient(45deg,#feda75 0%,#fa7e1e 28%,#d62976 55%,#962fbf 78%,#4f5bd5 100%);
+  background-origin:border-box;
+  background-clip:padding-box,border-box;
+}
