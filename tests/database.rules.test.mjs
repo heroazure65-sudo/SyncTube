@@ -52,7 +52,7 @@ const directoryEntry = (roomId, visibility) => ({
 });
 
 function databaseFor(uid) {
-  return environment.authenticatedContext(uid).database();
+  return environment.authenticatedContext(uid, { email: `${uid}@example.test`, email_verified: true }).database();
 }
 function pathFor(uid, path) {
   return ref(databaseFor(uid), path);
@@ -61,7 +61,7 @@ function requestFor(uid) {
   return {
     uid,
     displayName: "Waiting Member",
-    email: "waiting@example.test",
+    email: `${uid}@example.test`,
     status: "pending",
     createdAt: serverTimestamp()
   };
@@ -238,7 +238,7 @@ test("only the owner can approve a request and create active membership", async 
 
 test("the exact public room creation sequence is permitted for an approved owner", async () => {
   const owner = "owner-user-2026";
-  const roomId = "CREATEPUB1";
+  const roomId = "CRPUB001";
   const entry = {
     roomId,
     name: "Fresh public room",
@@ -265,7 +265,7 @@ test("the exact public room creation sequence is permitted for an approved owner
 test("the exact private room creation sequence permits only approved invitees", async () => {
   const owner = "owner-user-2026";
   const invitee = "invited-user-2026";
-  const roomId = "CREATEPRIV1";
+  const roomId = "CRPRIV01";
   const entry = {
     roomId,
     name: "Fresh private room",
