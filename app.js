@@ -364,7 +364,7 @@ function navigateAppView(view) {
     panel.hidden = !active;
     panel.classList.toggle("active", active);
   });
-  const bottomNavView = ["home", "explore", "rooms"].includes(next) ? next : "more";
+  const bottomNavView = ["home", "explore", "watch", "rooms"].includes(next) ? next : "more";
   document.querySelectorAll("[data-app-view]").forEach((button) => {
     const active = button.classList.contains("bottom-nav-item") ? button.dataset.appView === bottomNavView : button.dataset.appView === next;
     button.classList.toggle("active", active);
