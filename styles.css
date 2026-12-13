@@ -972,3 +972,7 @@ body[data-gate="pending"] #pendingGate {
 #playerFrame #memberStartOverlay * {
   pointer-events: auto !important;
 }
+
+/* Small attribution for the AI assistance used during development. */
+.ai-credit{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#8c89a1;font-size:9px;letter-spacing:.01em}.ai-credit strong{color:#c8c2df;font-weight:700}.ai-credit-mark{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid rgba(174,149,255,.28);border-radius:50%;color:#b8a4ff;font-size:12px;line-height:1}
+@media(max-width:760px){.content-footer{flex-wrap:wrap;align-items:center}.ai-credit{margin-top:3px}}
