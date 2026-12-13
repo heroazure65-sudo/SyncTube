@@ -286,7 +286,7 @@ function setupAppScreens() {
   homeHero.append(homeHeroCopy, homeArt);
   const crewStrip = document.createElement("section");
   crewStrip.className = "social-story-strip";
-  crewStrip.innerHTML = '<div class="social-strip-heading"><h2>Your circle</h2><button type="button" data-open-view="explore">Discover people <span>↗</span></button></div><div class="social-story-track"><button class="social-story-item" id="homeYourProfile" type="button" aria-label="Open your profile"><span class="social-story-avatar" id="homeStoryAvatar">S</span><span>Your profile</span><i class="social-story-add">＋</i></button><div class="social-story-empty" id="homeCrewEmpty"><strong>Your crew appears here</strong><small>Join a watch room to see who's here.</small></div></div>';
+  crewStrip.innerHTML = '<div class="social-strip-heading"><h2>Your circle</h2><button type="button" data-open-view="explore">Discover people <span>↗</span></button></div><div class="social-story-track"><button class="social-story-item" id="homeYourProfile" type="button" aria-label="Open your profile"><span class="social-story-avatar" id="homeStoryAvatar">S</span><span>Your profile</span><i class="social-story-add">＋</i></button><div class="social-story-empty" id="homeCrewEmpty"><strong>Your crew appears here</strong><small>Join a watch room to see your crew.</small></div></div>';
   home.append(crewStrip, homeHero, gettingStarted);
 
   const publicRoomsCard = document.createElement("section");
