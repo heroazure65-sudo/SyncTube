@@ -261,7 +261,7 @@ function setupAppScreens() {
       if (button && primaryNav.contains(button)) navigateAppView(button.dataset.appView);
     });
   }
-  const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
+  const more = makeAppView("more", "All features", "Find chat, queue, members, profile and settings here.");
 
   const gettingStarted = document.createElement("section");
   gettingStarted.className = "feature-card getting-started-card";
