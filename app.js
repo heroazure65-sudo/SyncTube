@@ -3,7 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, updateProfile, sendEmailVerification, signOut,
-  GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult
+  GoogleAuthProvider, signInWithPopup
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
   getDatabase, ref, get, set, update, push, onValue, query,
@@ -502,26 +502,11 @@ bind("#authForm", "submit", async (event) => {
 // Keep the newer defensive event binding and visible error reporting.
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
-// Mobile browsers are more reliable with a full-page OAuth redirect than a popup.
-if (auth) {
-  getRedirectResult(auth).catch((error) => {
-    const friendly = ({
-      "auth/unauthorized-domain": "This website domain is not authorised in Firebase Authentication settings.",
-      "auth/network-request-failed": "Network error. Check your internet connection.",
-      "auth/operation-not-allowed": "Google sign-in is disabled in Firebase Authentication → Sign-in method."
-    })[error.code] || error.message || "Google sign-in could not be completed.";
-    setMessage("#authMessage", friendly, "error");
-  });
-}
 bind("#googleSignInBtn", "click", async () => {
   if (!auth) return setMessage("#authMessage", "Firebase is not configured yet. See README.md.", "error");
   const button = $("#googleSignInBtn");
   setBusy(button, true, "Connecting to Google…");
   try {
-    if (window.matchMedia?.("(pointer: coarse)").matches) {
-      await signInWithRedirect(auth, googleProvider);
-      return;
-    }
     await signInWithPopup(auth, googleProvider);
   } catch (error) {
     const friendly = ({
