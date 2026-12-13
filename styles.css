@@ -976,3 +976,43 @@ body[data-gate="pending"] #pendingGate {
 /* Small attribution for the AI assistance used during development. */
 .ai-credit{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#8c89a1;font-size:9px;letter-spacing:.01em}.ai-credit strong{color:#c8c2df;font-weight:700}.ai-credit-mark{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid rgba(174,149,255,.28);border-radius:50%;color:#b8a4ff;font-size:12px;line-height:1}
 @media(max-width:760px){.content-footer{flex-wrap:wrap;align-items:center}.ai-credit{margin-top:3px}}
+
+
+/* Clearer mobile navigation: keep the main destinations visible without hiding Watch in More. */
+@media(max-width:760px) {
+  .mobile-bottom-nav {
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    gap:2px;
+    padding-left:5px;
+    padding-right:5px;
+  }
+  .mobile-bottom-nav .bottom-nav-item {
+    min-width:0;
+    height:52px;
+    gap:4px;
+  }
+  .mobile-bottom-nav .bottom-nav-item>span { font-size:19px; }
+  .mobile-bottom-nav .bottom-nav-item small {
+    display:block;
+    white-space:nowrap;
+    font-size:8px;
+    letter-spacing:-.02em;
+  }
+  .mobile-bottom-nav .bottom-nav-create {
+    width:42px;
+    height:42px;
+    font-size:27px;
+  }
+  .ai-credit { width:max-content; min-height:28px; gap:8px; font-size:10px; }
+  .ai-credit-logo { display:block; width:20px; height:20px; object-fit:contain; flex:0 0 20px; }
+  :root:not([data-theme="light"]) .ai-credit-logo { filter:invert(1); }
+}
+@media(min-width:761px) {
+  .ai-credit { min-height:28px; gap:8px; font-size:10px; }
+  .ai-credit-logo { display:block; width:20px; height:20px; object-fit:contain; }
+  :root:not([data-theme="light"]) .ai-credit-logo { filter:invert(1); }
+}
+@media(max-width:360px) {
+  .mobile-bottom-nav .bottom-nav-item small { font-size:7px; }
+  .mobile-bottom-nav .bottom-nav-create { width:39px; height:39px; }
+}
