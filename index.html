@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="origin">
-  <meta name="theme-color" content="#0b0b12">
+  <meta name="theme-color" content="#111412">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="SyncTube — private, synchronized YouTube watch rooms with shared playlists and room chat.">
   <title>SyncTube — Watch together</title>
@@ -13,22 +13,25 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./motion-sounds.css">
+  <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
-<body>
-  <div class="ambient ambient-one" aria-hidden="true"></div>
-  <div class="ambient ambient-two" aria-hidden="true"></div>
+<body data-gate="auth">
+  
 
   <section id="authGate" class="gate-screen">
     <div class="gate-card">
-      <a class="brand brand-large" href="#" aria-label="SyncTube home">
-        <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandGradient" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ad83ff"/><stop offset="1" stop-color="#52e6ed"/></linearGradient></defs><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="url(#brandGradient)" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="url(#brandGradient)"/></svg></span>
-        <span class="brand-word">sync<span>tube</span></span>
-      </a>
-      <div class="gate-eyebrow"><span class="live-dot"></span> PRIVATE WATCH ROOMS</div>
-      <h1 id="authTitle">Your people.<br><span>Your watch party.</span></h1>
-      <p class="gate-copy">Load a playlist once and watch it together in a private room. One shared screen for everyone.</p>
+      <div class="auth-intro">
+        <a class="brand brand-large" href="#" aria-label="SyncTube home">
+          <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#d8ded8" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#d8ded8"/></svg></span>
+          <span class="brand-word">sync<span>tube</span></span>
+        </a>
+        <h1 id="authTitle">Watch videos together,<br><span>in sync.</span></h1>
+        <p class="gate-copy">Create a room, add a YouTube video or playlist, and watch with friends. Playback stays synchronized while everyone can chat.</p>
+      </div>
+      <div class="auth-form-column">
       <div class="auth-tabs" role="tablist" aria-label="Authentication">
         <button class="auth-tab active" id="signInTab" role="tab" aria-selected="true">Sign in</button>
         <button class="auth-tab" id="signUpTab" role="tab" aria-selected="false">Create account</button>
@@ -39,23 +42,21 @@
         <label class="field-wrap">Password<input id="passwordInput" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"></label>
         <button class="btn btn-primary btn-wide" id="authSubmit" type="submit">Sign in <span aria-hidden="true">↗</span></button>
       </form>
-      <div class="auth-divider"><span></span><small>OR CONTINUE WITH</small><span></span></div>
+      <div class="auth-divider"><span></span><small>Or continue with</small><span></span></div>
       <button id="googleSignInBtn" class="google-auth-btn" type="button">
         <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.9c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.38 37.95 46.98 31.85 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.93 7.56 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.73-6c-2.14 1.44-4.88 2.3-8.17 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>
         Continue with Google
       </button>
       <p id="authMessage" class="form-message" role="status"></p>
-      <div class="gate-foot"><span class="shield-icon">◈</span> Invite-only access · Firebase-secured rooms</div>
+      <div class="gate-foot">Accounts are approved by the SyncTube owner.</div>
+      </div>
     </div>
-    <div class="gate-side-note">NOT ANOTHER GROUP CHAT.<br><strong>IT'S YOUR SHARED SCREEN.</strong></div>
   </section>
 
   <section id="pendingGate" class="gate-screen hidden">
     <div class="gate-card pending-card">
-      <div class="pending-icon">⌁</div>
-      <div class="gate-eyebrow">ACCOUNT CREATED</div>
-      <h1>You're on<br><span>the guest list.</span></h1>
-      <p class="gate-copy">Choose the name your friends will see and send an approval request to the SyncTube owner.</p>
+      <h1>Your account is<br><span>awaiting approval.</span></h1>
+      <p class="gate-copy">Choose the name your friends will see, then request approval from the SyncTube owner.</p>
       <form id="pendingProfileForm" class="auth-form">
         <label class="field-wrap">Your display name<input id="pendingDisplayNameInput" type="text" maxlength="32" autocomplete="nickname" required placeholder="What should friends call you?"></label>
         <button class="btn btn-primary btn-wide" id="savePendingProfileBtn" type="submit">Save display name</button>
@@ -69,7 +70,7 @@
   <div id="appShell" class="app-shell hidden">
     <aside class="sidebar">
       <a class="brand" href="#top" aria-label="SyncTube home">
-        <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandGradient2" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ad83ff"/><stop offset="1" stop-color="#52e6ed"/></linearGradient></defs><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="url(#brandGradient2)" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="url(#brandGradient2)"/></svg></span>
+        <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#d8ded8" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#d8ded8"/></svg></span>
         <span class="brand-word">sync<span>tube</span></span>
       </a>
       <div class="side-label">WORKSPACE</div>
@@ -96,7 +97,7 @@
 
     <main id="top" class="main-area">
       <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#a98aff" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#6ee7f0"/></svg></span><span class="brand-word">sync<span>tube</span></span></div>
+        <div class="mobile-brand"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#d8ded8" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#d8ded8"/></svg></span><span class="brand-word">sync<span>tube</span></span></div>
         <form id="playlistForm" class="search-bar playlist-bar">
           <span class="search-icon">↗</span>
           <input id="playlistInput" type="url" maxlength="500" placeholder="Add a YouTube or Instagram link to the room…" aria-label="YouTube or Instagram URL for the shared room" autocomplete="off" required>
@@ -112,13 +113,11 @@
       <div class="workspace">
         <section class="discover-column">
           <div class="welcome-row playlist-welcome">
-            <div><div class="eyebrow" id="pageEyebrow">ONE LINK. THE WHOLE SEASON.</div><h1>Queue the <span>whole story.</span></h1><p>Join a room, add a playlist, and everyone follows the same episode.</p></div>
-            <div class="daily-pill"><span class="sparkle">✦</span> One shared screen</div>
+            <div><h1>Watch videos together, <span>in sync.</span></h1><p>Create a room, add a YouTube video or playlist, and watch together with synchronized playback and room chat.</p></div>
           </div>
-          <section class="playlist-import-card" aria-labelledby="playlistImportTitle">
-            <div class="import-icon">♫</div>
-            <div class="import-copy"><span class="eyebrow">QUICK START</span><h2 id="playlistImportTitle">Bring in a playlist</h2><p>The host loads a complete YouTube playlist or builds a queue. Everyone in the room watches the same shared screen.</p></div>
-            <div class="import-hint"><span>SHARED PLAYBACK</span><strong>YouTube playlists</strong><strong>Custom video queues</strong><button id="installAppBtn" class="btn btn-outline btn-small hidden" type="button">Install app</button></div>
+          <section class="playlist-intro" aria-labelledby="playlistImportTitle">
+            <div class="import-copy"><h2 id="playlistImportTitle">Add a playlist</h2><p>The room host can load a YouTube playlist or build a queue from individual videos. Everyone in the room follows the same playback.</p></div>
+            <button id="installAppBtn" class="btn btn-outline btn-small hidden" type="button">Install app</button>
           </section>
           <details id="bulkQueueBuilder" class="bulk-queue-builder">
             <summary><span>＋</span> Build a custom queue from separate videos</summary>
@@ -129,32 +128,58 @@
             </form>
           </details>
           <section id="queuePanel" class="queue-panel" aria-labelledby="queueTitle">
-            <div class="results-head"><div><h2 id="queueTitle">Room playlist queue</h2><p>Only the host can change the queue or select episodes. Everyone follows the shared playback.</p></div><span id="queueCount" class="result-count">0 items</span></div>
+            <div class="results-head"><div><h2 id="queueTitle">Episodes</h2><p>Continue the shared playlist. The room host chooses the next episode for everyone.</p></div><span id="queueCount" class="result-count">0 items</span></div>
             <div id="playlistItems" class="playlist-items" aria-live="polite">
               <div class="queue-empty"><span class="queue-empty-mark">♫</span><strong>No shared playlist yet</strong><p>Create or join a room. The host can load a playlist or add videos to the room.</p></div>
             </div>
           </section>
-          <footer class="content-footer"><span>Playback is provided by YouTube's official embedded player.</span><span>SyncTube does not host or re-stream video.</span></footer>
+          <footer class="content-footer"><span>Playback is provided by YouTube's official embedded player.</span><span>SyncTube does not host or re-stream video.</span><span class="ai-credit" title="AI assistance credit"><span class="ai-credit-mark" aria-hidden="true">✳</span><span>Built with help from <strong>ChatGPT</strong></span></span></footer>
         </section>
         <aside class="watch-column">
           <section class="player-card" id="playerCard">
-            <div class="player-card-head"><div><span class="eyebrow">NOW WATCHING</span><h2>Shared screen</h2></div><div class="player-head-actions"><button id="playerSettingsBtn" class="player-tool-btn" type="button" aria-label="Player settings" title="Player settings">⚙</button><button id="playerFullscreenBtn" class="player-tool-btn" type="button" aria-label="Fullscreen player" title="Fullscreen">⛶</button><span id="playerStateBadge" class="state-badge"><span></span> READY</span></div></div>
+            <div class="player-card-head">
+              <button id="playerBackBtn" class="player-back-btn" type="button" aria-label="Back to rooms" title="Back">‹</button>
+              <div class="player-card-title"><span class="eyebrow">SYNC TUBE · WATCH PARTY</span><strong>Now watching</strong></div>
+              <div class="player-head-actions">
+                <span id="playerSyncBadge" class="player-sync-badge" data-sync-state="waiting">WAITING</span>
+                <span id="playerStateBadge" class="state-badge"><span></span> READY</span>
+                <button id="playerSettingsBtn" class="player-tool-btn" type="button" aria-label="Player settings" title="Player settings">⚙</button>
+                <button id="playerFullscreenBtn" class="player-tool-btn" type="button" aria-label="Fullscreen player" title="Fullscreen">⛶</button>
+              </div>
+            </div>
             <div class="player-frame" id="playerFrame">
               <div id="player"></div>
               <div id="instagramPlayer" class="instagram-player hidden" aria-live="polite"></div>
               <div id="playerEmpty" class="player-empty"><div class="player-empty-art"><div class="orbit-ring ring-a"></div><div class="orbit-ring ring-b"></div><div class="play-glyph">▶</div></div><strong>Join a room to get started</strong><span>The host starts one shared playlist for everyone.</span></div>
               <div id="memberStartOverlay" class="member-start-overlay hidden"><strong>Ready to watch together?</strong><span>Your browser may need one tap to start the shared stream.</span><button id="enablePlaybackBtn" class="btn btn-primary btn-small" type="button">Start synced playback</button></div>
-            </div>
-            <div id="hostPlaybackControls" class="host-playback-controls hidden" aria-label="Host playback controls">
-              <div class="transport-row">
-                <button id="previousVideoBtn" class="transport-btn" type="button" aria-label="Previous episode" title="Previous episode">|◀</button>
-                <button id="hostPlayPauseBtn" class="transport-btn transport-primary" type="button">▶ Play</button>
-                <button id="nextVideoBtn" class="transport-btn" type="button" aria-label="Next episode" title="Next episode">▶|</button>
+              <div id="hostPlaybackControls" class="host-playback-controls plyr__controls hidden" aria-label="Host playback controls">
+                <div class="plyr-control-strip">
+                  <button id="previousVideoBtn" class="plyr__control" type="button" aria-label="Previous episode" title="Previous episode"><span class="plyr-icon">↶</span></button>
+                  <button id="hostPlayPauseBtn" class="plyr__control plyr-play-toggle" type="button" aria-label="Play shared video" title="Play"><span class="plyr-icon">▶</span></button>
+                  <button id="nextVideoBtn" class="plyr__control" type="button" aria-label="Next episode" title="Next episode"><span class="plyr-icon">↷</span></button>
+                  <span class="plyr-time-current" id="currentTimeLabel">0:00</span>
+                  <input id="playbackSeek" class="plyr__progress__input" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek shared video">
+                  <span class="plyr-time-duration" id="durationTimeLabel">0:00</span>
+                  <button id="playerSettingsBtnInline" class="plyr__control" type="button" aria-label="Player settings" title="Player settings">⚙</button>
+                </div>
               </div>
-              <div class="seek-row"><span id="currentTimeLabel">0:00</span><input id="playbackSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek shared video"><span id="durationTimeLabel">0:00</span></div>
             </div>
-            <div class="now-playing"><div class="now-playing-copy"><span id="playingModeLabel" class="eyebrow">ROOM PLAYBACK</span><h3 id="playingTitle">Nothing playing yet</h3><p id="playingChannel">Join a room and wait for the host</p></div><button id="openOnYoutubeBtn" class="icon-btn youtube-open" title="Open on YouTube" aria-label="Open current video on YouTube" disabled>↗</button></div>
+            <div class="now-playing">
+              <div class="now-playing-copy">
+                <span id="playingModeLabel" class="eyebrow">ROOM PLAYBACK</span>
+                <h3 id="playingTitle">Nothing playing yet</h3>
+                <p id="playingChannel">Join a room and wait for the host</p>
+              </div>
+              <button id="openOnYoutubeBtn" class="icon-btn youtube-open" title="Open original video" aria-label="Open the original video" disabled>↗</button>
+            </div>
+            <div class="watch-actions" aria-label="Video actions">
+              <button id="shareCurrentVideoBtn" class="watch-action-btn" type="button"><span>↗</span><strong>Share</strong></button>
+              <button id="rateCurrentVideoBtn" class="watch-action-btn" type="button"><span>☆</span><strong>Rate</strong></button>
+              <button id="watchQueueBtn" class="watch-action-btn" type="button"><span>☷</span><strong>Episodes</strong></button>
+              <button id="watchRoomBtn" class="watch-action-btn" type="button"><span>◉</span><strong>Room</strong></button>
+            </div>
             <div id="hostNotice" class="host-notice hidden">You are watching the room's shared playlist. Only the host can load videos, change the queue, or control playback.</div>
+            <div id="playbackSyncNotice" class="playback-sync-notice hidden" role="status"></div>
           </section>
 
           <section class="room-card" id="roomPanel">
@@ -195,17 +220,52 @@
     <button class="bottom-nav-item" type="button" data-app-view="explore"><span>⌕</span><small>New rooms</small></button>
     <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create a room">＋</button>
     <button class="bottom-nav-item" type="button" data-app-view="rooms"><span>▣</span><small>My rooms</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="profile"><span>●</span><small>Profile</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="more"><span>•••</span><small>More</small></button>
   </nav>
 
   <div id="playerSettingsSheet" class="settings-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="playerSettingsTitle">
-    <section class="settings-sheet">
+    <section class="settings-sheet player-settings-sheet">
       <div class="sheet-grabber" aria-hidden="true"></div>
-      <div class="settings-sheet-head"><h2 id="playerSettingsTitle">Player settings</h2><button id="closePlayerSettingsBtn" class="sheet-close" type="button" aria-label="Close settings">×</button></div>
-      <div class="settings-row"><span><strong>Shared playback</strong><small>Everyone follows the host's playback position.</small></span><b class="settings-state">SYNCED</b></div>
-      <div class="settings-row"><span><strong>Playback controls</strong><small id="settingsHostHint">The room host controls play, pause and seeking.</small></span><span class="settings-value">Room-wide</span></div>
-      <div class="settings-row"><span><strong>Quality, captions & speed</strong><small>These options are controlled by YouTube and may not be available inside the embedded player.</small></span><span class="settings-value">YouTube</span></div>
-      <p class="settings-footnote">Use the open-on-YouTube arrow beneath the player to access YouTube directly when supported.</p>
+      <div class="settings-sheet-head"><div><span class="eyebrow">YOUR DEVICE</span><h2 id="playerSettingsTitle">Playback settings</h2></div><button id="closePlayerSettingsBtn" class="sheet-close" type="button" aria-label="Close settings">×</button></div>
+      <div class="player-setting-block">
+        <div class="player-setting-label"><div><strong>Playback speed</strong><small>Changes speed on this device only.</small></div><span id="playerSpeedValue" class="player-setting-value">1×</span></div>
+        <select id="playerSpeedSelect" class="player-setting-select" aria-label="Playback speed" disabled><option value="1">1× · Normal</option></select>
+        <small id="playerSpeedHint" class="player-setting-hint">Load a YouTube video to see the speeds it supports.</small>
+      </div>
+      <div class="player-setting-block">
+        <div class="player-setting-label"><div><strong>Volume</strong><small>Local to your device. It does not change your friends' volume.</small></div><span id="playerVolumeValue" class="player-setting-value">100%</span></div>
+        <div class="player-volume-row"><button id="playerMuteBtn" class="player-mute-btn" type="button" disabled>Mute</button><input id="playerVolumeRange" type="range" min="0" max="100" step="1" value="100" aria-label="Player volume" disabled></div>
+      </div>
+      <div class="player-setting-info">
+        <div><strong>Video quality</strong><span class="player-setting-auto">AUTO</span></div>
+        <p>YouTube automatically selects and adjusts stream quality. The embedded player does not offer a working manual quality selector.</p>
+      </div>
+      <div class="player-setting-block">
+        <div class="player-setting-label"><div><strong>Subtitle size</strong><small>Adjust text size when this video exposes the YouTube caption setting.</small></div></div>
+        <select id="playerCaptionSizeSelect" class="player-setting-select" aria-label="Subtitle text size" disabled>
+          <option value="-1">Smallest</option><option value="0" selected>Default</option><option value="1">Large</option><option value="2">Larger</option><option value="3">Largest</option>
+        </select>
+        <small id="playerCaptionHint" class="player-setting-hint">This video has not exposed caption-size controls in the embedded player.</small>
+      </div>
+      <p id="settingsHostHint" class="settings-footnote">The host controls shared play, pause, episode selection and seeking. Speed and volume remain personal settings.</p>
+    </section>
+  </div>
+
+<div id="videoRatingSheet" class="settings-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="videoRatingTitle">
+    <section class="settings-sheet video-rating-sheet">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="settings-sheet-head"><div><span class="eyebrow">YOUR LIBRARY</span><h2 id="videoRatingTitle">Rate this video</h2></div><button id="closeVideoRatingBtn" class="sheet-close" type="button" aria-label="Close rating">×</button></div>
+      <p id="videoRatingMediaTitle" class="video-rating-media-title">Your rating is saved on this device.</p>
+      <div id="videoRatingStars" class="video-rating-stars" role="group" aria-label="Choose a rating from one to five stars">
+        <button type="button" data-rating="1" aria-label="1 star">☆</button>
+        <button type="button" data-rating="2" aria-label="2 stars">☆</button>
+        <button type="button" data-rating="3" aria-label="3 stars">☆</button>
+        <button type="button" data-rating="4" aria-label="4 stars">☆</button>
+        <button type="button" data-rating="5" aria-label="5 stars">☆</button>
+      </div>
+      <p id="videoRatingLabel" class="video-rating-label">Tap a star to rate.</p>
+      <button id="saveVideoRatingBtn" class="btn btn-primary btn-wide" type="button" disabled>Save rating</button>
+      <p class="video-rating-footnote">Personal rating only · Not shared with the room.</p>
     </section>
   </div>
 
@@ -263,5 +323,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./motion-sounds.js"></script>
 </body>
 </html>
