@@ -203,6 +203,10 @@ function makeAppView(id, title, description) {
 function setupAppScreens() {
   const workspace = $(".workspace"), discover = $(".discover-column"), watch = $(".watch-column");
   if (!workspace || !discover || !watch || $("#homeView")) return;
+  const socialHeader = document.createElement("header");
+  socialHeader.className = "social-mobile-header";
+  socialHeader.innerHTML = '<button class="social-header-action" id="socialCreateRoomBtn" type="button" aria-label="Create a room">＋</button><div class="social-header-brand">Sync<span>Tube</span></div><button class="social-header-action social-header-right" id="socialInboxBtn" type="button" aria-label="Open messages">♡</button>';
+  workspace.before(socialHeader);
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-import-card");
   const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
@@ -359,6 +363,8 @@ function setupAppScreens() {
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
   bind("#homeYourProfile", "click", () => navigateAppView("profile"));
+  bind("#socialCreateRoomBtn", "click", () => openRoomModal("create"));
+  bind("#socialInboxBtn", "click", () => navigateAppView("chat"));
   bind("#openCurrentRoomChat", "click", () => {
     if (!activeRoomCode) return navigateAppView("rooms");
     const box = $("#chatPageContent .chat-box");
