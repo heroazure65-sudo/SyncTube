@@ -1016,3 +1016,6 @@ body[data-gate="pending"] #pendingGate {
   .mobile-bottom-nav .bottom-nav-item small { font-size:7px; }
   .mobile-bottom-nav .bottom-nav-create { width:39px; height:39px; }
 }
+
+.ai-credit { color:inherit; text-decoration:none; }
+.ai-credit:hover { color:var(--text,#f2f0f8); }
