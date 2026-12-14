@@ -2250,7 +2250,7 @@ function renderPeople() {
     const pill = document.createElement("span"); pill.className = "person-pill";
     const dot = document.createElement("i");
     if (!online) dot.style.background = "#6d6a80";
-    const name = document.createElement("span"); name.textContent = presence?.name || `${uid.slice(0, 6)}…`;
+    const name = document.createElement("span"); name.textContent = presence?.name || "Member";
     pill.append(dot, name); node.append(pill);
   });
 }
@@ -2570,7 +2570,6 @@ function openAccountSheet() {
   $("#accountDisplayName").textContent = userName();
   $("#accountEmail").textContent = currentUser?.email || "Signed-in account";
   $("#accountRole").textContent = isOwner ? "Owner" : activeMember() ? "Approved member" : "Guest";
-  $("#accountUid").textContent = currentUser?.uid || "Unavailable";
   $("#accountSheet").classList.remove("hidden");
   document.body.classList.add("sheet-open");
   $("#closeAccountSheetBtn").focus();
@@ -2729,12 +2728,6 @@ window.addEventListener("resize", () => {
 window.addEventListener("resize", resizeYouTubePlayer, { passive: true });
 bind("#closeAccountSheetBtn", "click", closeAccountSheet);
 bind("#accountSheet", "click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
-bind("#accountCopyUidBtn", "click", async () => {
-  const uid = currentUser?.uid || "";
-  if (!uid) return;
-  try { await navigator.clipboard.writeText(uid); toast("Firebase UID copied"); }
-  catch { toast(`UID: ${uid}`); }
-});
 bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await handleSignOut(); });
 
 
@@ -2783,7 +2776,7 @@ async function listenOwnerMembers() {
       const row=document.createElement("div"); row.className="member-item approval-request";
       const identity=document.createElement("div"); identity.className="approval-identity";
       const name=document.createElement("strong"); name.textContent=request.displayName || "New member";
-      const email=document.createElement("small"); email.textContent=request.email || uid.slice(0,10);
+      const email=document.createElement("small"); email.textContent=request.email || "Email unavailable";
       identity.append(name,email);
       const actions=document.createElement("div"); actions.className="approval-actions";
       for (const [label, status] of [["Approve","approved"],["Decline","rejected"]]) {
@@ -2809,7 +2802,7 @@ async function listenOwnerMembers() {
     const list = $("#memberList"); list.replaceChildren();
     Object.entries(members).slice(0, 30).forEach(([uid, member]) => {
       const row = document.createElement("div"); row.className = "member-item";
-      const id = document.createElement("span"); id.textContent = `${uid.slice(0, 9)}…`;
+      const id = document.createElement("span"); id.textContent = member.displayName || member.email || "Member";
       const role = document.createElement("span"); role.textContent = member.role === "owner" ? "OWNER" : member.active ? "ACTIVE" : "PAUSED";
       row.append(id, role); list.append(row);
     });
