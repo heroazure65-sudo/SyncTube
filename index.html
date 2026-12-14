@@ -4,16 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="origin">
-  <meta name="theme-color" content="#0d0b10">
+  <meta name="theme-color" content="#111113">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="SyncTube — private, synchronized YouTube watch rooms with shared playlists and room chat.">
   <title>SyncTube — Watch together</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./assets/app-icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./motion-sounds.css">
   <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css">
   <link rel="stylesheet" href="./styles.css">
@@ -206,10 +203,10 @@
   </div>
 
   <nav class="mobile-bottom-nav social-bottom-nav" aria-label="Main navigation">
-    <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Watch"><span aria-hidden="true">▷</span><small>Watch</small></button>
+    <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg></span><small>Home</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Watch"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg></span><small>Watch</small></button>
     <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create room" title="Create room">＋</button>
-    <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Chat"><span aria-hidden="true">☰</span><small>Chat</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Messages"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg></span><small>Messages</small></button>
     <button class="bottom-nav-item social-profile-nav" type="button" data-app-view="profile" aria-label="Profile"><span class="nav-profile-avatar" id="bottomProfileAvatar">S</span><small>Profile</small></button>
   </nav>
 
