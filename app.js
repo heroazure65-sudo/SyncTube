@@ -205,7 +205,7 @@ function setupAppScreens() {
   if (!workspace || !discover || !watch || $("#homeView")) return;
   const socialHeader = document.createElement("header");
   socialHeader.className = "social-mobile-header";
-  socialHeader.innerHTML = '<button class="social-header-action" id="socialCreateRoomBtn" type="button" aria-label="Create a room">＋</button><div class="social-header-brand">Sync<span>Tube</span></div><button class="social-header-action social-header-right" id="socialInboxBtn" type="button" aria-label="Open messages">♡</button>';
+  socialHeader.innerHTML = '<div class="social-header-brand">Sync<span>Tube</span></div><button class="social-create-button" id="socialCreateRoomBtn" type="button"><span aria-hidden="true">＋</span> Create room</button>';
   workspace.before(socialHeader);
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-import-card");
@@ -215,9 +215,9 @@ function setupAppScreens() {
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
 
-  const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
-  const explore = makeAppView("explore", "New rooms", "Find a public watch party hosted by an approved SyncTube member.");
-  const rooms = makeAppView("rooms", "My rooms", "Your watch parties and invitations, all in one place.");
+  const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
+  const rooms = makeAppView("rooms", "Rooms", "Find a public watch party or return to a room you have joined.");
+  const explore = rooms;
   const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
   const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
   const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
@@ -244,7 +244,7 @@ function setupAppScreens() {
   const primaryNav = document.querySelector(".app-primary-nav");
   if (primaryNav) {
     primaryNav.replaceChildren();
-    const destinations = [["home", "⌂", "Home"], ["explore", "⌕", "Explore"], ["rooms", "▣", "My rooms"], ["watch", "▶", "Watch"], ["chat", "➤", "Messages"], ["profile", "●", "Profile"], ["library", "♫", "Queue"], ["members", "♙", "Members"]];
+    const destinations = [["home", "⌂", "Home"], ["rooms", "▦", "Rooms"], ["watch", "▶", "Watch"], ["chat", "☰", "Chat"], ["profile", "●", "Profile"]];
     for (const [id, icon, label] of destinations) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "nav-item"; button.dataset.appView = id;
@@ -254,10 +254,6 @@ function setupAppScreens() {
       primaryNav.append(button);
     }
   }
-  const adminNav = document.createElement("button");
-  adminNav.type = "button"; adminNav.id = "adminNavButton"; adminNav.className = "nav-item"; adminNav.dataset.appView = "admin";
-  adminNav.innerHTML = '<span class="nav-icon">⚙</span> Owner console';
-  document.querySelector(".app-primary-nav")?.append(adminNav);
   if (primaryNav && !primaryNav.dataset.navigationBound) {
     primaryNav.dataset.navigationBound = "true";
     primaryNav.addEventListener("click", (event) => {
@@ -267,36 +263,43 @@ function setupAppScreens() {
   }
   const more = makeAppView("more", "All features", "Find chat, queue, members, profile and settings here.");
 
-  const gettingStarted = document.createElement("section");
-  gettingStarted.className = "feature-card getting-started-card";
-  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Choose public discovery or invite-only access. Friends need approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
   const homeHero = document.createElement("section");
   homeHero.className = "sync-home-hero";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "sync-home-copy";
-  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> YOUR CREW. ONE SHARED SCREEN.</span><h2>Every screen.<br><span>Same moment.</span></h2><p>Start a watch party, bring your people together, and let the room stay in sync.</p><div class="sync-home-proof"><span>● Shared YouTube playback</span><span>◈ Public or invite-only rooms</span></div>';
+  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> WATCH TOGETHER</span><h2>Bring your crew<br><span>into one room.</span></h2><p>Create a watch room, add a YouTube video, and invite your people. Playback and chat stay together in one place.</p><div class="sync-home-proof"><span>Shared YouTube playback</span><span>Public or invite-only rooms</span></div>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions sync-home-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Start a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms <span>↗</span></button><button class="sync-home-watch-link" id="homeOpenWatchBtn" type="button">Continue to your watch screen <span>→</span></button>';
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room <span aria-hidden="true">→</span></button>';
   homeHeroCopy.append(homeActions);
   const homeArt = document.createElement("div");
   homeArt.className = "sync-home-art";
   homeArt.setAttribute("aria-hidden", "true");
   homeArt.innerHTML = '<div class="sync-orbit sync-orbit-one"></div><div class="sync-orbit sync-orbit-two"></div><div class="sync-orbit sync-orbit-three"></div><div class="sync-home-core"><span>▶</span></div><div class="sync-float-card sync-float-live"><i></i><strong>ROOM IN SYNC</strong><small>Playback shared</small></div><div class="sync-float-card sync-float-crew"><div class="sync-faces"><i>A</i><i>J</i><i>M</i></div><strong>Your people</strong><small>All on one screen</small></div>';
   homeHero.append(homeHeroCopy, homeArt);
-  const crewStrip = document.createElement("section");
-  crewStrip.className = "social-story-strip";
-  crewStrip.innerHTML = '<div class="social-strip-heading"><h2>Your circle</h2><button type="button" data-open-view="explore">Discover people <span>↗</span></button></div><div class="social-story-track"><button class="social-story-item" id="homeYourProfile" type="button" aria-label="Open your profile"><span class="social-story-avatar" id="homeStoryAvatar">S</span><span>Your profile</span><i class="social-story-add">＋</i></button><div class="social-story-empty" id="homeCrewEmpty"><strong>Your crew appears here</strong><small>Join a watch room to see your crew.</small></div></div>';
-  home.append(crewStrip, homeHero, gettingStarted);
+  const homeCurrentRoom = document.createElement("section");
+  homeCurrentRoom.className = "feature-card home-current-room";
+  homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Join a public room or create one. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-outline btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="btn btn-outline btn-small" id="homeCurrentRoomChat" type="button">Browse rooms</button></div></section>';
+  const homeShortcuts = document.createElement("section");
+  homeShortcuts.className = "home-shortcuts";
+  homeShortcuts.innerHTML = '<div class="home-section-heading"><h2>Go to a section</h2><p>Everything has a clear place.</p></div><div class="home-shortcut-grid"><button type="button" data-open-view="rooms"><span aria-hidden="true">▦</span><strong>Rooms</strong><small>Find public rooms or your invites</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="watch"><span aria-hidden="true">▷</span><strong>Watch</strong><small>Open the shared video and queue</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="chat"><span aria-hidden="true">☰</span><strong>Chat</strong><small>Talk with your current room</small><b aria-hidden="true">→</b></button></div>';
+  home.append(homeHero, homeCurrentRoom, homeShortcuts);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
-  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">OPEN WATCH PARTIES</span><h2>Public rooms</h2><p>Browse rooms created by approved SyncTube members.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
-  explore.append(publicRoomsCard);
+  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">DISCOVER</span><h2>Public rooms</h2><p>Join a live public watch party hosted by an approved member.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
   const privateRoomsCard = document.createElement("section");
   privateRoomsCard.className = "feature-card room-directory-section";
-  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR WATCH PARTIES</span><h2>Your rooms and invitations</h2><p>Public rooms you have joined and private rooms shared with your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Older room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
-  rooms.append(privateRoomsCard, roomPanel);
+  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR SPACE</span><h2>My rooms and invitations</h2><p>Rooms you have joined and private invitations sent to your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Join with an old room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
+  const roomsToolbar = document.createElement("section");
+  roomsToolbar.className = "rooms-toolbar";
+  roomsToolbar.innerHTML = '<label class="rooms-search" for="roomDirectorySearch"><span aria-hidden="true">⌕</span><input id="roomDirectorySearch" type="search" placeholder="Search rooms or hosts" autocomplete="off"></label><button class="btn btn-primary rooms-create-button" id="createRoomFromRoomsBtn" type="button">＋ Create room</button>';
+  const roomsTabs = document.createElement("div");
+  roomsTabs.className = "rooms-switcher";
+  roomsTabs.setAttribute("role","tablist");
+  roomsTabs.setAttribute("aria-label","Room lists");
+  roomsTabs.innerHTML = '<button type="button" role="tab" aria-selected="true" class="active" data-room-tab="discover">Discover rooms</button><button type="button" role="tab" aria-selected="false" data-room-tab="mine">My rooms</button>';
+  rooms.append(roomsToolbar, roomsTabs, publicRoomsCard, privateRoomsCard, roomPanel);
   watchView.append(playerCard, queuePanel);
   library.append(importCard);
   if (playlistForm) library.append(playlistForm);
@@ -306,18 +309,18 @@ function setupAppScreens() {
   libraryQueueNote.innerHTML = '<span class="eyebrow">YOUR ROOM PLAYLIST</span><h2>Episodes live on the Watch screen</h2><p>Load a playlist or build a queue here. The episode list appears directly under the shared player.</p><button class="btn btn-outline btn-small" id="libraryOpenWatchBtn" type="button">View episodes ↗</button>';
   library.append(libraryQueueNote, footer);
 
-  const chatInbox = document.createElement("section");
-  chatInbox.className = "social-inbox";
-  chatInbox.innerHTML = '<div class="social-inbox-heading"><div><span class="eyebrow">YOUR WATCH PARTIES</span><h2>Messages</h2></div><button class="social-compose-button" type="button" data-open-view="rooms" aria-label="View your rooms">＋</button></div><div class="social-inbox-search"><span aria-hidden="true">⌕</span><span>Room conversations</span></div><div class="social-inbox-filters"><span class="active">All</span><span>Current room</span><button type="button" data-open-view="rooms">Invitations</button></div><button class="social-conversation-row" id="openCurrentRoomChat" type="button"><span class="social-conversation-avatar">▶</span><span class="social-conversation-copy"><strong id="messagesRoomTitle">Your room chat</strong><small id="messagesRoomSubtitle">Join a watch party to start chatting</small></span><span class="social-conversation-time">›</span></button>';
+  const chatCurrentRoom = document.createElement("section");
+  chatCurrentRoom.className = "chat-current-room feature-card";
+  chatCurrentRoom.innerHTML = '<div><span class="eyebrow">CURRENT ROOM</span><h2 id="messagesRoomTitle">No room selected</h2><p id="messagesRoomSubtitle">Join a room to open its live conversation.</p></div><button class="btn btn-outline btn-small" id="chatChangeRoomBtn" type="button">Choose room</button>';
   const chatContent = document.createElement("div");
   chatContent.id = "chatPageContent";
   chatContent.className = "room-page-content";
   const chatEmpty = document.createElement("div");
   chatEmpty.id = "chatPageEmpty";
   chatEmpty.className = "feature-card room-page-empty";
-  chatEmpty.innerHTML = "<h2>Join a room to open chat</h2><p>Your watch-party conversation will appear here. SyncTube currently keeps chat inside each room.</p>";
+  chatEmpty.innerHTML = '<span class="empty-state-icon" aria-hidden="true">☰</span><h2>Chat starts inside a room</h2><p>Join or create a watch room. Its conversation will appear here.</p><button class="btn btn-primary btn-small" type="button" data-open-view="rooms">Find a room</button>';
   if (chatBox) chatContent.append(chatBox);
-  chat.append(chatInbox, chatEmpty, chatContent);
+  chat.append(chatCurrentRoom, chatEmpty, chatContent);
 
   const memberContent = document.createElement("div");
   memberContent.id = "membersPageContent";
@@ -339,7 +342,7 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label">SyncTube member</span></div></div><p class="social-profile-bio">Your people. Your watch parties. One shared moment.</p><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" type="button" data-open-view="rooms">My rooms</button></div><div class="social-profile-tabs" aria-label="Profile sections"><span class="active">Watch parties</span><span>Saved queue</span><span>About</span></div><div class="social-profile-empty"><span class="social-profile-empty-icon">▷</span><strong>Your watch story starts here</strong><p>Create or join a room and your watch parties will show up here.</p><button class="btn btn-primary btn-small" type="button" data-open-view="explore">Explore rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row"><div><strong>Appearance</strong><small>Choose how SyncTube looks on this device.</small></div><select id="themeModeSelect" aria-label="Appearance"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Profile photo and Stories sync will be optional when the official connection is available.</small></div><span class="social-coming-soon">Planned</span></div><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row"><div><strong>Appearance</strong><small>Choose how SyncTube looks on this device.</small></div><select id="themeModeSelect" aria-label="Appearance"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
   if (ownerPanel) admin.append(ownerPanel);
 
@@ -352,37 +355,60 @@ function setupAppScreens() {
   moreCard.append(adminMoreLink);
   more.append(moreCard);
 
-  workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, admin, more);
+  workspace.replaceChildren(home, rooms, watchView, library, chat, members, profile, admin);
   setupThemeControl();
+  const setRoomsTab = (tab) => {
+    const showMine = tab === "mine";
+    publicRoomsCard.hidden = showMine;
+    privateRoomsCard.hidden = !showMine;
+    roomsTabs.querySelectorAll("[data-room-tab]").forEach((button) => {
+      const active = button.dataset.roomTab === tab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+  };
+  roomsTabs.querySelectorAll("[data-room-tab]").forEach((button) => button.addEventListener("click", () => setRoomsTab(button.dataset.roomTab)));
+  setRoomsTab("discover");
+  const filterRooms = () => {
+    const query = ($("#roomDirectorySearch")?.value || "").trim().toLocaleLowerCase();
+    [$("#publicRoomList"), $("#privateRoomList")].forEach((list) => {
+      if (!list) return;
+      [...list.children].forEach((card) => {
+        card.hidden = Boolean(query) && !card.textContent.toLocaleLowerCase().includes(query);
+      });
+    });
+  };
+  $("#roomDirectorySearch")?.addEventListener("input", filterRooms);
+  [$("#publicRoomList"), $("#privateRoomList")].filter(Boolean).forEach((list) => {
+    new MutationObserver(filterRooms).observe(list, { childList: true, subtree: true });
+  });
   bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#homeJoinRoomBtn", "click", () => navigateAppView("explore"));
-  bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
-  bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
-  bind("#libraryOpenWatchBtn", "click", () => navigateAppView("watch"));
-  bind("#exploreJoinRoomBtn", "click", () => navigateAppView("explore"));
+  bind("#homeJoinRoomBtn", "click", () => { setRoomsTab("discover"); navigateAppView("rooms"); });
+  bind("#homeCurrentRoomWatch", "click", () => navigateAppView(activeRoomCode ? "watch" : "rooms"));
+  bind("#homeCurrentRoomChat", "click", () => navigateAppView(activeRoomCode ? "chat" : "rooms"));
+  bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
-  bind("#homeYourProfile", "click", () => navigateAppView("profile"));
+  bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("rooms"); });
+  bind("#profileOwnerConsoleBtn", "click", () => navigateAppView("admin"));
   bind("#socialCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#socialInboxBtn", "click", () => navigateAppView("chat"));
-  bind("#openCurrentRoomChat", "click", () => {
-    if (!activeRoomCode) return navigateAppView("rooms");
-    const box = $("#chatPageContent .chat-box");
-    if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+  bind("#chatChangeRoomBtn", "click", () => { setRoomsTab("mine"); navigateAppView("rooms"); });
   bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
   updateRoomPageAvailability();
 }
 function navigateAppView(view) {
-  const allowed = ["home","explore","rooms","watch","library","chat","members","profile","admin","more"];
-  const next = allowed.includes(view) && (view !== "admin" || isOwner) ? view : "home";
+  const aliases = { explore: "rooms", more: "profile" };
+  const requested = aliases[view] || view;
+  const allowed = ["home","rooms","watch","library","chat","members","profile","admin"];
+  const next = allowed.includes(requested) && (requested !== "admin" || isOwner) ? requested : "home";
   document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
     const active = panel.dataset.appViewPanel === next;
     panel.hidden = !active;
     panel.classList.toggle("active", active);
   });
-  const bottomNavView = ["home", "explore", "watch", "chat", "profile"].includes(next) ? next : "more";
+  const bottomNavView = ["home", "rooms", "watch", "chat", "profile"].includes(next) ? next :
+    (["library","members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
   document.querySelectorAll("[data-app-view]").forEach((button) => {
     const active = button.classList.contains("bottom-nav-item") ? button.dataset.appView === bottomNavView : button.dataset.appView === next;
     button.classList.toggle("active", active);
@@ -409,6 +435,25 @@ function updateRoomPageAvailability() {
   document.querySelectorAll(".room-context-nav").forEach((nav) => {
     nav.hidden = !joined;
   });
+  const choose = $("#chatChangeRoomBtn");
+  if (choose) choose.textContent = joined ? "Change room" : "Choose room";
+  updateHomeCurrentRoom();
+}
+function updateHomeCurrentRoom() {
+  const title = $("#homeCurrentRoomTitle"), copy = $("#homeCurrentRoomText");
+  if (!title || !copy) return;
+  if (activeRoomCode && roomMeta) {
+    title.textContent = roomMeta.name || "Your current room";
+    copy.textContent = roomMeta.visibility === "private"
+      ? "Private room · You are connected. Continue watching or open the conversation."
+      : "Public room · You are connected. Continue watching or open the conversation.";
+  } else {
+    title.textContent = "No room open yet";
+    copy.textContent = "Find a public watch party or create a room. Your active room will appear here.";
+  }
+  const watch = $("#homeCurrentRoomWatch"), chat = $("#homeCurrentRoomChat");
+  if (watch) watch.textContent = activeRoomCode ? "Open Watch" : "Find a room";
+  if (chat) chat.textContent = activeRoomCode ? "Open Chat" : "Browse rooms";
 }
 function setupThemeControl() {
   const select = $("#themeModeSelect");
@@ -643,6 +688,9 @@ async function openApp() {
   if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
   if ($("#profileEmail")) $("#profileEmail").textContent = currentUser?.email || "Signed-in account";
   if ($("#profileAvatar")) $("#profileAvatar").textContent = initials(name);
+  const profileRole = $("#profileRoleLabel");
+  if (profileRole) profileRole.textContent = isOwner ? "ROOM OWNER" : "APPROVED MEMBER";
+  $("#profileOwnerConsoleBtn")?.toggleAttribute("hidden", !isOwner);
   $("#sidebarRole").textContent = isOwner ? "ROOM OWNER" : "MEMBER";
   $("#sidebarAvatar").textContent = initials(name);
   $("#topAvatar").textContent = initials(name);
@@ -2035,6 +2083,7 @@ async function leaveRoom(showToast = true) {
 function renderRoomMeta() {
   if (!activeRoomCode) return;
   $("#roomTitle").textContent = roomMeta?.name || "Watch room";
+  updateHomeCurrentRoom();
   const messagesTitle = $("#messagesRoomTitle");
   const messagesSubtitle = $("#messagesRoomSubtitle");
   if (messagesTitle) messagesTitle.textContent = roomMeta?.name || "Your room chat";
