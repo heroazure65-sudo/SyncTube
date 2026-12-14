@@ -51,7 +51,8 @@ let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
 let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
 let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
-let roomActionBusy = false, lastChatSentAt = 0;
+let roomActionBusy = false, lastChatSentAt = 0, lastDmSentAt = 0;
+let activeDmUid = null, dmUnsub = null;
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
 let pendingVideoRating = 0, currentVideoRating = 0, currentVideoRatingKey = "";
@@ -216,28 +217,27 @@ function setupAppScreens() {
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
   const roomQuickActions = document.createElement("div");
   roomQuickActions.className = "room-quick-actions";
-  roomQuickActions.innerHTML = '<button type="button" id="activeRoomWatchBtn">▷ Open Watch</button><button type="button" id="activeRoomChatBtn">☰ Open Chat</button>';
+  roomQuickActions.innerHTML = '<button type="button" id="activeRoomWatchBtn">▷ Open Watch</button><button type="button" id="activeRoomChatBtn">☰ Live chat</button>';
   $("#roomActive .room-metrics")?.after(roomQuickActions);
 
   const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
   const rooms = makeAppView("rooms", "Rooms", "Find a public watch party or return to a room you have joined.");
   const explore = rooms;
-  const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
-  const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
-  const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
+  const watchView = makeAppView("watch", "Watch together", "Watch, chat live and manage the shared queue.");
+  const chat = makeAppView("chat", "Messages", "Private conversations with approved SyncTube members.");
   const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
   const profile = makeAppView("profile", "Profile", "Your account and room preferences.");
   const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
   const roomTabs = document.createElement("nav");
   roomTabs.className = "room-context-nav";
   roomTabs.setAttribute("aria-label", "Current room");
-  for (const [id, label, symbol] of [["watch","Watch","▶"],["library","Queue","♫"],["chat","Chat","☰"],["members","People","♙"]]) {
+  for (const [id, label, symbol] of [["watch","Watch","▶"],["members","People","♙"]]) {
     const tab = document.createElement("button");
     tab.type = "button"; tab.dataset.openView = id;
     tab.innerHTML = `<span aria-hidden="true">${symbol}</span> ${label}`;
     roomTabs.append(tab);
   }
-  [watchView, library, chat, members].forEach((view) => {
+  [watchView, chat, members].forEach((view) => {
     const tabs = roomTabs.cloneNode(true);
     view.querySelector(".view-heading")?.after(tabs);
   });
@@ -282,7 +282,7 @@ function setupAppScreens() {
   homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Join a public room or create one. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-outline btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="btn btn-outline btn-small" id="homeCurrentRoomChat" type="button">Browse rooms</button></div></section>';
   const homeShortcuts = document.createElement("section");
   homeShortcuts.className = "home-shortcuts";
-  homeShortcuts.innerHTML = '<div class="home-section-heading"><h2>Quick access</h2></div><div class="home-shortcut-grid"><button type="button" data-open-view="rooms"><span aria-hidden="true">▦</span><strong>Rooms</strong><small>Find public rooms or your invites</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="watch"><span aria-hidden="true">▷</span><strong>Watch</strong><small>Open the shared video and queue</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="chat"><span aria-hidden="true">☰</span><strong>Chat</strong><small>Talk with your current room</small><b aria-hidden="true">→</b></button></div>';
+  homeShortcuts.innerHTML = '<div class="home-section-heading"><h2>Quick access</h2></div><div class="home-shortcut-grid"><button type="button" data-open-view="rooms"><span aria-hidden="true">▦</span><strong>Rooms</strong><small>Find public rooms or your invites</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="watch"><span aria-hidden="true">▷</span><strong>Watch</strong><small>Open the shared player, chat and queue</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="chat"><span aria-hidden="true">☰</span><strong>Messages</strong><small>Private conversations with members</small><b aria-hidden="true">→</b></button></div>';
   home.append(homeHero, homeCurrentRoom, homeShortcuts);
 
   const publicRoomsCard = document.createElement("section");
@@ -304,27 +304,42 @@ function setupAppScreens() {
   roomsTabs.setAttribute("aria-label","Room lists");
   roomsTabs.innerHTML = '<button type="button" role="tab" aria-controls="publicRoomsPanel" aria-selected="true" class="active" data-room-tab="discover">Discover rooms</button><button type="button" role="tab" aria-controls="myRoomsPanel" aria-selected="false" data-room-tab="mine">My rooms</button>';
   rooms.append(roomsToolbar, roomsTabs, publicRoomsCard, privateRoomsCard, roomPanel);
-  watchView.append(playerCard, queuePanel);
-  library.append(importCard);
-  if (playlistForm) library.append(playlistForm);
-  library.append(bulkBuilder);
-  const libraryQueueNote = document.createElement("section");
-  libraryQueueNote.className = "feature-card library-queue-note";
-  libraryQueueNote.innerHTML = '<span class="eyebrow">YOUR ROOM PLAYLIST</span><h2>Episodes live on the Watch screen</h2><p>Load a playlist or build a queue here. The episode list appears directly under the shared player.</p><button class="btn btn-outline btn-small" id="libraryOpenWatchBtn" type="button">View episodes ↗</button>';
-  library.append(libraryQueueNote, footer);
-
-  const chatCurrentRoom = document.createElement("section");
-  chatCurrentRoom.className = "chat-current-room feature-card";
-  chatCurrentRoom.innerHTML = '<div><span class="eyebrow">CURRENT ROOM</span><h2 id="messagesRoomTitle">No room selected</h2><p id="messagesRoomSubtitle">Join a room to open its live conversation.</p></div><button class="btn btn-outline btn-small" id="chatChangeRoomBtn" type="button">Choose room</button>';
-  const chatContent = document.createElement("div");
-  chatContent.id = "chatPageContent";
-  chatContent.className = "room-page-content";
-  const chatEmpty = document.createElement("div");
-  chatEmpty.id = "chatPageEmpty";
-  chatEmpty.className = "feature-card room-page-empty";
-  chatEmpty.innerHTML = '<span class="empty-state-icon" aria-hidden="true">☰</span><h2>Chat starts inside a room</h2><p>Join or create a watch room. Its conversation will appear here.</p><button class="btn btn-primary btn-small" type="button" data-open-view="rooms">Find a room</button>';
-  if (chatBox) chatContent.append(chatBox);
-  chat.append(chatCurrentRoom, chatEmpty, chatContent);
+  const watchTabs = document.createElement("nav");
+  watchTabs.className = "watch-content-tabs";
+  watchTabs.setAttribute("aria-label", "Watch content");
+  watchTabs.innerHTML = '<button type="button" class="active" aria-selected="true" data-watch-content="live">Live chat</button><button type="button" aria-selected="false" data-watch-content="queue">Queue <span id="watchQueueTabCount"></span></button>';
+  const liveChatPanel = document.createElement("section");
+  liveChatPanel.className = "watch-live-panel";
+  liveChatPanel.id = "watchLiveChatPanel";
+  if (chatBox) liveChatPanel.append(chatBox);
+  const watchQueuePanel = document.createElement("section");
+  watchQueuePanel.className = "watch-queue-panel";
+  watchQueuePanel.id = "watchQueuePanel";
+  watchQueuePanel.hidden = true;
+  if (importCard) watchQueuePanel.append(importCard);
+  if (playlistForm) watchQueuePanel.append(playlistForm);
+  if (bulkBuilder) watchQueuePanel.append(bulkBuilder);
+  if (queuePanel) watchQueuePanel.append(queuePanel);
+  if (footer) watchQueuePanel.append(footer);
+  watchView.append(playerCard, watchTabs, liveChatPanel, watchQueuePanel);
+  const setWatchContent = (tab) => {
+    const showQueue = tab === "queue";
+    liveChatPanel.hidden = showQueue;
+    watchQueuePanel.hidden = !showQueue;
+    watchTabs.querySelectorAll("[data-watch-content]").forEach((button) => {
+      const active = button.dataset.watchContent === tab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+  };
+  watchTabs.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-watch-content]");
+    if (button) setWatchContent(button.dataset.watchContent);
+  });
+  const chatLayout = document.createElement("section");
+  chatLayout.className = "dm-layout";
+  chatLayout.innerHTML = '<aside class="dm-contact-pane"><div class="dm-pane-heading"><h2>Direct messages</h2><span>Approved members</span></div><div id="dmContactList" class="dm-contact-list"><p class="dm-empty">Loading members…</p></div></aside><section class="dm-thread"><header class="dm-thread-head"><div><strong id="dmThreadName">Choose a conversation</strong><small id="dmThreadHint">Your private messages stay between you and the selected member.</small></div></header><div id="dmMessages" class="dm-messages"><p class="dm-empty">Select an approved member to start a private conversation.</p></div><form id="dmForm" class="dm-form"><input id="dmInput" type="text" maxlength="500" placeholder="Write a private message…" autocomplete="off" aria-label="Private message" disabled><button type="submit" aria-label="Send private message" disabled>↑</button></form></section>';
+  chat.append(chatLayout);
 
   const memberContent = document.createElement("div");
   memberContent.id = "membersPageContent";
@@ -359,7 +374,7 @@ function setupAppScreens() {
   moreCard.append(adminMoreLink);
   more.append(moreCard);
 
-  workspace.replaceChildren(home, rooms, watchView, library, chat, members, profile, admin);
+  workspace.replaceChildren(home, rooms, watchView, chat, members, profile, admin);
   applyTheme("dark");
   const setRoomsTab = (tab) => {
     const showMine = tab === "mine";
@@ -389,16 +404,15 @@ function setupAppScreens() {
   bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
   bind("#homeJoinRoomBtn", "click", () => { setRoomsTab("discover"); navigateAppView("rooms"); });
   bind("#homeCurrentRoomWatch", "click", () => navigateAppView(activeRoomCode ? "watch" : "rooms"));
-  bind("#homeCurrentRoomChat", "click", () => navigateAppView(activeRoomCode ? "chat" : "rooms"));
+  bind("#homeCurrentRoomChat", "click", () => { if (!activeRoomCode) return navigateAppView("rooms"); navigateAppView("watch"); document.querySelector('[data-watch-content="live"]')?.click(); });
   bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
   bind("#activeRoomWatchBtn", "click", () => navigateAppView("watch"));
-  bind("#activeRoomChatBtn", "click", () => navigateAppView("chat"));
+  bind("#activeRoomChatBtn", "click", () => { navigateAppView("watch"); document.querySelector('[data-watch-content="live"]')?.click(); });
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
   bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("rooms"); });
   bind("#profileOwnerConsoleBtn", "click", () => navigateAppView("admin"));
   bind("#socialCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#chatChangeRoomBtn", "click", () => { setRoomsTab("mine"); navigateAppView("rooms"); });
   bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
   updateRoomPageAvailability();
@@ -406,7 +420,7 @@ function setupAppScreens() {
 function navigateAppView(view) {
   const aliases = { explore: "rooms", more: "profile" };
   const requested = aliases[view] || view;
-  const allowed = ["home","rooms","watch","library","chat","members","profile","admin"];
+  const allowed = ["home","rooms","watch","chat","members","profile","admin"];
   const next = allowed.includes(requested) && (requested !== "admin" || isOwner) ? requested : "home";
   document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
     const active = panel.dataset.appViewPanel === next;
@@ -639,6 +653,8 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     if (publicRoomsUnsub) { publicRoomsUnsub(); publicRoomsUnsub = null; }
     if (privateRoomsUnsub) { privateRoomsUnsub(); privateRoomsUnsub = null; }
     if (memberDirectoryUnsub) { memberDirectoryUnsub(); memberDirectoryUnsub = null; }
+    if (dmUnsub) { dmUnsub(); dmUnsub = null; }
+    activeDmUid = null;
     latestPublicRooms = {}; latestPrivateRooms = {}; latestMemberDirectory = {}; latestOwnerPresence = {}; latestPrivateRoomAccess = {};
     ownerPendingApprovalIds = new Set(); ownerApprovalInitialised = false;
     updateOwnerApprovalBadge(0);
@@ -753,6 +769,7 @@ function listenMemberDirectory() {
     latestMemberDirectory = snapshot.val() || {};
     renderPrivateInvitePickers();
     renderPrivateRoomAccess(latestPrivateRoomAccess);
+    renderDmContacts();
   }, (error) => {
     console.warn("Approved member directory unavailable", error);
     const picker = $("#privateInvitePicker");
@@ -1083,7 +1100,7 @@ bind("#bulkQueueForm", "submit", (event) => {
   $("#bulkQueueBuilder").open = false;
   toast(`Shared ${ids.length} videos with the room`);
 });
-$("#scrollQueueBtn")?.addEventListener("click", () => navigateAppView("library"));
+$("#scrollQueueBtn")?.addEventListener("click", () => { navigateAppView("watch"); document.querySelector('[data-watch-content="queue"]')?.click(); });
 
 // Official YouTube IFrame Player. YouTube hosts the media and owns its playback controls.
 function loadYouTubeApi() {
@@ -1348,6 +1365,8 @@ function renderPlaylistQueue() {
     return;
   }
   $("#queueCount").textContent = `${ids.length} episodes`;
+  const tabCount = $("#watchQueueTabCount");
+  if (tabCount) tabCount.textContent = ids.length ? `· ${ids.length}` : "";
   ids.slice(0, 100).forEach((id, index) => {
     const item = document.createElement("button"); item.type = "button"; item.className = `queue-item${index === currentPlaylistIndex ? " active" : ""}`;
     item.disabled = !roomIsHost();
@@ -2157,6 +2176,64 @@ function renderChat(messages) {
   });
   box.scrollTop = box.scrollHeight;
 }
+function directMessagePath(otherUid) {
+  const [firstUid, secondUid] = [currentUser.uid, otherUid].sort();
+  return `directMessages/${firstUid}/${secondUid}/messages`;
+}
+function renderDmContacts() {
+  const list = $("#dmContactList"); if (!list) return;
+  const contacts = Object.entries(latestMemberDirectory || {}).filter(([uid, member]) => uid !== currentUser?.uid && member && typeof member.displayName === "string").sort((a,b) => a[1].displayName.localeCompare(b[1].displayName));
+  list.replaceChildren();
+  if (!contacts.length) { const empty = document.createElement("p"); empty.className = "dm-empty"; empty.textContent = "No other approved members yet."; list.append(empty); return; }
+  contacts.forEach(([uid, member]) => {
+    const button = document.createElement("button"); button.type = "button"; button.className = `dm-contact${activeDmUid === uid ? " active" : ""}`;
+    const avatar = document.createElement("span"); avatar.className = "dm-contact-avatar"; avatar.textContent = initials(member.displayName);
+    const copy = document.createElement("span"); copy.className = "dm-contact-copy";
+    const name = document.createElement("strong"); name.textContent = member.displayName;
+    const hint = document.createElement("small"); hint.textContent = "Private conversation";
+    copy.append(name,hint); button.append(avatar,copy); button.addEventListener("click",()=>openDirectMessage(uid)); list.append(button);
+  });
+}
+function renderDmMessages(messages) {
+  const box = $("#dmMessages"); if (!box) return;
+  const entries = Object.entries(messages || {}).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
+  box.replaceChildren();
+  if (!entries.length) { const empty=document.createElement("p"); empty.className="dm-empty"; empty.textContent="No messages yet. Start the conversation."; box.append(empty); return; }
+  entries.forEach(([,message])=>{
+    const bubble=document.createElement("article"); bubble.className=`dm-message${message.uid===currentUser?.uid?" mine":""}`;
+    const body=document.createElement("p"); body.textContent=message.text||"";
+    const time=document.createElement("time"); time.textContent=formatTime(message.createdAt);
+    bubble.append(body,time); box.append(bubble);
+  });
+  box.scrollTop=box.scrollHeight;
+}
+function openDirectMessage(otherUid) {
+  if (!currentUser || !otherUid || otherUid===currentUser.uid) return;
+  const member=latestMemberDirectory?.[otherUid];
+  if (!member || typeof member.displayName!=="string") return toast("That member is not available for private messages.");
+  if (dmUnsub) { dmUnsub(); dmUnsub=null; }
+  activeDmUid=otherUid;
+  $("#dmThreadName").textContent=member.displayName;
+  $("#dmThreadHint").textContent="Private conversation · only you and this member";
+  $("#dmInput").disabled=false; $("#dmForm button[type=submit]").disabled=false;
+  renderDmContacts(); $("#dmMessages").textContent="Loading conversation…";
+  dmUnsub=onValue(query(ref(db,directMessagePath(otherUid)),limitToLast(50)),snapshot=>renderDmMessages(snapshot.val()||{}),error=>{
+    console.warn("Private conversation unavailable",error);
+    $("#dmMessages").textContent="Private messages are not enabled yet. The owner must apply the updated Realtime Database rules.";
+  });
+}
+bind("#dmForm","submit",async(event)=>{
+  event.preventDefault(); if(!activeDmUid) return toast("Choose a member first.");
+  const textValue=$("#dmInput").value.trim().slice(0,500); if(!textValue) return;
+  if(Date.now()-lastDmSentAt<900) return toast("Please wait a moment before sending another message.");
+  const sendButton=$("#dmForm button[type=submit]"); sendButton.disabled=true;
+  try {
+    const messageRef=push(ref(db,directMessagePath(activeDmUid)));
+    await set(messageRef,{uid:currentUser.uid,name:userName(),text:textValue,createdAt:serverTimestamp()});
+    lastDmSentAt=Date.now(); $("#dmInput").value="";
+  } catch(error) { toast(`Private message was not sent: ${error.message}`); }
+  finally { sendButton.disabled=!activeDmUid; }
+});
 bind("#chatForm", "submit", async (event) => {
   event.preventDefault();
   if (!activeRoomCode) return toast("Join a room before chatting");
@@ -2415,8 +2492,8 @@ function closeAccountSheet() {
 }
 bind("#playerBackBtn", "click", () => navigateAppView(activeRoomCode ? "rooms" : "home"));
 bind("#watchQueueBtn", "click", () => {
-  const episodes = $("#queuePanel");
-  if (episodes) episodes.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.querySelector('[data-watch-content="queue"]')?.click();
+  $("#watchQueuePanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 bind("#watchRoomBtn", "click", () => navigateAppView("rooms"));
 function getCurrentVideoRatingKey() {
