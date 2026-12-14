@@ -1580,3 +1580,29 @@ body[data-gate="app"]{background:#0b0b12!important}
  #appShell .dm-messages{min-height:36vh;max-height:46vh}
  #appShell .dm-form{position:sticky;bottom:68px;background:#0b0b12}
 }
+
+
+/* Watch is the room browser before joining and the player after joining. */
+#appShell .watch-rooms-gate[hidden],
+#appShell .watch-session[hidden]{display:none!important}
+#appShell .watch-rooms-gate{display:block;min-width:0}
+#appShell .watch-rooms-heading{margin:4px 0 18px}
+#appShell .watch-rooms-heading h2{margin:6px 0 5px;font-size:20px;letter-spacing:-.3px}
+#appShell .watch-rooms-heading p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+#appShell .watch-session{display:block;min-width:0}
+#appShell .watch-session .room-card{margin-top:18px}
+#appShell .watch-session .room-card .chat-box{display:none!important}
+#appShell .watch-session .room-card .room-foot{margin-top:12px}
+#appShell .watch-session .watch-live-panel,
+#appShell .watch-session .watch-queue-panel{min-width:0}
+#appShell .watch-session .player-card{margin-bottom:10px}
+#appShell .watch-session .watch-content-tabs{margin-top:6px}
+@media(max-width:760px){
+  #appShell .watch-rooms-gate{padding-top:3px}
+  #appShell .watch-rooms-heading{margin:5px 2px 16px}
+  #appShell .watch-rooms-heading h2{font-size:21px}
+  #appShell .watch-rooms-heading p{max-width:34em}
+  #appShell .watch-session .room-card{margin-top:18px;padding:14px 0!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important}
+  #appShell .mobile-bottom-nav.social-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  #appShell .watch-session .watch-live-panel .chat-form{bottom:68px}
+}
