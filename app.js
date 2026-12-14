@@ -488,7 +488,7 @@ function updateHomeCurrentRoom() {
   }
   const watch = $("#homeCurrentRoomWatch"), chat = $("#homeCurrentRoomChat");
   if (watch) watch.textContent = activeRoomCode ? "Open Watch" : "Find a room";
-  if (chat) chat.textContent = activeRoomCode ? "Open Chat" : "Browse rooms";
+  if (chat) chat.textContent = activeRoomCode ? "Open live chat" : "Browse rooms";
 }
 function applyTheme() {
   document.documentElement.dataset.theme = "dark";
@@ -655,6 +655,11 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     if (memberDirectoryUnsub) { memberDirectoryUnsub(); memberDirectoryUnsub = null; }
     if (dmUnsub) { dmUnsub(); dmUnsub = null; }
     activeDmUid = null;
+    if ($("#dmInput")) { $("#dmInput").value = ""; $("#dmInput").disabled = true; }
+    if ($("#dmForm button[type=submit]")) $("#dmForm button[type=submit]").disabled = true;
+    if ($("#dmThreadName")) $("#dmThreadName").textContent = "Choose a conversation";
+    if ($("#dmThreadHint")) $("#dmThreadHint").textContent = "Your private messages stay between you and the selected member.";
+    if ($("#dmMessages")) $("#dmMessages").textContent = "Select an approved member to start a private conversation.";
     latestPublicRooms = {}; latestPrivateRooms = {}; latestMemberDirectory = {}; latestOwnerPresence = {}; latestPrivateRoomAccess = {};
     ownerPendingApprovalIds = new Set(); ownerApprovalInitialised = false;
     updateOwnerApprovalBadge(0);
