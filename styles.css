@@ -590,7 +590,10 @@ body[data-gate="app"] .app-shell{display:block}
   .dm-layout{grid-template-columns:220px minmax(0,1fr)}
 }
 @media(max-width:760px){
-  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  body[data-gate="app"]{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  body:not([data-gate="app"]) .mobile-bottom-nav{display:none!important}
+  .gate-card{grid-template-columns:minmax(0,1fr);gap:24px;padding:30px 26px;max-width:520px}
+  .gate-card .brand{margin-bottom:28px}
   .sidebar{display:none}
   .main-area{margin:0}
   .topbar{display:none}
