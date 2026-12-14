@@ -289,6 +289,34 @@
           }
         }
       }
+    },
+    "directMessages": {
+      "$uidA": {
+        "$uidB": {
+          "messages": {
+            ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && (auth.uid === $uidA || auth.uid === $uidB) && root.child('members').child($uidA).child('active').val() === true && root.child('members').child($uidB).child('active').val() === true",
+            "$messageId": {
+              ".write": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && (auth.uid === $uidA || auth.uid === $uidB) && root.child('members').child($uidA).child('active').val() === true && root.child('members').child($uidB).child('active').val() === true && !data.exists() && newData.child('uid').val() === auth.uid",
+              ".validate": "newData.hasChildren(['uid','name','text','createdAt']) && newData.child('uid').val() === auth.uid && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 32 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 500 && newData.child('createdAt').isNumber()",
+              "uid": {
+                ".validate": "newData.isString() && newData.val() === auth.uid"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32"
+              },
+              "text": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+              },
+              "createdAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
