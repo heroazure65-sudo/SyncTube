@@ -1517,3 +1517,66 @@ body[data-gate="app"]{background:#0b0b12!important}
   #appShell .home-shortcut-grid{max-width:860px}
   #appShell .home-shortcut-grid button{min-height:64px}
 }
+
+
+/* Watch screen: live room conversation first; queue is one tap away. */
+#appShell .watch-content-tabs{display:flex;gap:24px;margin:14px 0 0;border-bottom:1px solid var(--line)}
+#appShell .watch-content-tabs button{min-height:44px;padding:0 3px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:650 13px Inter,sans-serif;cursor:pointer}
+#appShell .watch-content-tabs button.active{color:var(--text);border-bottom-color:var(--purple)}
+#appShell .watch-live-panel,#appShell .watch-queue-panel{min-width:0}
+#appShell .watch-live-panel .chat-box{margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+#appShell .watch-live-panel .chat-head{padding:14px 0 10px;border:0}
+#appShell .watch-live-panel .chat-head strong{font-size:15px}
+#appShell .watch-live-panel .chat-messages{min-height:190px;max-height:360px;padding:12px 0;overflow-y:auto}
+#appShell .watch-live-panel .chat-form{position:sticky;bottom:74px;display:flex;gap:9px;padding:8px 0;border:0;border-top:1px solid var(--line);background:#0b0b12}
+#appShell .watch-queue-panel{padding-top:14px}
+#appShell .watch-queue-panel #playlistForm{display:flex;gap:8px;align-items:center;margin:0 0 14px;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+#appShell .watch-queue-panel #playlistForm input{min-width:0;flex:1;padding:10px 2px;border:0;background:transparent;color:var(--text)}
+#appShell .watch-queue-panel #playlistForm button{flex:0 0 auto}
+#appShell .watch-queue-panel .bulk-queue-builder{margin:10px 0 16px}
+#appShell .watch-queue-panel #queuePanel{margin-top:15px}
+#appShell .watch-queue-panel .results-head{padding:0 0 10px}
+#appShell .watch-queue-panel #queueTitle{font-size:17px}
+#appShell .watch-content-tabs #watchQueueTabCount{color:var(--muted);font-size:11px}
+/* Private one-to-one messages. */
+#appShell .dm-layout{display:grid;grid-template-columns:minmax(190px,250px) minmax(0,1fr);min-height:64vh;border-top:1px solid var(--line)}
+#appShell .dm-contact-pane{min-width:0;padding:14px 14px 14px 0;border-right:1px solid var(--line)}
+#appShell .dm-pane-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+#appShell .dm-pane-heading h2{margin:0;font-size:15px}
+#appShell .dm-pane-heading span{font-size:10px;color:var(--muted)}
+#appShell .dm-contact-list{display:flex;flex-direction:column}
+#appShell .dm-contact{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;padding:8px 4px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;cursor:pointer}
+#appShell .dm-contact.active{background:rgba(170,139,255,.08)}
+#appShell .dm-contact-avatar{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:#292338;color:#d4c3ff;font-size:12px;font-weight:750}
+#appShell .dm-contact-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+#appShell .dm-contact-copy strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#appShell .dm-contact-copy small{font-size:10px;color:var(--muted)}
+#appShell .dm-thread{display:flex;flex-direction:column;min-width:0;padding:0 0 0 16px}
+#appShell .dm-thread-head{padding:14px 0;border-bottom:1px solid var(--line)}
+#appShell .dm-thread-head>div{display:flex;flex-direction:column;gap:4px}
+#appShell .dm-thread-head strong{font-size:14px}
+#appShell .dm-thread-head small{font-size:10px;color:var(--muted)}
+#appShell .dm-messages{display:flex;flex:1;flex-direction:column;gap:10px;min-height:280px;max-height:55vh;overflow:auto;padding:16px 0}
+#appShell .dm-message{align-self:flex-start;max-width:min(82%,520px);padding:9px 12px;border-radius:14px 14px 14px 4px;background:#1a1924}
+#appShell .dm-message.mine{align-self:flex-end;border-radius:14px 14px 4px 14px;background:#342650}
+#appShell .dm-message p{margin:0;color:var(--text);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#appShell .dm-message time{display:block;margin-top:5px;color:#aaa4b8;font-size:9px;text-align:right}
+#appShell .dm-empty{margin:auto 0;padding:18px 8px;color:var(--muted);font-size:12px;text-align:center}
+#appShell .dm-form{display:flex;gap:9px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+#appShell .dm-form input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;background:#15141e;color:var(--text);font:13px Inter,sans-serif}
+#appShell .dm-form button{width:42px;height:42px;border:0;border-radius:50%;background:#7958d8;color:white;font-size:20px;cursor:pointer}
+#appShell .dm-form button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:760px){
+ #appShell .watch-live-panel .chat-messages{max-height:42vh;min-height:170px}
+ #appShell .watch-live-panel .chat-form{bottom:70px}
+ #appShell .dm-layout{display:flex;flex-direction:column;min-height:0}
+ #appShell .dm-contact-pane{padding:12px 0;border-right:0;border-bottom:1px solid var(--line)}
+ #appShell .dm-pane-heading{padding:0 2px}
+ #appShell .dm-contact-list{flex-direction:row;gap:8px;overflow-x:auto;padding:4px 0 8px}
+ #appShell .dm-contact{flex:0 0 auto;width:auto;min-width:132px;min-height:52px;padding:6px 9px;border:1px solid var(--line);border-radius:13px}
+ #appShell .dm-contact.active{border-color:rgba(170,139,255,.5)}
+ #appShell .dm-contact-avatar{width:32px;height:32px;flex-basis:32px}
+ #appShell .dm-thread{padding:0}
+ #appShell .dm-messages{min-height:36vh;max-height:46vh}
+ #appShell .dm-form{position:sticky;bottom:68px;background:#0b0b12}
+}
