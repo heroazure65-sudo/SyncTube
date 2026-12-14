@@ -420,9 +420,14 @@ function navigateAppView(view) {
   const bottomNavView = ["home", "rooms", "watch", "chat", "profile"].includes(next) ? next :
     (["library","members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
   document.querySelectorAll("[data-app-view]").forEach((button) => {
-    const active = button.classList.contains("bottom-nav-item") ? button.dataset.appView === bottomNavView : button.dataset.appView === next;
+    const active = button.dataset.appView === bottomNavView;
     button.classList.toggle("active", active);
     if (button.classList.contains("nav-item")) button.classList.toggle("selected", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
+  document.querySelectorAll(".room-context-nav [data-open-view]").forEach((button) => {
+    const active = button.dataset.openView === next;
+    button.classList.toggle("active", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   });
   try { sessionStorage.setItem("synctube-active-view", next); } catch {}
