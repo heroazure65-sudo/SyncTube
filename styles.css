@@ -1283,3 +1283,14 @@ body[data-gate="pending"] #pendingGate {
   .home-current-room{max-width:none}
   .home-shortcut-grid button{cursor:pointer}
 }
+
+.room-quick-actions{display:flex;gap:9px;margin:13px 0 15px}
+.room-quick-actions button{
+  min-height:40px;flex:1;padding:0 13px;border:1px solid var(--line);border-radius:11px;
+  background:rgba(255,255,255,.035);color:var(--text);font:650 11px Inter,sans-serif;cursor:pointer
+}
+.room-quick-actions button:hover{border-color:rgba(169,138,255,.4);background:rgba(169,138,255,.07)}
+@media(max-width:760px){
+  .room-quick-actions{gap:7px}
+  .room-quick-actions button{min-height:43px;font-size:10px}
+}
