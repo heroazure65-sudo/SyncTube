@@ -1635,3 +1635,15 @@ body[data-gate="app"]{background:#0b0b12!important}
   }
   #appShell .mobile-bottom-nav .bottom-nav-create:active{transform:scale(.94)}
 }
+
+/* Profile display-name editor */
+#appShell .profile-name-editor{margin:16px 0 4px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#appShell .profile-name-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#appShell .profile-name-editor-head>span{display:grid;gap:4px}
+#appShell .profile-name-editor-head small{color:var(--muted);font-size:12px}
+#appShell .profile-name-form{display:grid;gap:9px;margin-top:14px}
+#appShell .profile-name-form label{font-size:12px;color:var(--muted);font-weight:600}
+#appShell .profile-name-form input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);font:inherit}
+#appShell .profile-name-form input:focus{outline:2px solid var(--accent);outline-offset:2px}
+#appShell .profile-name-form-actions{display:flex;justify-content:flex-end;gap:8px}
+#appShell #profileNameMessage{margin:0;min-height:16px;font-size:12px;color:var(--muted)}
