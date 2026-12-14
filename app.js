@@ -275,7 +275,7 @@ function setupAppScreens() {
   homeHero.className = "sync-home-hero";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "sync-home-copy";
-  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> YOUR SPACE</span><h2>What are we<br><span>watching today?</span></h2><p>Find a room and press play with your people.</p>';
+  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> WATCH TOGETHER / ANYWHERE</span><h2>The good part<br><span>is watching together.</span></h2><p>Bring your people into one shared screen. Pick something to watch, then let the room take it from there.</p>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions sync-home-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room <span aria-hidden="true">→</span></button>';
@@ -284,46 +284,35 @@ function setupAppScreens() {
   homeHeroArt.className = "sync-home-art";
   homeHeroArt.setAttribute("aria-hidden", "true");
   homeHeroArt.innerHTML = `
-    <div class="sync-cinema-stage">
-      <div class="sync-stage-grid"></div>
-      <div class="sync-stage-orbit sync-stage-orbit-back"></div>
-      <div class="sync-cinema-frame">
-        <div class="sync-cinema-back"></div>
-        <div class="sync-cinema-face">
-          <div class="sync-cinema-rim">
-            <span class="sync-rim-light"></span><span class="sync-rim-label">SYNCTUBE / SHARED SCREEN</span>
-          </div>
-          <div class="sync-cinema-screen">
-            <div class="sync-screen-sky"></div>
-            <div class="sync-screen-star star-one"></div>
-            <div class="sync-screen-star star-two"></div>
-            <div class="sync-screen-sun"></div>
-            <div class="sync-screen-ridge ridge-back"></div>
-            <div class="sync-screen-ridge ridge-front"></div>
-            <div class="sync-screen-play"><span>▶</span></div>
-            <div class="sync-screen-caption"><span>ONE SCREEN</span><i></i><span>YOUR PEOPLE</span></div>
-          </div>
-          <div class="sync-cinema-lower">
-            <span class="sync-speaker-line"></span>
-            <span class="sync-cinema-status"><i></i> READY WHEN YOU ARE</span>
-          </div>
-        </div>
-        <div class="sync-cinema-foot"></div>
+    <div class="sync-home-poster">
+      <div class="sync-poster-topline">
+        <span>ST / ORIGINAL</span>
+        <span>NO. 001 — WATCH CLUB</span>
       </div>
-      <div class="sync-stage-orbit sync-stage-orbit-front"></div>
-      <span class="sync-orbit-token token-one"><i></i></span>
-      <span class="sync-orbit-token token-two"><i></i></span>
-      <span class="sync-stage-note note-one">01 <b>/</b> PRESS PLAY</span>
-      <span class="sync-stage-note note-two"><i></i> IN SYNC</span>
+      <div class="sync-poster-main">
+        <span class="sync-poster-intro">A SMALL THING, MADE BETTER</span>
+        <div class="sync-poster-title">BETTER<br><em>TOGETHER.</em></div>
+        <span class="sync-poster-side-note">ONE LINK.<br>EVERYONE IN.</span>
+      </div>
+      <div class="sync-poster-timeline">
+        <span>PRESS PLAY</span>
+        <i><b></b></i>
+        <span>STAY IN SYNC</span>
+      </div>
+      <div class="sync-poster-footer">
+        <div class="sync-poster-faces"><i>H</i><i>J</i><i>M</i></div>
+        <span>GOOD COMPANY / ANY SCREEN</span>
+        <strong>ST—01</strong>
+      </div>
     </div>
   `;
   homeHero.append(homeHeroCopy, homeHeroArt);
   const homeCurrentRoom = document.createElement("section");
   homeCurrentRoom.className = "feature-card home-current-room";
-  homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Join a public room or create one. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-outline btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="btn btn-outline btn-small" id="homeCurrentRoomChat" type="button">Browse rooms</button></div></section>';
+  homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">YOUR NEXT SESSION</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Find a public watch party or create a room. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-outline btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="btn btn-outline btn-small" id="homeCurrentRoomChat" type="button">Browse rooms</button></div></section>'
   const homeShortcuts = document.createElement("section");
   homeShortcuts.className = "home-shortcuts";
-  homeShortcuts.innerHTML = '<div class="home-section-heading"><h2>Quick access</h2></div><div class="home-shortcut-grid"><button type="button" data-open-view="watch"><span aria-hidden="true">▦</span><strong>Find a room</strong><small>Discover public rooms and invitations</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="watch"><span aria-hidden="true">▷</span><strong>Watch</strong><small>Open your shared player, chat and queue</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="chat"><span aria-hidden="true">☰</span><strong>Messages</strong><small>Private conversations with members</small><b aria-hidden="true">→</b></button></div>';
+  homeShortcuts.innerHTML = '<div class="home-section-heading"><span class="eyebrow">THE THREE THINGS THAT MATTER</span><h2>Make a night of it.</h2></div><div class="home-shortcut-grid"><button type="button" data-open-view="watch"><span class="shortcut-index">01</span><strong>Find your room</strong><small>Discover a public watch party or open an invitation.</small><b aria-hidden="true">↗</b></button><button type="button" data-open-view="watch"><span class="shortcut-index">02</span><strong>Take the big screen</strong><small>Open the shared player, live chat and queue.</small><b aria-hidden="true">↗</b></button><button type="button" data-open-view="chat"><span class="shortcut-index">03</span><strong>Talk one to one</strong><small>Pick up a private conversation with a member.</small><b aria-hidden="true">↗</b></button></div>';
   home.append(homeHero, homeCurrentRoom, homeShortcuts);
 
   const publicRoomsCard = document.createElement("section");
