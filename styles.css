@@ -1124,3 +1124,162 @@ body[data-gate="pending"] #pendingGate {
   background-origin:border-box;
   background-clip:padding-box,border-box;
 }
+
+
+/* Discoverable navigation refresh — fixed labels, consistent destinations, clear actions. */
+.social-create-button{
+  min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:0 15px;border:0;border-radius:13px;background:#f2eefb;color:#211a30;
+  font:700 12px Inter,sans-serif;white-space:nowrap;box-shadow:0 5px 16px rgba(0,0,0,.2)
+}
+.social-create-button span{font-size:18px;line-height:1}
+.social-create-button:focus-visible,.rooms-switcher button:focus-visible,
+.home-shortcut-grid button:focus-visible,.bottom-nav-item:focus-visible{
+  outline:2px solid #c5adff;outline-offset:3px
+}
+.home-current-room{
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  margin-top:18px;padding:20px 22px;background:linear-gradient(115deg,rgba(31,28,42,.98),rgba(20,20,29,.96))
+}
+.home-current-room-copy{min-width:0}
+.home-current-room-copy h2{margin:6px 0 5px;font:650 19px "Space Grotesk",sans-serif;letter-spacing:-.4px}
+.home-current-room-copy p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.home-current-room-actions{display:flex;flex:0 0 auto;gap:8px;flex-wrap:wrap}
+.home-shortcuts{margin-top:25px}
+.home-section-heading{margin-bottom:12px}
+.home-section-heading h2{margin:0;font:650 18px "Space Grotesk",sans-serif}
+.home-section-heading p{margin:4px 0 0;color:var(--muted);font-size:11px}
+.home-shortcut-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.home-shortcut-grid button{
+  position:relative;display:flex;min-width:0;min-height:125px;flex-direction:column;align-items:flex-start;
+  gap:8px;padding:17px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.025);
+  color:var(--text);text-align:left;cursor:pointer;transition:border-color .18s ease,background .18s ease,transform .18s ease
+}
+.home-shortcut-grid button:hover{border-color:rgba(169,138,255,.35);background:rgba(169,138,255,.06);transform:translateY(-2px)}
+.home-shortcut-grid button>span{display:grid;place-items:center;width:31px;height:31px;border-radius:10px;background:rgba(169,138,255,.12);color:#c8b5f4;font-size:18px}
+.home-shortcut-grid button strong{font-size:13px}
+.home-shortcut-grid button small{max-width:210px;color:var(--muted);font-size:10px;line-height:1.5}
+.home-shortcut-grid button b{position:absolute;right:15px;top:19px;color:#a995d8;font-size:16px}
+.rooms-toolbar{display:flex;align-items:center;gap:10px;margin:0 0 15px}
+.rooms-search{
+  display:flex;align-items:center;gap:10px;flex:1;min-width:0;min-height:46px;
+  padding:0 14px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.035);color:var(--muted)
+}
+.rooms-search span{font-size:20px;line-height:1}
+.rooms-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:500 12px Inter,sans-serif}
+.rooms-search input::placeholder{color:#898598}
+.rooms-search:focus-within{border-color:rgba(169,138,255,.55);box-shadow:0 0 0 3px rgba(169,138,255,.09)}
+.rooms-create-button{min-height:46px;white-space:nowrap}
+.rooms-switcher{display:flex;gap:6px;margin:0 0 16px;padding:4px;border:1px solid var(--line);border-radius:13px;background:rgba(255,255,255,.025)}
+.rooms-switcher button{
+  flex:1;min-height:39px;padding:0 12px;border:0;border-radius:10px;background:transparent;
+  color:var(--muted);font:650 12px Inter,sans-serif;cursor:pointer
+}
+.rooms-switcher button.active{background:#282433;color:#f4f0fc;box-shadow:0 2px 10px rgba(0,0,0,.13)}
+.room-directory-section[hidden]{display:none!important}
+.room-directory-section{margin-bottom:15px}
+.room-directory-section .section-head h2{font-size:17px}
+.room-directory-section .section-head p{font-size:11px;line-height:1.55}
+.chat-current-room{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:15px;padding:16px 18px
+}
+.chat-current-room h2{margin:5px 0 3px;font:650 16px "Space Grotesk",sans-serif}
+.chat-current-room p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+.chat-current-room .btn{flex:0 0 auto}
+.room-context-nav{
+  display:flex;gap:6px;margin:0 0 17px;padding:5px;border:1px solid var(--line);
+  border-radius:13px;background:rgba(255,255,255,.025);overflow-x:auto;scrollbar-width:none
+}
+.room-context-nav::-webkit-scrollbar{display:none}
+.room-context-nav button{
+  flex:1 0 auto;min-height:39px;padding:0 13px;border:0;border-radius:9px;background:transparent;
+  color:var(--muted);font:650 11px Inter,sans-serif;cursor:pointer
+}
+.room-context-nav button:hover{background:rgba(255,255,255,.04);color:var(--text)}
+.room-context-nav button[aria-current="page"]{background:#292435;color:#f7f3ff}
+.view-heading{margin-bottom:18px}
+.view-heading h1{margin-bottom:6px}
+.view-heading p{max-width:620px;margin:0;color:var(--muted);font-size:12px;line-height:1.55}
+.sidebar .app-primary-nav{gap:5px}
+.sidebar .app-primary-nav .nav-item{min-height:46px;font-size:13px}
+.sidebar .app-primary-nav .nav-item.selected{font-weight:750}
+.nav-item:focus-visible{outline:2px solid #c5adff;outline-offset:2px}
+.profile-card .profile-setting-row{min-height:64px}
+#profileOwnerConsoleBtn{margin-top:10px}
+.empty-state-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:9px;border:1px solid var(--line);border-radius:14px;color:#bda8ed;font-size:22px}
+@media(max-width:760px){
+  body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+  .social-mobile-header{
+    position:sticky;top:0;z-index:24;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;min-height:58px;padding:0 14px;background:rgba(13,12,18,.97);
+    border-bottom:1px solid rgba(255,255,255,.075);backdrop-filter:blur(18px)
+  }
+  .social-mobile-header .social-header-brand{justify-self:auto;margin:0;font-size:22px;font-weight:800;letter-spacing:-1px;color:#f5f2fa}
+  .social-mobile-header .social-header-brand span{font-weight:450}
+  .social-create-button{min-height:39px;padding:0 12px;border-radius:12px;font-size:11px}
+  .topbar{display:none!important}
+  .workspace{padding:15px 13px 24px}
+  .workspace>.app-view{padding-top:0}
+  .app-view>.view-heading{display:block;margin:4px 2px 15px}
+  .app-view>.view-heading h1{font-size:26px;line-height:1.1;letter-spacing:-.8px}
+  .app-view>.view-heading p{font-size:11px;line-height:1.5}
+  .mobile-bottom-nav.social-bottom-nav{
+    grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;min-height:68px;
+    padding:5px 7px calc(5px + env(safe-area-inset-bottom));background:rgba(15,15,22,.98);
+    border-top:1px solid rgba(255,255,255,.09);backdrop-filter:blur(18px)
+  }
+  .social-bottom-nav .bottom-nav-item{min-width:0;height:55px;gap:4px}
+  .social-bottom-nav .bottom-nav-item>span{font-size:21px;line-height:1.1}
+  .social-bottom-nav .bottom-nav-item small{display:block;font-size:10px;font-weight:650;letter-spacing:0}
+  .social-bottom-nav .bottom-nav-item.active{color:#d6c5ff}
+  .social-bottom-nav .bottom-nav-item.active small{color:#f4efff}
+  .social-bottom-nav .bottom-nav-item.active::before{content:"";width:20px;height:3px;position:absolute;top:2px;border-radius:8px;background:#b79aef}
+  .social-bottom-nav .bottom-nav-item{position:relative}
+  .social-bottom-nav .social-profile-nav>span{font-size:10px}
+  .social-bottom-nav .social-profile-nav.active .nav-profile-avatar{border:2px solid #c9b2f5}
+  .home-current-room{align-items:flex-start;flex-direction:column;padding:16px;margin-top:14px}
+  .home-current-room-copy h2{font-size:17px}
+  .home-current-room-actions{width:100%}
+  .home-current-room-actions .btn{flex:1}
+  .home-shortcuts{margin-top:21px}
+  .home-shortcut-grid{grid-template-columns:1fr;gap:9px}
+  .home-shortcut-grid button{min-height:80px;padding:13px 14px 13px 56px;justify-content:center;gap:4px}
+  .home-shortcut-grid button>span{position:absolute;left:13px;top:17px}
+  .home-shortcut-grid button strong{font-size:12px}
+  .home-shortcut-grid button small{font-size:10px;max-width:none}
+  .home-shortcut-grid button b{right:15px;top:26px}
+  .sync-home-hero{grid-template-columns:minmax(0,1fr);min-height:0;padding:22px 18px!important;gap:5px;border-radius:17px!important}
+  .sync-home-copy h2{font-size:31px!important;line-height:1.04}
+  .sync-home-copy>p{font-size:12px;line-height:1.55;margin:12px 0 14px}
+  .sync-home-proof{gap:8px 12px;font-size:9px}
+  .sync-home-art{min-height:116px;max-height:120px;overflow:hidden;opacity:.8}
+  .sync-home-art::before{width:130px;height:130px}
+  .sync-home-core{width:64px;height:64px;border-radius:21px}
+  .sync-home-core span{font-size:25px}
+  .sync-orbit-one{width:180px;height:78px}
+  .sync-orbit-two{width:190px;height:105px}
+  .sync-orbit-three{width:128px;height:128px}
+  .sync-float-live{top:4%;right:1%}
+  .sync-float-crew{bottom:0;left:0}
+  .rooms-toolbar{align-items:stretch;flex-direction:column}
+  .rooms-search{min-height:46px}
+  .rooms-create-button{width:100%}
+  .rooms-switcher button{min-height:42px;font-size:11px}
+  .chat-current-room{align-items:flex-start;flex-direction:column;padding:15px}
+  .chat-current-room .btn{width:100%}
+  .room-context-nav{margin-bottom:13px}
+  .room-context-nav button{min-height:42px;padding:0 14px}
+}
+@media(max-width:380px){
+  .workspace{padding-left:10px;padding-right:10px}
+  .social-mobile-header{padding-left:11px;padding-right:11px}
+  .social-mobile-header .social-header-brand{font-size:20px}
+  .social-create-button{min-height:37px;font-size:10px}
+  .social-bottom-nav .bottom-nav-item small{font-size:9px}
+}
+@media(min-width:761px){
+  .social-mobile-header{display:none}
+  .main-area .workspace{max-width:1440px}
+  .home-current-room{max-width:none}
+  .home-shortcut-grid button{cursor:pointer}
+}
