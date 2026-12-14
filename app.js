@@ -366,7 +366,7 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
   if (ownerPanel) admin.append(ownerPanel);
 
@@ -417,6 +417,48 @@ function setupAppScreens() {
   bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
+  bind("#editDisplayNameBtn", "click", () => {
+    const form = $("#profileNameForm");
+    $("#profileNameInput").value = userName();
+    setMessage("#profileNameMessage", "");
+    form.classList.remove("hidden");
+    $("#profileNameInput").focus();
+  });
+  bind("#cancelDisplayNameBtn", "click", () => {
+    $("#profileNameForm").classList.add("hidden");
+    setMessage("#profileNameMessage", "");
+  });
+  bind("#profileNameForm", "submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser || !activeMember()) return setMessage("#profileNameMessage", "Sign in with an approved account to change your name.", "error");
+    const displayName = $("#profileNameInput").value.trim().replace(/\\s+/g, " ").slice(0, 32);
+    if (displayName.length < 2) return setMessage("#profileNameMessage", "Use at least 2 characters.", "error");
+    const button = $("#saveDisplayNameBtn");
+    setBusy(button, true, "Saving…");
+    try {
+      await set(ref(db, `memberDirectory/${currentUser.uid}`), { displayName, updatedAt: Date.now() + serverTimeOffset });
+      memberProfile = { ...(memberProfile || {}), displayName };
+      try { await updateProfile(currentUser, { displayName }); }
+      catch (profileError) { console.warn("Firebase Auth display name could not be refreshed; SyncTube profile is saved.", profileError); }
+      const name = userName();
+      $("#profileDisplayName").textContent = name;
+      $("#sidebarName").textContent = name;
+      $("#accountDisplayName").textContent = name;
+      ["profileAvatar","sidebarAvatar","topAvatar","homeStoryAvatar","bottomProfileAvatar"].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node && !node.classList.contains("has-photo")) node.textContent = initials(name);
+      });
+      if (activePresenceRef) {
+        try { await update(activePresenceRef, { name }); }
+        catch (presenceError) { console.warn("Could not refresh active room presence name", presenceError); }
+      }
+      $("#profileNameForm").classList.add("hidden");
+      setMessage("#profileNameMessage", "Your display name has been updated.");
+      toast("Display name updated.");
+    } catch (error) {
+      setMessage("#profileNameMessage", `Could not save your name: ${error.message || "Please try again."}`, "error");
+    } finally { setBusy(button, false); }
+  });
   bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("watch"); });
   bind("#profileOwnerConsoleBtn", "click", () => navigateAppView("admin"));
   bind("#socialCreateRoomBtn", "click", () => openRoomModal("create"));
