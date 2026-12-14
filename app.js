@@ -987,6 +987,7 @@ function startOwnerOfflineCountdown(roomCode) {
   if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || !roomMeta?.ownerOfflineAt) return;
   ownerOfflineRoomCode = roomCode;
   const startAt = Number(roomMeta.ownerOfflineAt);
+  const delay = Math.max(0, 10000 - ((Date.now() + serverTimeOffset) - startAt));
   const seconds = $("#ownerLeftSeconds"), status = $("#ownerLeftStatus");
   const link = $("#ownerLeftMediaLink"), noMedia = $("#ownerLeftNoMedia");
   const media = currentMediaShareLink();
@@ -996,13 +997,12 @@ function startOwnerOfflineCountdown(roomCode) {
   } else {
     link.classList.add("hidden"); noMedia.classList.remove("hidden");
   }
-  seconds.textContent = "10";
+  seconds.textContent = String(Math.ceil(delay / 1000));
   status.textContent = "The owner is offline. This room will close automatically after the 10-second reconnect window.";
   $("#ownerLeftModal").classList.remove("hidden");
 
   // One elected live session schedules the close; all other participants only observe room state.
   if (!isOwnerOfflineCoordinator(roomCode) || ownerOfflineTimer) return;
-  const delay = Math.max(0, 10000 - ((Date.now() + serverTimeOffset) - startAt));
   ownerOfflineTimer = window.setTimeout(async () => {
     ownerOfflineTimer = null;
     if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost()
@@ -1051,14 +1051,14 @@ function syncOwnerOfflineState(roomCode) {
     if (Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
     return { ...current, ownerOfflineAt: Date.now() + serverTimeOffset };
   }).then((result) => {
-    ownerOfflineStartAt = 0;
     if (!activeRoomCode || activeRoomCode !== roomCode) return;
+    ownerOfflineStartAt = 0;
     if (result.committed) {
       roomMeta = result.snapshot.val();
       startOwnerOfflineCountdown(roomCode);
     }
   }).catch((error) => {
-    ownerOfflineStartAt = 0;
+    if (activeRoomCode === roomCode) ownerOfflineStartAt = 0;
     console.warn("Could not record owner-offline time", error);
   });
 }
