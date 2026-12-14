@@ -291,9 +291,13 @@ function setupAppScreens() {
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
+  publicRoomsCard.id = "publicRoomsPanel";
+  publicRoomsCard.setAttribute("role","tabpanel");
   publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">DISCOVER</span><h2>Public rooms</h2><p>Join a live public watch party hosted by an approved member.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
   const privateRoomsCard = document.createElement("section");
   privateRoomsCard.className = "feature-card room-directory-section";
+  privateRoomsCard.id = "myRoomsPanel";
+  privateRoomsCard.setAttribute("role","tabpanel");
   privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR SPACE</span><h2>My rooms and invitations</h2><p>Rooms you have joined and private invitations sent to your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Join with an old room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
   const roomsToolbar = document.createElement("section");
   roomsToolbar.className = "rooms-toolbar";
@@ -302,7 +306,7 @@ function setupAppScreens() {
   roomsTabs.className = "rooms-switcher";
   roomsTabs.setAttribute("role","tablist");
   roomsTabs.setAttribute("aria-label","Room lists");
-  roomsTabs.innerHTML = '<button type="button" role="tab" aria-selected="true" class="active" data-room-tab="discover">Discover rooms</button><button type="button" role="tab" aria-selected="false" data-room-tab="mine">My rooms</button>';
+  roomsTabs.innerHTML = '<button type="button" role="tab" aria-controls="publicRoomsPanel" aria-selected="true" class="active" data-room-tab="discover">Discover rooms</button><button type="button" role="tab" aria-controls="myRoomsPanel" aria-selected="false" data-room-tab="mine">My rooms</button>';
   rooms.append(roomsToolbar, roomsTabs, publicRoomsCard, privateRoomsCard, roomPanel);
   watchView.append(playerCard, queuePanel);
   library.append(importCard);
@@ -443,6 +447,8 @@ function updateRoomPageAvailability() {
   });
   const choose = $("#chatChangeRoomBtn");
   if (choose) choose.textContent = joined ? "Change room" : "Choose room";
+  const chatRoomCard = document.querySelector(".chat-current-room");
+  if (chatRoomCard) chatRoomCard.hidden = !joined;
   const chatTitle = $("#messagesRoomTitle"), chatSubtitle = $("#messagesRoomSubtitle");
   if (!joined) {
     if (chatTitle) chatTitle.textContent = "No room selected";
