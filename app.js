@@ -206,7 +206,7 @@ function setupAppScreens() {
   if (!workspace || !discover || !watch || $("#homeView")) return;
   const socialHeader = document.createElement("header");
   socialHeader.className = "social-mobile-header";
-  socialHeader.innerHTML = '<div class="social-header-brand">Sync<span>Tube</span></div><button class="social-create-button" id="socialCreateRoomBtn" type="button"><span aria-hidden="true">＋</span> Create room</button>';
+  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><button class="social-create-button" id="socialCreateRoomBtn" type="button"><span aria-hidden="true">＋</span> Create room</button>';
   workspace.before(socialHeader);
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-import-card");
@@ -235,7 +235,10 @@ function setupAppScreens() {
   const roomTabs = document.createElement("nav");
   roomTabs.className = "room-context-nav";
   roomTabs.setAttribute("aria-label", "Current room");
-  for (const [id, label, symbol] of [["watch","Watch","▶"],["members","People","♙"]]) {
+  for (const [id, label, symbol] of [
+    ["watch","Watch",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg>'],
+    ["members","People",'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14a4.5 4.5 0 0 1 3.5 4.4"/></svg>']
+  ]) {
     const tab = document.createElement("button");
     tab.type = "button"; tab.dataset.openView = id;
     tab.innerHTML = `<span aria-hidden="true">${symbol}</span> ${label}`;
@@ -252,11 +255,16 @@ function setupAppScreens() {
   const primaryNav = document.querySelector(".app-primary-nav");
   if (primaryNav) {
     primaryNav.replaceChildren();
-    const destinations = [["home", "⌂", "Home"], ["watch", "▶", "Watch"], ["chat", "☰", "Chat"], ["profile", "●", "Profile"]];
+    const destinations = [
+      ["home", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg>', "Home"],
+      ["watch", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg>', "Watch"],
+      ["chat", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg>', "Messages"],
+      ["profile", '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>', "Profile"]
+    ];
     for (const [id, icon, label] of destinations) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "nav-item"; button.dataset.appView = id;
-      button.innerHTML = `<span class="nav-icon">${icon}</span> ${label}`;
+      button.innerHTML = `<span class="nav-icon">${icon}</span><span class="nav-label">${label}</span>`;
       button.title = label;
       button.setAttribute("aria-label", label);
       primaryNav.append(button);
@@ -272,48 +280,20 @@ function setupAppScreens() {
   const more = makeAppView("more", "All features", "Find chat, queue, members, profile and settings here.");
 
   const homeHero = document.createElement("section");
-  homeHero.className = "sync-home-hero";
+  homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
-  homeHeroCopy.className = "sync-home-copy";
-  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> WATCH TOGETHER / ANYWHERE</span><h2>The good part<br><span>is watching together.</span></h2><p>Bring your people into one shared screen. Pick something to watch, then let the room take it from there.</p>';
+  homeHeroCopy.className = "home-welcome-copy";
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> YOUR WATCH SPACE</span><h2>What are we<br><em>watching together?</em></h2><p>Start a room, bring your people in, and let SyncTube keep everyone on the same frame.</p>';
   const homeActions = document.createElement("div");
-  homeActions.className = "home-actions sync-home-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room <span aria-hidden="true">→</span></button>';
+  homeActions.className = "home-actions home-welcome-actions";
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Create a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room</button>';
   homeHeroCopy.append(homeActions);
-  const homeHeroArt = document.createElement("div");
-  homeHeroArt.className = "sync-home-art";
-  homeHeroArt.setAttribute("aria-hidden", "true");
-  homeHeroArt.innerHTML = `
-    <div class="sync-home-poster">
-      <div class="sync-poster-topline">
-        <span>ST / ORIGINAL</span>
-        <span>NO. 001 — WATCH CLUB</span>
-      </div>
-      <div class="sync-poster-main">
-        <span class="sync-poster-intro">A SMALL THING, MADE BETTER</span>
-        <div class="sync-poster-title">BETTER<br><em>TOGETHER.</em></div>
-        <span class="sync-poster-side-note">ONE LINK.<br>EVERYONE IN.</span>
-      </div>
-      <div class="sync-poster-timeline">
-        <span>PRESS PLAY</span>
-        <i><b></b></i>
-        <span>STAY IN SYNC</span>
-      </div>
-      <div class="sync-poster-footer">
-        <div class="sync-poster-faces"><i>H</i><i>J</i><i>M</i></div>
-        <span>GOOD COMPANY / ANY SCREEN</span>
-        <strong>ST—01</strong>
-      </div>
-    </div>
-  `;
-  homeHero.append(homeHeroCopy, homeHeroArt);
+  homeHero.append(homeHeroCopy);
+
   const homeCurrentRoom = document.createElement("section");
-  homeCurrentRoom.className = "feature-card home-current-room";
-  homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">YOUR NEXT SESSION</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Find a public watch party or create a room. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-outline btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="btn btn-outline btn-small" id="homeCurrentRoomChat" type="button">Browse rooms</button></div></section>'
-  const homeShortcuts = document.createElement("section");
-  homeShortcuts.className = "home-shortcuts";
-  homeShortcuts.innerHTML = '<div class="home-section-heading"><span class="eyebrow">THE THREE THINGS THAT MATTER</span><h2>Make a night of it.</h2></div><div class="home-shortcut-grid"><button type="button" data-open-view="watch"><span class="shortcut-index">01</span><strong>Find your room</strong><small>Discover a public watch party or open an invitation.</small><b aria-hidden="true">↗</b></button><button type="button" data-open-view="watch"><span class="shortcut-index">02</span><strong>Take the big screen</strong><small>Open the shared player, live chat and queue.</small><b aria-hidden="true">↗</b></button><button type="button" data-open-view="chat"><span class="shortcut-index">03</span><strong>Talk one to one</strong><small>Pick up a private conversation with a member.</small><b aria-hidden="true">↗</b></button></div>';
-  home.append(homeHero, homeCurrentRoom, homeShortcuts);
+  homeCurrentRoom.className = "home-current-room";
+  homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">CURRENT SESSION</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Find a public watch party or create a room. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-quiet btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="text-button" id="homeCurrentRoomChat" type="button">Browse rooms ↗</button></div></section>';
+  home.append(homeHero, homeCurrentRoom);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
@@ -555,7 +535,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = "dark";
   try { localStorage.removeItem("synctube-theme"); } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = "#0d0b10";
+  if (meta) meta.content = "#111113";
 }
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
