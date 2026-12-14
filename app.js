@@ -49,7 +49,7 @@ function saveLocalPlayerPrefs() {
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
-let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
+let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
 let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
 let roomActionBusy = false, lastChatSentAt = 0, lastDmSentAt = 0;
 let activeDmUid = null, dmUnsub = null;
@@ -215,15 +215,19 @@ function setupAppScreens() {
   const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
-  const roomQuickActions = document.createElement("div");
-  roomQuickActions.className = "room-quick-actions";
-  roomQuickActions.innerHTML = '<button type="button" id="activeRoomWatchBtn">▷ Open Watch</button><button type="button" id="activeRoomChatBtn">☰ Live chat</button>';
-  $("#roomActive .room-metrics")?.after(roomQuickActions);
-
   const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
-  const rooms = makeAppView("rooms", "Rooms", "Find a public watch party or return to a room you have joined.");
-  const explore = rooms;
-  const watchView = makeAppView("watch", "Watch together", "Watch, chat live and manage the shared queue.");
+  const watchView = makeAppView("watch", "Watch", "Join a room to open its shared player.");
+  const rooms = document.createElement("section");
+  rooms.id = "watchRoomsGate";
+  rooms.className = "watch-rooms-gate";
+  const roomsHeading = document.createElement("div");
+  roomsHeading.className = "watch-rooms-heading";
+  roomsHeading.innerHTML = '<span class="eyebrow">WATCH TOGETHER</span><h2>Find a room</h2><p>Join a public watch party or open a private invitation. Your player appears after you join.</p>';
+  rooms.append(roomsHeading);
+  const watchSession = document.createElement("section");
+  watchSession.id = "watchSession";
+  watchSession.className = "watch-session";
+  watchSession.hidden = true;
   const chat = makeAppView("chat", "Messages", "Private conversations with approved SyncTube members.");
   const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
   const profile = makeAppView("profile", "Profile", "Your account and room preferences.");
@@ -248,7 +252,7 @@ function setupAppScreens() {
   const primaryNav = document.querySelector(".app-primary-nav");
   if (primaryNav) {
     primaryNav.replaceChildren();
-    const destinations = [["home", "⌂", "Home"], ["rooms", "▦", "Rooms"], ["watch", "▶", "Watch"], ["chat", "☰", "Chat"], ["profile", "●", "Profile"]];
+    const destinations = [["home", "⌂", "Home"], ["watch", "▶", "Watch"], ["chat", "☰", "Chat"], ["profile", "●", "Profile"]];
     for (const [id, icon, label] of destinations) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "nav-item"; button.dataset.appView = id;
@@ -282,7 +286,7 @@ function setupAppScreens() {
   homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Join a public room or create one. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-outline btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="btn btn-outline btn-small" id="homeCurrentRoomChat" type="button">Browse rooms</button></div></section>';
   const homeShortcuts = document.createElement("section");
   homeShortcuts.className = "home-shortcuts";
-  homeShortcuts.innerHTML = '<div class="home-section-heading"><h2>Quick access</h2></div><div class="home-shortcut-grid"><button type="button" data-open-view="rooms"><span aria-hidden="true">▦</span><strong>Rooms</strong><small>Find public rooms or your invites</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="watch"><span aria-hidden="true">▷</span><strong>Watch</strong><small>Open the shared player, chat and queue</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="chat"><span aria-hidden="true">☰</span><strong>Messages</strong><small>Private conversations with members</small><b aria-hidden="true">→</b></button></div>';
+  homeShortcuts.innerHTML = '<div class="home-section-heading"><h2>Quick access</h2></div><div class="home-shortcut-grid"><button type="button" data-open-view="watch"><span aria-hidden="true">▦</span><strong>Find a room</strong><small>Discover public rooms and invitations</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="watch"><span aria-hidden="true">▷</span><strong>Watch</strong><small>Open your shared player, chat and queue</small><b aria-hidden="true">→</b></button><button type="button" data-open-view="chat"><span aria-hidden="true">☰</span><strong>Messages</strong><small>Private conversations with members</small><b aria-hidden="true">→</b></button></div>';
   home.append(homeHero, homeCurrentRoom, homeShortcuts);
 
   const publicRoomsCard = document.createElement("section");
@@ -303,7 +307,7 @@ function setupAppScreens() {
   roomsTabs.setAttribute("role","tablist");
   roomsTabs.setAttribute("aria-label","Room lists");
   roomsTabs.innerHTML = '<button type="button" role="tab" aria-controls="publicRoomsPanel" aria-selected="true" class="active" data-room-tab="discover">Discover rooms</button><button type="button" role="tab" aria-controls="myRoomsPanel" aria-selected="false" data-room-tab="mine">My rooms</button>';
-  rooms.append(roomsToolbar, roomsTabs, publicRoomsCard, privateRoomsCard, roomPanel);
+  rooms.append(roomsToolbar, roomsTabs, publicRoomsCard, privateRoomsCard);
   const watchTabs = document.createElement("nav");
   watchTabs.className = "watch-content-tabs";
   watchTabs.setAttribute("aria-label", "Watch content");
@@ -321,7 +325,8 @@ function setupAppScreens() {
   if (bulkBuilder) watchQueuePanel.append(bulkBuilder);
   if (queuePanel) watchQueuePanel.append(queuePanel);
   if (footer) watchQueuePanel.append(footer);
-  watchView.append(playerCard, watchTabs, liveChatPanel, watchQueuePanel);
+  watchSession.append(playerCard, watchTabs, liveChatPanel, watchQueuePanel, roomPanel);
+  watchView.append(rooms, watchSession);
   const setWatchContent = (tab) => {
     const showQueue = tab === "queue";
     liveChatPanel.hidden = showQueue;
@@ -374,7 +379,7 @@ function setupAppScreens() {
   moreCard.append(adminMoreLink);
   more.append(moreCard);
 
-  workspace.replaceChildren(home, rooms, watchView, chat, members, profile, admin);
+  workspace.replaceChildren(home, watchView, chat, members, profile, admin);
   applyTheme("dark");
   const setRoomsTab = (tab) => {
     const showMine = tab === "mine";
@@ -402,15 +407,17 @@ function setupAppScreens() {
     new MutationObserver(filterRooms).observe(list, { childList: true, subtree: true });
   });
   bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#homeJoinRoomBtn", "click", () => { setRoomsTab("discover"); navigateAppView("rooms"); });
-  bind("#homeCurrentRoomWatch", "click", () => navigateAppView(activeRoomCode ? "watch" : "rooms"));
-  bind("#homeCurrentRoomChat", "click", () => { if (!activeRoomCode) return navigateAppView("rooms"); navigateAppView("watch"); document.querySelector('[data-watch-content="live"]')?.click(); });
+  bind("#homeJoinRoomBtn", "click", () => { setRoomsTab("discover"); navigateAppView("watch"); });
+  bind("#homeCurrentRoomWatch", "click", () => { if (!activeRoomCode) setRoomsTab("discover"); navigateAppView("watch"); });
+  bind("#homeCurrentRoomChat", "click", () => {
+    if (!activeRoomCode) { setRoomsTab("discover"); return navigateAppView("watch"); }
+    navigateAppView("watch");
+    document.querySelector('[data-watch-content="live"]')?.click();
+  });
   bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
-  bind("#activeRoomWatchBtn", "click", () => navigateAppView("watch"));
-  bind("#activeRoomChatBtn", "click", () => { navigateAppView("watch"); document.querySelector('[data-watch-content="live"]')?.click(); });
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
-  bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("rooms"); });
+  bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("watch"); });
   bind("#profileOwnerConsoleBtn", "click", () => navigateAppView("admin"));
   bind("#socialCreateRoomBtn", "click", () => openRoomModal("create"));
   bind("#profileSignOutBtn", "click", handleSignOut);
@@ -418,17 +425,17 @@ function setupAppScreens() {
   updateRoomPageAvailability();
 }
 function navigateAppView(view) {
-  const aliases = { explore: "rooms", more: "profile" };
+  const aliases = { explore: "watch", rooms: "watch", more: "profile" };
   const requested = aliases[view] || view;
-  const allowed = ["home","rooms","watch","chat","members","profile","admin"];
+  const allowed = ["home","watch","chat","members","profile","admin"];
   const next = allowed.includes(requested) && (requested !== "admin" || isOwner) ? requested : "home";
   document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
     const active = panel.dataset.appViewPanel === next;
     panel.hidden = !active;
     panel.classList.toggle("active", active);
   });
-  const bottomNavView = ["home", "rooms", "watch", "chat", "profile"].includes(next) ? next :
-    (["library","members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
+  const bottomNavView = ["home", "watch", "chat", "profile"].includes(next) ? next :
+    (["members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
   document.querySelectorAll("[data-app-view]").forEach((button) => {
     const active = button.dataset.appView === bottomNavView;
     button.classList.toggle("active", active);
@@ -441,7 +448,7 @@ function navigateAppView(view) {
     button.setAttribute("aria-current", active ? "page" : "false");
   });
   try { sessionStorage.setItem("synctube-active-view", next); } catch {}
-  if (next === "watch") {
+  if (next === "watch" && activeRoomCode) {
     if (!ytPlayer) loadYouTubeApi();
     else resizeYouTubePlayer();
   }
@@ -449,29 +456,15 @@ function navigateAppView(view) {
 }
 function updateRoomPageAvailability() {
   const joined = Boolean(activeRoomCode);
-  ["chatPageContent","membersPageContent"].forEach((id) => {
-    const node = document.getElementById(id);
-    if (node) node.classList.toggle("hidden", !joined);
-  });
-  ["chatPageEmpty","membersPageEmpty"].forEach((id) => {
-    const node = document.getElementById(id);
-    if (node) node.classList.toggle("hidden", joined);
-  });
-  document.querySelectorAll(".room-context-nav").forEach((nav) => {
-    nav.hidden = !joined;
-  });
-  const choose = $("#chatChangeRoomBtn");
-  if (choose) choose.textContent = joined ? "Change room" : "Choose room";
-  const chatRoomCard = document.querySelector(".chat-current-room");
-  if (chatRoomCard) chatRoomCard.hidden = !joined;
-  const chatTitle = $("#messagesRoomTitle"), chatSubtitle = $("#messagesRoomSubtitle");
-  if (!joined) {
-    if (chatTitle) chatTitle.textContent = "No room selected";
-    if (chatSubtitle) chatSubtitle.textContent = "Join a room to open its live conversation.";
-  } else if (roomMeta) {
-    if (chatTitle) chatTitle.textContent = roomMeta.name || "Your current room";
-    if (chatSubtitle) chatSubtitle.textContent = "Live conversation in your current watch room.";
-  }
+  const roomsGate = $("#watchRoomsGate");
+  const watchSession = $("#watchSession");
+  if (roomsGate) roomsGate.hidden = joined;
+  if (watchSession) watchSession.hidden = !joined;
+  const membersContent = document.getElementById("membersPageContent");
+  const membersEmpty = document.getElementById("membersPageEmpty");
+  if (membersContent) membersContent.classList.toggle("hidden", !joined);
+  if (membersEmpty) membersEmpty.classList.toggle("hidden", joined);
+  document.querySelectorAll(".room-context-nav").forEach((nav) => { nav.hidden = !joined; });
   updateHomeCurrentRoom();
 }
 function updateHomeCurrentRoom() {
@@ -953,10 +946,32 @@ function roomDirectoryEntry(roomId, meta) {
   };
 }
 function clearOwnerOfflineTimer(hideDialog = true) {
-  if (ownerOfflineTimer) { clearInterval(ownerOfflineTimer); ownerOfflineTimer = null; }
+  if (ownerOfflineTimer) { clearTimeout(ownerOfflineTimer); ownerOfflineTimer = null; }
   ownerOfflineRoomCode = null;
   ownerOfflineStartAt = 0;
   if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
+}
+function getOwnerOfflineCoordinator() {
+  const candidates = [];
+  Object.keys(latestParticipants || {}).sort().forEach((uid) => {
+    if (uid === roomMeta?.ownerUid || latestParticipants[uid] !== true) return;
+    const presence = latestPresence?.[uid];
+    if (!presence || typeof presence !== "object") return;
+    if (typeof presence.online === "boolean") {
+      if (presence.online) candidates.push({ uid, sessionId: "" });
+      return;
+    }
+    Object.entries(presence).forEach(([sessionId, session]) => {
+      if (session?.online === true) candidates.push({ uid, sessionId });
+    });
+  });
+  candidates.sort((a, b) => a.uid.localeCompare(b.uid) || a.sessionId.localeCompare(b.sessionId));
+  return candidates[0] || null;
+}
+function isOwnerOfflineCoordinator(roomCode) {
+  if (!currentUser || activeRoomCode !== roomCode || !activePresenceSessionKey) return false;
+  const candidate = getOwnerOfflineCoordinator();
+  return Boolean(candidate && candidate.uid === currentUser.uid && candidate.sessionId === activePresenceSessionKey);
 }
 function currentMediaShareLink() {
   const playback = sharedPlayback || {};
@@ -969,32 +984,37 @@ function currentMediaShareLink() {
   return null;
 }
 function startOwnerOfflineCountdown(roomCode) {
-  if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || ownerOfflineTimer || !roomMeta?.ownerOfflineAt) return;
+  if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || !roomMeta?.ownerOfflineAt) return;
   ownerOfflineRoomCode = roomCode;
   const startAt = Number(roomMeta.ownerOfflineAt);
-  const remaining = () => Math.max(0, 10 - Math.floor(((Date.now() + serverTimeOffset) - startAt) / 1000));
   const seconds = $("#ownerLeftSeconds"), status = $("#ownerLeftStatus");
   const link = $("#ownerLeftMediaLink"), noMedia = $("#ownerLeftNoMedia");
   const media = currentMediaShareLink();
   if (media) {
     link.href = media.url; link.textContent = `${media.label} ↗`;
     link.classList.remove("hidden"); noMedia.classList.add("hidden");
-  } else { link.classList.add("hidden"); noMedia.classList.remove("hidden"); }
-  seconds.textContent = String(remaining());
-  status.textContent = "Waiting 10 seconds in case the owner reconnects…";
+  } else {
+    link.classList.add("hidden"); noMedia.classList.remove("hidden");
+  }
+  seconds.textContent = "10";
+  status.textContent = "The owner is offline. This room will close automatically after the 10-second reconnect window.";
   $("#ownerLeftModal").classList.remove("hidden");
-  ownerOfflineTimer = window.setInterval(async () => {
-    if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) {
-      clearOwnerOfflineTimer(); return;
-    }
-    const left = remaining(); seconds.textContent = String(left);
-    if (left > 0) return;
-    clearInterval(ownerOfflineTimer); ownerOfflineTimer = null;
+
+  // One elected live session schedules the close; all other participants only observe room state.
+  if (!isOwnerOfflineCoordinator(roomCode) || ownerOfflineTimer) return;
+  const delay = Math.max(0, 10000 - ((Date.now() + serverTimeOffset) - startAt));
+  ownerOfflineTimer = window.setTimeout(async () => {
+    ownerOfflineTimer = null;
+    if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost()
+      || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)
+      || !isOwnerOfflineCoordinator(roomCode)) return;
     status.textContent = "Closing this room…";
     try {
       const result = await runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
         const now = Date.now() + serverTimeOffset;
-        if (!current || current.status !== "active" || !Number(current.ownerOfflineAt) || now - Number(current.ownerOfflineAt) < 10000) return;
+        if (!current || current.status !== "active" || !Number(current.ownerOfflineAt)
+          || now - Number(current.ownerOfflineAt) < 10000
+          || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
         return { ...current, status: "closed", closedAt: now };
       });
       if (result.committed) {
@@ -1003,29 +1023,44 @@ function startOwnerOfflineCountdown(roomCode) {
         cleanup[`memberRooms/${currentUser.uid}/${roomCode}`] = null;
         await update(ref(db), cleanup);
         status.textContent = "The owner did not return. This room has closed.";
-      } else status.textContent = "The room is no longer active.";
+      } else {
+        status.textContent = "The room is no longer active.";
+      }
     } catch (error) {
       console.warn("Could not close owner-offline room", error);
       status.textContent = "The room could not be closed automatically. Leave the room and report this issue.";
     }
-  }, 1000);
+  }, delay);
 }
 function syncOwnerOfflineState(roomCode) {
   if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
   const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
-  if (roomIsHost() || ownerOnline) { if (ownerOfflineTimer) clearOwnerOfflineTimer(); return; }
-  if (Number(roomMeta.ownerOfflineAt) > 0) { startOwnerOfflineCountdown(roomCode); return; }
-  if (ownerOfflineStartAt) return;
+  if (roomIsHost() || ownerOnline) {
+    clearOwnerOfflineTimer();
+    return;
+  }
+  if (Number(roomMeta.ownerOfflineAt) > 0) {
+    startOwnerOfflineCountdown(roomCode);
+    return;
+  }
+  // One deterministic session writes the offline marker; others avoid competing transactions.
+  if (!isOwnerOfflineCoordinator(roomCode) || ownerOfflineStartAt) return;
   ownerOfflineStartAt = Date.now() + serverTimeOffset;
   runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
     if (!current || current.status !== "active" || current.ownerOfflineAt) return;
     if (Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
     return { ...current, ownerOfflineAt: Date.now() + serverTimeOffset };
   }).then((result) => {
-    if (!activeRoomCode || activeRoomCode !== roomCode) return;
     ownerOfflineStartAt = 0;
-    if (result.committed) { roomMeta = result.snapshot.val(); startOwnerOfflineCountdown(roomCode); }
-  }).catch((error) => { ownerOfflineStartAt = 0; console.warn("Could not record owner-offline time", error); });
+    if (!activeRoomCode || activeRoomCode !== roomCode) return;
+    if (result.committed) {
+      roomMeta = result.snapshot.val();
+      startOwnerOfflineCountdown(roomCode);
+    }
+  }).catch((error) => {
+    ownerOfflineStartAt = 0;
+    console.warn("Could not record owner-offline time", error);
+  });
 }
 
 // Import a YouTube playlist directly. No YouTube Data API key or search quota is used.
@@ -1726,7 +1761,7 @@ function cleanupRoomListeners() {
 function resetRoomUi() {
   clearOwnerOfflineTimer();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
-  activePresenceRef = null; activePresenceRoomCode = null;
+  activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
   hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = ""; currentVideoMeta = null;
@@ -1766,6 +1801,7 @@ async function removePresenceSession(code) {
     try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
     activePresenceRef = null;
     activePresenceRoomCode = null;
+    activePresenceSessionKey = null;
   }
 }
 function handleRoomListenerError(code, error) {
@@ -1800,6 +1836,7 @@ async function enterRoom(code) {
   const presenceRef = ref(db, `${base}/presence/${currentUser.uid}/${sessionKey}`);
   activePresenceRef = presenceRef;
   activePresenceRoomCode = code;
+  activePresenceSessionKey = sessionKey;
   await onDisconnect(presenceRef).remove();
   await set(presenceRef, { name: userName(), online: true, seenAt: serverTimestamp() });
 
@@ -1832,6 +1869,7 @@ async function enterRoom(code) {
       return;
     }
     renderRoomMeta();
+    syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
 
   // Wait for the first playback snapshot before applying room state.
@@ -1863,8 +1901,14 @@ async function enterRoom(code) {
     roomUnsubs.push(unsubscribe);
   });
 
-  roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => {
+    renderParticipants(snap.val() || {});
+    syncOwnerOfflineState(code);
+  }, (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => {
+    renderPresence(snap.val() || {});
+    syncOwnerOfflineState(code);
+  }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/ownerPresence`), (snap) => {
     latestOwnerPresence = snap.val() || {};
     syncOwnerOfflineState(code);
@@ -2495,12 +2539,7 @@ function closeAccountSheet() {
   accountReturnFocus?.focus?.();
   accountReturnFocus = null;
 }
-bind("#playerBackBtn", "click", () => navigateAppView(activeRoomCode ? "rooms" : "home"));
-bind("#watchQueueBtn", "click", () => {
-  document.querySelector('[data-watch-content="queue"]')?.click();
-  $("#watchQueuePanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
-});
-bind("#watchRoomBtn", "click", () => navigateAppView("rooms"));
+
 function getCurrentVideoRatingKey() {
   if (currentInstagramUrl) return `instagram:${currentInstagramUrl}`;
   if (currentVideoId) return `youtube:${currentVideoId}`;
