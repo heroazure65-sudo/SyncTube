@@ -2485,3 +2485,330 @@ h1, h2, h3, .brand-word, .social-header-brand {
 @media (prefers-reduced-motion: reduce) {
   #appShell *, .gate-card *, .btn { scroll-behavior: auto !important; transition: none !important; }
 }
+
+
+/* SyncTube cinema portal — a lightweight, original CSS-3D scene.
+   Depth is decorative; all real controls remain ordinary, accessible HTML. */
+#appShell .sync-home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, .92fr);
+  align-items: center;
+  gap: clamp(18px, 3vw, 42px);
+  padding: 26px 0 28px !important;
+}
+#appShell .sync-home-copy { position: relative; z-index: 2; }
+#appShell .sync-home-art {
+  display: block !important;
+  width: 100%;
+  min-width: 0;
+  min-height: 290px;
+  perspective: 1100px;
+  perspective-origin: 52% 48%;
+  contain: layout paint;
+}
+#appShell .sync-cinema-stage {
+  position: relative;
+  width: 100%;
+  min-height: 290px;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  transform-style: preserve-3d;
+}
+#appShell .sync-stage-grid {
+  position: absolute;
+  inset: 5% 2%;
+  opacity: .22;
+  background-image:
+    linear-gradient(rgba(190,177,220,.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(190,177,220,.12) 1px, transparent 1px);
+  background-size: 26px 26px;
+  transform: rotateX(64deg) rotateZ(-9deg) scale(1.12);
+  transform-origin: center 65%;
+  mask-image: radial-gradient(ellipse at center, #000 8%, transparent 72%);
+  pointer-events: none;
+}
+#appShell .sync-cinema-frame {
+  position: relative;
+  z-index: 2;
+  width: min(92%, 370px);
+  aspect-ratio: 1.48;
+  transform-style: preserve-3d;
+  transform: rotateX(7deg) rotateY(-17deg) rotateZ(-2deg);
+  transition: transform .7s cubic-bezier(.2,.75,.25,1), filter .7s ease;
+  filter: drop-shadow(16px 26px 18px rgba(0,0,0,.36));
+}
+#appShell .sync-cinema-back {
+  position: absolute;
+  inset: 8px -10px -14px 10px;
+  border-radius: 19px;
+  background: linear-gradient(145deg, #393546, #171722 65%, #292433);
+  border: 1px solid rgba(255,255,255,.13);
+  transform: translateZ(-17px);
+  box-shadow: 0 18px 26px rgba(0,0,0,.3);
+}
+#appShell .sync-cinema-face {
+  position: absolute;
+  inset: 0;
+  padding: 10px 11px 9px;
+  border-radius: 19px;
+  border: 1px solid rgba(235,225,255,.27);
+  background: linear-gradient(148deg, #343142 0%, #1b1a25 46%, #272330 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.17),
+    inset 0 -2px 0 rgba(0,0,0,.35),
+    0 2px 4px rgba(0,0,0,.38);
+  transform: translateZ(12px);
+}
+#appShell .sync-cinema-rim {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 3px 7px;
+}
+#appShell .sync-rim-light {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #bdacd9;
+  box-shadow: 0 0 8px rgba(189,172,217,.55);
+}
+#appShell .sync-rim-label {
+  color: #a39caf;
+  font: 600 7px/1 "DM Sans", sans-serif;
+  letter-spacing: .16em;
+}
+#appShell .sync-cinema-screen {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: calc(100% - 39px);
+  min-height: 0;
+  border: 1px solid rgba(237,225,255,.17);
+  border-radius: 9px;
+  background: #171522;
+  box-shadow: inset 0 0 24px rgba(0,0,0,.46), 0 1px 0 rgba(255,255,255,.08);
+  transform: translateZ(2px);
+}
+#appShell .sync-screen-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 69% 33%, rgba(224,174,133,.35), transparent 22%),
+    linear-gradient(158deg, #29263b 0%, #393449 45%, #443941 73%, #242330 100%);
+}
+#appShell .sync-screen-star {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(241,225,205,.85);
+  box-shadow: 0 0 7px rgba(241,225,205,.7);
+}
+#appShell .sync-screen-star.star-one { top: 19%; left: 22%; }
+#appShell .sync-screen-star.star-two { top: 30%; right: 19%; width: 2px; height: 2px; }
+#appShell .sync-screen-sun {
+  position: absolute;
+  width: 19%;
+  aspect-ratio: 1;
+  right: 16%;
+  top: 17%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #e8c9ac, #b78277 70%, #805f69);
+  box-shadow: 0 0 28px rgba(222,167,143,.22);
+}
+#appShell .sync-screen-ridge {
+  position: absolute;
+  left: -9%;
+  width: 120%;
+  height: 58%;
+  bottom: -29%;
+  border-radius: 50% 50% 0 0 / 36% 42% 0 0;
+}
+#appShell .sync-screen-ridge.ridge-back {
+  bottom: -19%;
+  background: linear-gradient(160deg, #635665, #3d3948 65%);
+  transform: rotate(-8deg);
+}
+#appShell .sync-screen-ridge.ridge-front {
+  height: 48%;
+  bottom: -27%;
+  background: linear-gradient(170deg, #363342, #191923 78%);
+  transform: rotate(5deg);
+}
+#appShell .sync-screen-play {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.5);
+  border-radius: 50%;
+  background: rgba(18,17,27,.48);
+  color: #f4e9df;
+  font-size: 12px;
+  padding-left: 2px;
+  box-shadow: 0 4px 20px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.2);
+  transform: translate(-50%,-50%) translateZ(8px);
+  backdrop-filter: blur(5px);
+}
+#appShell .sync-screen-caption {
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: 9px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(246,237,229,.78);
+  font: 600 6px/1 "DM Sans", sans-serif;
+  letter-spacing: .17em;
+}
+#appShell .sync-screen-caption i {
+  display: block;
+  width: 22px;
+  height: 1px;
+  background: rgba(246,237,229,.48);
+}
+#appShell .sync-cinema-lower {
+  height: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 3px 0;
+}
+#appShell .sync-speaker-line {
+  display: block;
+  width: 35px;
+  height: 2px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, #777180 0 2px, transparent 2px 4px);
+  opacity: .7;
+}
+#appShell .sync-cinema-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #a8a0b4;
+  font: 600 6px/1 "DM Sans", sans-serif;
+  letter-spacing: .13em;
+}
+#appShell .sync-cinema-status i,
+#appShell .sync-stage-note.note-two i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #b99e9a;
+  box-shadow: 0 0 6px rgba(185,158,154,.6);
+}
+#appShell .sync-cinema-foot {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  bottom: -9px;
+  height: 10px;
+  border-radius: 0 0 7px 7px;
+  background: linear-gradient(90deg, #171620, #46404c 48%, #1b1a24);
+  border: 1px solid rgba(255,255,255,.09);
+  transform: translateZ(-4px);
+}
+#appShell .sync-stage-orbit {
+  position: absolute;
+  z-index: 1;
+  width: 96%;
+  height: 48%;
+  border: 1px solid rgba(185,166,205,.18);
+  border-radius: 50%;
+  transform: rotate(-17deg) rotateX(67deg);
+  pointer-events: none;
+}
+#appShell .sync-stage-orbit-back { width: 88%; height: 40%; border-color: rgba(185,166,205,.1); transform: rotate(21deg) rotateX(70deg) translateZ(-35px); }
+#appShell .sync-stage-orbit-front { width: 105%; height: 58%; border-color: rgba(185,166,205,.25); transform: rotate(-11deg) rotateX(72deg) translateZ(36px); }
+#appShell .sync-orbit-token {
+  position: absolute;
+  z-index: 3;
+  width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(230,218,241,.45);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #72677d, #292631);
+  box-shadow: 0 5px 12px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.3);
+}
+#appShell .sync-orbit-token i { width: 4px; height: 4px; border-radius: 50%; background: #e1d4c4; opacity: .85; }
+#appShell .sync-orbit-token.token-one { top: 19%; left: 13%; }
+#appShell .sync-orbit-token.token-two { right: 10%; bottom: 19%; width: 12px; height: 12px; opacity: .76; }
+#appShell .sync-stage-note {
+  position: absolute;
+  z-index: 4;
+  color: #8d879a;
+  font: 600 7px/1 "DM Sans", sans-serif;
+  letter-spacing: .14em;
+}
+#appShell .sync-stage-note.note-one { left: 1%; bottom: 13%; }
+#appShell .sync-stage-note.note-one b { color: #b39fce; font-weight: 500; }
+#appShell .sync-stage-note.note-two { right: 1%; top: 12%; display: flex; align-items: center; gap: 6px; color: #b5a6bf; }
+@media (hover:hover) and (pointer:fine) {
+  #appShell .sync-home-art:hover .sync-cinema-frame {
+    transform: rotateX(4deg) rotateY(-9deg) rotateZ(-.5deg) translateY(-5px) translateZ(12px);
+    filter: drop-shadow(20px 32px 20px rgba(0,0,0,.4));
+  }
+  #appShell .sync-home-art:hover .sync-orbit-token.token-one { transform: translate3d(5px,-4px,18px); }
+  #appShell .sync-home-art:hover .sync-orbit-token.token-two { transform: translate3d(-5px,3px,12px); }
+}
+#appShell .player-frame {
+  box-shadow: 0 18px 36px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.09);
+}
+#appShell .room-directory-card {
+  transition: transform .2s ease, border-color .2s ease;
+}
+#appShell .room-directory-card:hover { transform: translateY(-2px); }
+#appShell .btn-primary {
+  background: #8874bd;
+  box-shadow: 0 3px 0 #51456f, 0 9px 20px rgba(0,0,0,.18);
+}
+#appShell .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+@media (max-width: 900px) {
+  #appShell .sync-home-hero { grid-template-columns: minmax(0,1fr) minmax(270px,.8fr); }
+  #appShell .sync-home-art { min-height: 250px; }
+  #appShell .sync-cinema-stage { min-height: 250px; }
+}
+@media (max-width: 760px) {
+  #appShell .sync-home-hero {
+    grid-template-columns: minmax(0,1fr);
+    gap: 2px;
+    padding: 16px 0 18px !important;
+  }
+  #appShell .sync-home-art {
+    width: min(100%, 390px);
+    min-height: 204px;
+    margin: -1px auto 0;
+  }
+  #appShell .sync-cinema-stage { min-height: 204px; }
+  #appShell .sync-cinema-frame {
+    width: min(82%, 310px);
+    transform: rotateX(4deg) rotateY(-11deg) rotateZ(-1deg);
+  }
+  #appShell .sync-stage-note { font-size: 6px; }
+  #appShell .sync-stage-note.note-one { left: 0; bottom: 9%; }
+  #appShell .sync-stage-note.note-two { right: 0; top: 8%; }
+  #appShell .sync-stage-orbit { width: 92%; }
+}
+@media (max-width: 380px) {
+  #appShell .sync-home-art { min-height: 180px; }
+  #appShell .sync-cinema-stage { min-height: 180px; }
+  #appShell .sync-cinema-frame { width: 84%; }
+  #appShell .sync-stage-note.note-one { left: 0; bottom: 5%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #appShell .sync-cinema-frame,
+  #appShell .sync-orbit-token,
+  #appShell .room-directory-card,
+  #appShell .btn-primary { transition: none !important; }
+}
