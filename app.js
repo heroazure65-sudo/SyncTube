@@ -214,6 +214,10 @@ function setupAppScreens() {
   const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
+  const roomQuickActions = document.createElement("div");
+  roomQuickActions.className = "room-quick-actions";
+  roomQuickActions.innerHTML = '<button type="button" id="activeRoomWatchBtn">▷ Open Watch</button><button type="button" id="activeRoomChatBtn">☰ Open Chat</button>';
+  $("#roomActive .room-metrics")?.after(roomQuickActions);
 
   const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
   const rooms = makeAppView("rooms", "Rooms", "Find a public watch party or return to a room you have joined.");
@@ -387,6 +391,8 @@ function setupAppScreens() {
   bind("#homeCurrentRoomWatch", "click", () => navigateAppView(activeRoomCode ? "watch" : "rooms"));
   bind("#homeCurrentRoomChat", "click", () => navigateAppView(activeRoomCode ? "chat" : "rooms"));
   bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
+  bind("#activeRoomWatchBtn", "click", () => navigateAppView("watch"));
+  bind("#activeRoomChatBtn", "click", () => navigateAppView("chat"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
   bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("rooms"); });
@@ -437,6 +443,14 @@ function updateRoomPageAvailability() {
   });
   const choose = $("#chatChangeRoomBtn");
   if (choose) choose.textContent = joined ? "Change room" : "Choose room";
+  const chatTitle = $("#messagesRoomTitle"), chatSubtitle = $("#messagesRoomSubtitle");
+  if (!joined) {
+    if (chatTitle) chatTitle.textContent = "No room selected";
+    if (chatSubtitle) chatSubtitle.textContent = "Join a room to open its live conversation.";
+  } else if (roomMeta) {
+    if (chatTitle) chatTitle.textContent = roomMeta.name || "Your current room";
+    if (chatSubtitle) chatSubtitle.textContent = "Live conversation in your current watch room.";
+  }
   updateHomeCurrentRoom();
 }
 function updateHomeCurrentRoom() {
