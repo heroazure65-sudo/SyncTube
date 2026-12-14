@@ -1606,3 +1606,32 @@ body[data-gate="app"]{background:#0b0b12!important}
   #appShell .mobile-bottom-nav.social-bottom-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
   #appShell .watch-session .watch-live-panel .chat-form{bottom:68px}
 }
+
+/* Balanced five-slot mobile navigation with a dedicated create action. */
+@media(max-width:760px){
+  #appShell .mobile-bottom-nav.social-bottom-nav{
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    gap:2px;
+  }
+  #appShell .mobile-bottom-nav .bottom-nav-create{
+    display:grid;
+    place-items:center;
+    justify-self:center;
+    align-self:center;
+    width:46px;
+    height:46px;
+    min-width:46px;
+    padding:0;
+    border:0!important;
+    border-radius:50%!important;
+    background:#7955e9!important;
+    color:#fff!important;
+    font-size:29px;
+    font-weight:400;
+    line-height:1;
+    box-shadow:0 4px 14px rgba(121,85,233,.28)!important;
+    cursor:pointer;
+    touch-action:manipulation;
+  }
+  #appShell .mobile-bottom-nav .bottom-nav-create:active{transform:scale(.94)}
+}
