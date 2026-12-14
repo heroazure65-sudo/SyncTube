@@ -280,7 +280,44 @@ function setupAppScreens() {
   homeActions.className = "home-actions sync-home-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Create a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room <span aria-hidden="true">→</span></button>';
   homeHeroCopy.append(homeActions);
-  homeHero.append(homeHeroCopy);
+  const homeHeroArt = document.createElement("div");
+  homeHeroArt.className = "sync-home-art";
+  homeHeroArt.setAttribute("aria-hidden", "true");
+  homeHeroArt.innerHTML = `
+    <div class="sync-cinema-stage">
+      <div class="sync-stage-grid"></div>
+      <div class="sync-stage-orbit sync-stage-orbit-back"></div>
+      <div class="sync-cinema-frame">
+        <div class="sync-cinema-back"></div>
+        <div class="sync-cinema-face">
+          <div class="sync-cinema-rim">
+            <span class="sync-rim-light"></span><span class="sync-rim-label">SYNCTUBE / SHARED SCREEN</span>
+          </div>
+          <div class="sync-cinema-screen">
+            <div class="sync-screen-sky"></div>
+            <div class="sync-screen-star star-one"></div>
+            <div class="sync-screen-star star-two"></div>
+            <div class="sync-screen-sun"></div>
+            <div class="sync-screen-ridge ridge-back"></div>
+            <div class="sync-screen-ridge ridge-front"></div>
+            <div class="sync-screen-play"><span>▶</span></div>
+            <div class="sync-screen-caption"><span>ONE SCREEN</span><i></i><span>YOUR PEOPLE</span></div>
+          </div>
+          <div class="sync-cinema-lower">
+            <span class="sync-speaker-line"></span>
+            <span class="sync-cinema-status"><i></i> READY WHEN YOU ARE</span>
+          </div>
+        </div>
+        <div class="sync-cinema-foot"></div>
+      </div>
+      <div class="sync-stage-orbit sync-stage-orbit-front"></div>
+      <span class="sync-orbit-token token-one"><i></i></span>
+      <span class="sync-orbit-token token-two"><i></i></span>
+      <span class="sync-stage-note note-one">01 <b>/</b> PRESS PLAY</span>
+      <span class="sync-stage-note note-two"><i></i> IN SYNC</span>
+    </div>
+  `;
+  homeHero.append(homeHeroCopy, homeHeroArt);
   const homeCurrentRoom = document.createElement("section");
   homeCurrentRoom.className = "feature-card home-current-room";
   homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Join a public room or create one. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-outline btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="btn btn-outline btn-small" id="homeCurrentRoomChat" type="button">Browse rooms</button></div></section>';
