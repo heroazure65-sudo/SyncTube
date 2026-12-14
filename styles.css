@@ -502,6 +502,18 @@ body.player-fullscreen-active.player-controls-idle #playerCard .host-playback-co
   body.player-fullscreen-active #playerCard .host-playback-controls{transition:none}
 }
 
+/* Direct-message conversation states */
+.dm-contact.active{background:#29292e;color:var(--text)}
+.dm-empty{margin:0;color:var(--muted);font-size:11px;line-height:1.55}
+.dm-message{
+  align-self:flex-start;display:grid;gap:4px;width:fit-content;max-width:min(82%,520px);
+  padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#202024;
+}
+.dm-message p{margin:0;color:var(--text);font-size:12px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap}
+.dm-message time{justify-self:end;color:var(--subtle);font-size:9px;font-variant-numeric:tabular-nums}
+.dm-message.mine{align-self:flex-end;background:#302c37;border-color:rgba(194,176,236,.22)}
+body.player-fullscreen-active .settings-backdrop{z-index:220}
+
 /* Private messages */
 .dm-layout{
   display:grid;grid-template-columns:minmax(220px,270px) minmax(0,1fr);min-height:min(680px,calc(100svh - 210px));
