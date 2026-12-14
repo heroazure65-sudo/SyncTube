@@ -68,8 +68,6 @@ body.sheet-open { overflow: hidden; overscroll-behavior: none; }
 .account-identity strong, .account-identity small { display:block; }
 .account-identity strong { font-size:14px; }
 .account-identity small { margin-top:4px; color:#999baa; font-size:11px; overflow-wrap:anywhere; }
-.account-uid-row { align-items:center; }
-.account-uid { overflow-wrap:anywhere; user-select:all; }
 @media(max-width:760px) {
   #top, #playerCard, #queuePanel, #roomPanel, #ownerPanel { scroll-margin-top: 122px; }
   .player-tool-btn { width:44px; height:44px; }
