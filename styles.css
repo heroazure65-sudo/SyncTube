@@ -1689,3 +1689,32 @@ body[data-gate="app"]{background:#0b0b12!important}
 @media(prefers-reduced-motion:reduce){
   #appShell .leave-room-button{transition:none}
 }
+
+/* Keep the room exit action visible at the top of the active room panel. */
+#appShell .room-session-actions{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:4px 0 14px;
+}
+#appShell .room-session-label{
+  color:var(--muted);
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.1em;
+}
+#appShell .leave-room-button.leave-room-prominent{
+  min-height:42px;
+  padding:0 16px;
+  border:1px solid rgba(255,119,139,.42);
+  background:rgba(255,105,130,.12);
+  color:#ff9aaa;
+  font-size:12px;
+  font-weight:700;
+  box-shadow:0 2px 10px rgba(255,105,130,.06);
+}
+#appShell .leave-room-button.leave-room-prominent:hover{
+  background:rgba(255,105,130,.2);
+  border-color:rgba(255,119,139,.65);
+}
