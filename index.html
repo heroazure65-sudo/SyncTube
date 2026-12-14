@@ -76,13 +76,9 @@
       <div class="side-label">WORKSPACE</div>
       <nav class="side-nav app-primary-nav" aria-label="Main navigation">
         <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon">⌂</span> Home</button>
-        <button class="nav-item" type="button" data-app-view="explore"><span class="nav-icon">⌕</span> Explore</button>
-        <button class="nav-item" type="button" data-app-view="rooms"><span class="nav-icon">▣</span> My rooms</button>
         <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▶</span> Watch</button>
-        <button class="nav-item" type="button" data-app-view="library"><span class="nav-icon">♫</span> Library & queue</button>
-        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Room chat</button>
-        <button class="nav-item" type="button" data-app-view="members"><span class="nav-icon">♙</span> Members</button>
-        <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile & settings</button>
+        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Messages</button>
+        <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile</button>
       </nav>
       <div class="side-divider"></div>
       <div class="side-label">WATCH PARTY</div>
@@ -138,7 +134,6 @@
         <aside class="watch-column">
           <section class="player-card" id="playerCard">
             <div class="player-card-head">
-              <button id="playerBackBtn" class="player-back-btn" type="button" aria-label="Back to rooms" title="Back">‹</button>
               <div class="player-card-title"><span class="eyebrow">SYNC TUBE · WATCH PARTY</span><strong>Now watching</strong></div>
               <div class="player-head-actions">
                 <span id="playerSyncBadge" class="player-sync-badge" data-sync-state="waiting">WAITING</span>
@@ -171,12 +166,6 @@
                 <p id="playingChannel">Join a room and wait for the host</p>
               </div>
               <button id="openOnYoutubeBtn" class="icon-btn youtube-open" title="Open original video" aria-label="Open the original video" disabled>↗</button>
-            </div>
-            <div class="watch-actions" aria-label="Video actions">
-              <button id="shareCurrentVideoBtn" class="watch-action-btn" type="button"><span>↗</span><strong>Share</strong></button>
-              <button id="rateCurrentVideoBtn" class="watch-action-btn" type="button"><span>☆</span><strong>Rate</strong></button>
-              <button id="watchQueueBtn" class="watch-action-btn" type="button"><span>☷</span><strong>Queue</strong></button>
-              <button id="watchRoomBtn" class="watch-action-btn" type="button"><span>◉</span><strong>Room</strong></button>
             </div>
             <div id="hostNotice" class="host-notice hidden">You are watching the room's shared playlist. Only the host can load videos, change the queue, or control playback.</div>
             <div id="playbackSyncNotice" class="playback-sync-notice hidden" role="status"></div>
@@ -217,7 +206,6 @@
 
   <nav class="mobile-bottom-nav social-bottom-nav" aria-label="Main navigation">
     <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true">⌂</span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="rooms" aria-label="Rooms"><span aria-hidden="true">▦</span><small>Rooms</small></button>
     <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Watch"><span aria-hidden="true">▷</span><small>Watch</small></button>
     <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Chat"><span aria-hidden="true">☰</span><small>Chat</small></button>
     <button class="bottom-nav-item social-profile-nav" type="button" data-app-view="profile" aria-label="Profile"><span class="nav-profile-avatar" id="bottomProfileAvatar">S</span><small>Profile</small></button>
