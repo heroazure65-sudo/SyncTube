@@ -555,7 +555,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = "dark";
   try { localStorage.removeItem("synctube-theme"); } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = "#0b0b12";
+  if (meta) meta.content = "#0d0b10";
 }
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
