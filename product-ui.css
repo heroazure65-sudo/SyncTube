@@ -557,3 +557,95 @@ input::placeholder,textarea::placeholder{color:#777985}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Home refinement — put the product first and let Sakura act as atmosphere. */
+#homeView{max-width:1080px}
+.home-welcome{
+  min-height:286px;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"copy" "actions";
+  align-content:center;
+  row-gap:22px;
+  padding:30px clamp(22px,4vw,42px);
+  border:1px solid rgba(221,213,255,.10);
+  border-radius:20px;
+  background:#171820;
+}
+.home-welcome::before{
+  background:
+    linear-gradient(90deg,#171820 0%,rgba(23,24,32,.96) 39%,rgba(23,24,32,.58) 72%,rgba(23,24,32,.24) 100%),
+    radial-gradient(ellipse at 78% 50%,rgba(153,125,226,.13),transparent 48%);
+}
+.home-welcome-copy{max-width:560px;z-index:2}
+.home-welcome-copy h2{max-width:500px;font-size:clamp(38px,5vw,58px);line-height:1.02}
+.home-welcome-copy p{font-size:14px}
+.home-actions{position:relative;z-index:3}
+.home-actions .btn{min-height:44px;border-radius:10px}
+.home-scene{display:none!important}
+.home-welcome .sakura-stage{
+  position:absolute;z-index:1;inset:0 0 0 auto;
+  width:56%;height:100%;min-height:0;margin:0;
+  overflow:hidden;border:0;border-radius:0;
+  background:transparent;
+  opacity:.92;pointer-events:none;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 52%);
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 52%);
+}
+.home-welcome .sakura-stage::before,
+.home-welcome .sakura-stage::after{display:none}
+.home-welcome .sakura-canvas{inset:0;width:100%;height:100%}
+.home-welcome .sakura-copy{display:none}
+.home-current-room{
+  min-height:0;margin-top:18px;padding:15px 0;
+  border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  border-radius:0;background:transparent;
+}
+.home-current-room-copy .eyebrow{font-size:9px;letter-spacing:.12em}
+.home-current-room h2{font-size:15px}
+.home-current-room p{max-width:560px;font-size:11px}
+.home-current-room-actions{gap:12px}
+.home-current-room-actions .btn{min-height:37px}
+@media(max-width:760px){
+  .workspace{padding:14px 15px 28px}
+  .home-welcome{
+    min-height:244px;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"copy" "actions";
+    align-content:center;row-gap:17px;
+    padding:23px 19px 20px;border-radius:17px;
+  }
+  .home-welcome::before{
+    background:linear-gradient(90deg,#171820 0%,rgba(23,24,32,.94) 48%,rgba(23,24,32,.48) 100%);
+  }
+  .home-welcome-copy{max-width:66%;min-width:0}
+  .home-welcome-copy h2{margin:12px 0 9px;font-size:clamp(29px,8vw,36px);line-height:1.02}
+  .home-welcome-copy p{max-width:230px;font-size:11px;line-height:1.5}
+  .home-kicker{font-size:8px;letter-spacing:.12em}
+  .home-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .home-actions .btn{min-height:40px;padding:0 12px;font-size:11px}
+  .home-actions .btn-primary{min-width:122px}
+  .home-welcome .sakura-stage{
+    width:62%;opacity:.76;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.3) 24%,#000 58%);
+    mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.3) 24%,#000 58%);
+  }
+  .home-current-room{margin-top:14px;padding:13px 0;gap:10px}
+  .home-current-room-actions{width:auto;gap:9px}
+  .home-current-room-actions .btn{min-width:0;min-height:35px;padding:0 11px}
+  .home-current-room-actions .text-button{font-size:10px}
+  .social-bottom-nav{
+    min-height:62px;padding:4px 8px calc(4px + env(safe-area-inset-bottom));
+  }
+  .social-bottom-nav .bottom-nav-item{height:46px;gap:2px}
+  .social-bottom-nav .bottom-nav-item>span{width:21px;height:21px}
+  .social-bottom-nav .bottom-nav-item>span svg{width:19px;height:19px}
+  .social-bottom-nav .bottom-nav-item small{font-size:9px}
+  .social-bottom-nav .bottom-nav-create{width:40px;height:40px;border-radius:12px;font-size:22px}
+}
+@media(max-width:390px){
+  .home-welcome{padding:21px 15px 18px;min-height:232px}
+  .home-welcome-copy{max-width:70%}
+  .home-welcome-copy h2{font-size:29px}
+  .home-actions .btn{font-size:10px;padding:0 10px}
+}
