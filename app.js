@@ -1261,7 +1261,7 @@ function createPlayer() {
   // is currently hidden. The iframe API replaces #player during construction.
   ytPlayer = new window.YT.Player("player", {
     width: "100%", height: "100%", videoId: "",
-    playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
+    playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
     events: {
       onReady: () => {
         playerReady = true;
