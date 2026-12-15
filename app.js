@@ -292,7 +292,7 @@ function setupAppScreens() {
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
-  homeHero.append(homeHeroCopy, homeScene, ...(sakuraStage ? [sakuraStage] : []), homeActions);
+  homeHero.append(homeHeroCopy, ...(sakuraStage ? [sakuraStage] : []), homeActions);
 
   const homeCurrentRoom = document.createElement("section");
   homeCurrentRoom.className = "home-current-room";
