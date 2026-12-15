@@ -1,10 +1,12 @@
-const CACHE_NAME = "synctube-shell-v22";
+const CACHE_NAME = "synctube-shell-v23";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./product-ui.css",
   "./home-scene.js",
+  "./sakura-scene.js",
+  "./sakura-scene.css",
   "./motion-sounds.js",
   "./app.js",
   "./firebase-config.js",
