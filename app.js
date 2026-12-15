@@ -292,12 +292,12 @@ function setupAppScreens() {
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
-  homeHero.append(homeHeroCopy, homeScene, homeActions);
+  homeHero.append(homeHeroCopy, homeScene, ...(sakuraStage ? [sakuraStage] : []), homeActions);
 
   const homeCurrentRoom = document.createElement("section");
   homeCurrentRoom.className = "home-current-room";
   homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">CURRENT SESSION</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Find a public watch party or create a room. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-quiet btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="text-button" id="homeCurrentRoomChat" type="button">Browse rooms ↗</button></div></section>';
-  home.append(homeHero, ...(sakuraStage ? [sakuraStage] : []), homeCurrentRoom);
+  home.append(homeHero, homeCurrentRoom);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
