@@ -208,6 +208,17 @@ function setupAppScreens() {
   socialHeader.className = "social-mobile-header";
   socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open settings" title="Settings">⚙</button>';
   workspace.before(socialHeader);
+  const desktopTopbarRight = document.querySelector(".topbar-right");
+  if (desktopTopbarRight && !$("#desktopSettingsBtn")) {
+    const desktopSettingsButton = document.createElement("button");
+    desktopSettingsButton.type = "button";
+    desktopSettingsButton.id = "desktopSettingsBtn";
+    desktopSettingsButton.className = "icon-btn";
+    desktopSettingsButton.textContent = "⚙";
+    desktopSettingsButton.setAttribute("aria-label", "Open settings");
+    desktopSettingsButton.title = "Settings";
+    desktopTopbarRight.insertBefore(desktopSettingsButton, $("#topAvatar"));
+  }
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-import-card");
   const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
@@ -377,12 +388,6 @@ function setupAppScreens() {
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
   accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
-  const profileSettingsButton = document.createElement("button");
-  profileSettingsButton.type = "button";
-  profileSettingsButton.className = "btn btn-outline btn-wide profile-playback-settings";
-  profileSettingsButton.id = "profilePlaybackSettingsBtn";
-  profileSettingsButton.textContent = "⚙  Playback & display settings";
-  accountCard.querySelector(".social-profile-settings")?.prepend(profileSettingsButton);
   profile.append(accountCard);
   if (ownerPanel) admin.append(ownerPanel);
 
@@ -434,7 +439,7 @@ function setupAppScreens() {
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
   bind("#globalSettingsBtn", "click", openPlayerSettings);
-  bind("#profilePlaybackSettingsBtn", "click", openPlayerSettings);
+  bind("#desktopSettingsBtn", "click", openPlayerSettings);
   bind("#editDisplayNameBtn", "click", () => {
     const form = $("#profileNameForm");
     $("#profileNameInput").value = userName();
@@ -2447,6 +2452,7 @@ bind("#mobileCreateRoomBtn", "click", () => openRoomModal("create"));
 
 function openPlayerSettings() {
   settingsReturnFocus = document.activeElement;
+  if (document.body.classList.contains("player-fullscreen-active")) revealFullscreenControls();
   $("#settingsHostHint").textContent = roomIsHost()
     ? "You control shared play, pause, episode selection and seeking. Speed and volume remain personal settings."
     : "The room host controls shared play, pause, episode selection and seeking. Speed and volume remain personal settings.";
@@ -2687,34 +2693,53 @@ bind("#shareCurrentVideoBtn", "click", async () => {
     }
   }
 });
-bind("#playerSettingsBtn", "click", openPlayerSettings);
-// Keep the settings sheet inside the fullscreen element so Android can display it above the player.
-if ($("#playerSettingsSheet") && $("#playerCard")) $("#playerCard").append($("#playerSettingsSheet"));
+const playerSettingsSheet = $("#playerSettingsSheet");
+function moveSettingsSheetForFullscreen(inFullscreen) {
+  if (!playerSettingsSheet) return;
+  const destination = inFullscreen ? $("#playerCard") : document.body;
+  if (destination && playerSettingsSheet.parentElement !== destination) destination.append(playerSettingsSheet);
+}
 bind("#closePlayerSettingsBtn", "click", closePlayerSettings);
 bind("#playerSettingsSheet", "click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
 let fullscreenControlsTimer = null;
 let fullscreenChatPlaceholder = null;
+function setFullscreenChatOpen(open) {
+  const nextOpen = Boolean(open && activeRoomCode);
+  document.body.classList.toggle("player-chat-open", nextOpen);
+  $("#immersiveChatBtn")?.setAttribute("aria-pressed", String(nextOpen));
+  $("#immersiveChatBtn")?.setAttribute("aria-expanded", String(nextOpen));
+  if (nextOpen) revealFullscreenControls();
+  resizeYouTubePlayer();
+}
+function closeFullscreenChat() {
+  if (!document.body.classList.contains("player-chat-open")) return;
+  setFullscreenChatOpen(false);
+  revealFullscreenControls();
+}
 function ensureImmersiveTools() {
   const card = $("#playerCard");
   if (!card || $("#immersivePlayerTools")) return;
+  const dismissSurface = document.createElement("button");
+  dismissSurface.type = "button";
+  dismissSurface.id = "immersiveChatDismiss";
+  dismissSurface.className = "immersive-chat-dismiss";
+  dismissSurface.setAttribute("aria-label", "Close chat and return to the video");
   const tools = document.createElement("div");
   tools.id = "immersivePlayerTools";
   tools.className = "immersive-player-tools";
-  tools.innerHTML = '<button type="button" id="immersiveExitBtn" aria-label="Exit landscape mode">↙ <span>Exit</span></button><button type="button" id="immersiveChatBtn" aria-pressed="false">☰ <span>Chat</span></button><button type="button" id="immersiveSettingsBtn" aria-label="Open playback settings">⚙ <span>Settings</span></button>';
+  tools.innerHTML = '<button type="button" id="immersiveExitBtn" aria-label="Exit landscape mode">↙ <span>Exit</span></button><button type="button" id="immersiveChatBtn" aria-pressed="false" aria-expanded="false">☰ <span>Chat</span></button><button type="button" id="immersiveSettingsBtn" aria-label="Open playback settings">⚙ <span>Settings</span></button>';
   const chatPanel = document.createElement("aside");
   chatPanel.id = "immersiveChatPanel";
   chatPanel.className = "immersive-chat-panel";
   chatPanel.setAttribute("aria-label", "Live room chat");
   chatPanel.innerHTML = '<div class="immersive-chat-heading"><strong>Live chat</strong><span>Room</span></div>';
-  card.append(tools, chatPanel);
+  card.append(dismissSurface, tools, chatPanel);
+  dismissSurface.addEventListener("click", closeFullscreenChat);
   $("#immersiveExitBtn")?.addEventListener("click", leaveCustomPlayerFullscreen);
   $("#immersiveSettingsBtn")?.addEventListener("click", openPlayerSettings);
   $("#immersiveChatBtn")?.addEventListener("click", () => {
     const open = !document.body.classList.contains("player-chat-open");
-    document.body.classList.toggle("player-chat-open", open);
-    $("#immersiveChatBtn")?.setAttribute("aria-pressed", String(open));
-    if (open) revealFullscreenControls();
-    resizeYouTubePlayer();
+    setFullscreenChatOpen(open);
   });
 }
 function mountFullscreenChat() {
@@ -2737,14 +2762,18 @@ function revealFullscreenControls() {
   document.body.classList.remove("player-controls-idle");
   if (fullscreenControlsTimer) window.clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = window.setTimeout(() => {
-    if (document.body.classList.contains("player-fullscreen-active") && window.matchMedia("(orientation: landscape)").matches) {
+    if (document.body.classList.contains("player-fullscreen-active")) {
       document.body.classList.add("player-controls-idle");
     }
   }, 2600);
 }
 function leaveCustomPlayerFullscreen() {
-  document.body.classList.remove("player-fullscreen-active", "player-controls-idle", "player-chat-open");
+  document.body.classList.remove("player-fullscreen-active", "player-controls-idle", "player-chat-open", "sheet-open");
   $("#immersiveChatBtn")?.setAttribute("aria-pressed", "false");
+  $("#immersiveChatBtn")?.setAttribute("aria-expanded", "false");
+  if (playerSettingsSheet) playerSettingsSheet.classList.add("hidden");
+  settingsReturnFocus = null;
+  moveSettingsSheetForFullscreen(false);
   restoreFullscreenChat();
   if (fullscreenControlsTimer) window.clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = null;
@@ -2754,7 +2783,6 @@ function leaveCustomPlayerFullscreen() {
   }
   resizeYouTubePlayer();
 }
-bind("#playerSettingsBtnInline", "click", () => $("#playerSettingsBtn")?.click());
 bind("#playerFullscreenBtn", "click", async () => {
   const active = document.body.classList.contains("player-fullscreen-active");
   if (active) {
@@ -2773,9 +2801,9 @@ bind("#playerFullscreenBtn", "click", async () => {
   }
   ensureImmersiveTools();
   mountFullscreenChat();
+  moveSettingsSheetForFullscreen(true);
   document.body.classList.add("player-fullscreen-active");
-  document.body.classList.remove("player-chat-open");
-  $("#immersiveChatBtn")?.setAttribute("aria-pressed", "false");
+  setFullscreenChatOpen(false);
   revealFullscreenControls();
   try {
     if (screen.orientation?.lock) await screen.orientation.lock("landscape");
