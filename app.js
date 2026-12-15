@@ -2598,6 +2598,7 @@ bind("#playerCaptionSizeSelect", "change", (event) => {
 function closePlayerSettings() {
   $("#playerSettingsSheet").classList.add("hidden");
   if ($("#accountSheet").classList.contains("hidden")) document.body.classList.remove("sheet-open");
+  if (document.body.classList.contains("player-fullscreen-active")) revealFullscreenControls();
   settingsReturnFocus?.focus?.();
   settingsReturnFocus = null;
 }
