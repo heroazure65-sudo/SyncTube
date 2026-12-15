@@ -191,7 +191,7 @@ export function mountHomeScene(root) {
       const frame=model(-.04,-.02,.12,1.28,.91,.075,.045,-.13+tilt,-.035);
       const back=model(.25,.15,-.38,1.15,.78,.045,.04,.18,-.04);
       drawObject(box,[.19,.18,.25],back);
-      drawObject(quad,[.25,.24,.32],multiply(back,translation(0,0,.047)));
+      drawObject(quad,[.25,.24,.32],multiply(multiply(back,translation(0,0,.047)),scaling(1.72,1.55,1)));
       drawObject(box,[.20,.19,.26],frame);
       drawObject(quad,[.4,.34,.53],multiply(frame,translation(0,0,.077)));
       drawObject(quad,[1,1,1],multiply(multiply(frame,translation(0,0,.085)),scaling(1.76,1.54,1)),1);
