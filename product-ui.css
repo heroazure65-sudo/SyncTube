@@ -70,7 +70,7 @@ input::placeholder,textarea::placeholder{color:#777985}
 .social-mobile-header .brand{gap:9px}
 .social-mobile-header .brand-mark{width:31px;height:31px}
 .social-mobile-header .brand-word{font-size:20px;letter-spacing:-1.15px}
-.social-header-room{align-items:center;gap:8px;max-width:48%;color:var(--muted);font-size:11px;white-space:nowrap}
+.social-header-room{display:flex;align-items:center;gap:8px;max-width:48%;color:var(--muted);font-size:11px;white-space:nowrap}
 .social-header-room i{width:7px;height:7px;flex:0 0 auto;border-radius:50%;background:var(--success)}
 .social-header-room span{overflow:hidden;text-overflow:ellipsis}
 
