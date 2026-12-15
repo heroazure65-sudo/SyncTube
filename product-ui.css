@@ -739,7 +739,7 @@ body.player-fullscreen-active .settings-sheet{
 
 
 /* Immersive player polish: one toolbar, app-owned playback controls, tap-to-dismiss chat. */
-#player iframe{pointer-events:none!important}
+#player,#player iframe{pointer-events:none!important}
 body.player-fullscreen-active #playerCard{
   position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
   max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
