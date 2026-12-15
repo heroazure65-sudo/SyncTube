@@ -736,3 +736,88 @@ body.player-fullscreen-active .settings-sheet{
   body.player-fullscreen-active.player-chat-open #playerFrame{inset:0 0 0 32%;width:68%}
   body.player-fullscreen-active.player-chat-open .immersive-chat-panel{width:32%;min-width:220px;padding:8px}
 }
+
+
+/* Immersive player polish: one toolbar, app-owned playback controls, tap-to-dismiss chat. */
+#player iframe{pointer-events:none!important}
+body.player-fullscreen-active #playerCard{
+  position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+  max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+  overflow:hidden!important;border:0!important;border-radius:0!important;background:#000!important;
+}
+body.player-fullscreen-active #playerCard .player-card-head{display:none!important}
+body.player-fullscreen-active #playerFrame{
+  position:absolute!important;z-index:1;inset:0!important;width:100%!important;height:100%!important;
+  min-height:0!important;aspect-ratio:auto!important;overflow:hidden;border:0;border-radius:0;background:#000;
+}
+body.player-fullscreen-active #playerFrame #player,
+body.player-fullscreen-active #playerFrame #player iframe,
+body.player-fullscreen-active #playerFrame #instagramPlayer{
+  width:100%!important;height:100%!important;
+}
+body.player-fullscreen-active #playerFrame .host-playback-controls{
+  position:absolute;z-index:18;inset:auto 0 0;display:flex;opacity:1;visibility:visible;
+  pointer-events:auto;padding:32px 16px max(12px,env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,rgba(0,0,0,.76));
+  transition:opacity .18s ease,visibility .18s ease;
+}
+body.player-fullscreen-active #playerFrame .member-start-overlay{z-index:22}
+body.player-fullscreen-active .immersive-chat-dismiss{display:none}
+body.player-fullscreen-active.player-chat-open .immersive-chat-dismiss{
+  position:absolute;z-index:12;inset:0 0 0 34%;display:block;width:66%;height:100%;
+  padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;
+}
+body.player-fullscreen-active .immersive-player-tools{
+  position:absolute;z-index:40;top:max(9px,env(safe-area-inset-top));left:10px;
+  display:flex;align-items:center;gap:6px;
+  opacity:1;visibility:visible;pointer-events:auto;
+  transition:opacity .18s ease,visibility .18s ease,transform .18s ease;
+}
+body.player-fullscreen-active .immersive-player-tools button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:38px;height:38px;
+  padding:0 11px;border:1px solid rgba(255,255,255,.17);border-radius:10px;
+  background:rgba(12,13,17,.78);color:#fff;font:600 12px/1 system-ui,sans-serif;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+body.player-fullscreen-active .immersive-player-tools button:active{background:rgba(70,65,82,.9)}
+body.player-fullscreen-active.player-chat-open .immersive-player-tools{left:calc(34% + 10px)}
+body.player-fullscreen-active.player-chat-open .immersive-chat-panel{
+  position:absolute;z-index:30;inset:0 auto 0 0;display:flex;flex-direction:column;
+  width:34%;min-width:230px;max-width:390px;height:100%;padding:54px 10px 10px;
+  overflow:hidden;background:#111216;border-right:1px solid rgba(255,255,255,.12);
+}
+body.player-fullscreen-active.player-chat-open #playerFrame{inset:0 0 0 34%!important;width:66%!important}
+body.player-fullscreen-active .immersive-chat-panel .chat-box{
+  display:flex!important;flex:1;flex-direction:column;min-height:0;margin:0;padding:0;
+  border:0;border-radius:0;background:transparent;
+}
+body.player-fullscreen-active .immersive-chat-panel .chat-head{display:none}
+body.player-fullscreen-active .immersive-chat-panel .chat-messages{
+  flex:1;min-height:0;height:auto;padding:5px 3px 10px;font-size:12px;
+}
+body.player-fullscreen-active .immersive-chat-panel .chat-form{flex:0 0 auto;min-height:42px}
+body.player-fullscreen-active.player-controls-idle .immersive-player-tools,
+body.player-fullscreen-active.player-controls-idle #playerFrame .host-playback-controls{
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;transform:translateY(-4px);
+}
+body.player-fullscreen-active .settings-backdrop{
+  position:fixed!important;z-index:240!important;inset:0!important;
+  display:grid!important;align-items:end!important;padding:12px!important;
+  background:rgba(0,0,0,.76)!important;
+}
+body.player-fullscreen-active .settings-backdrop.hidden{display:none!important}
+body.player-fullscreen-active .settings-sheet{
+  width:min(520px,100%);max-height:88dvh;overflow:auto;
+  padding-bottom:calc(20px + env(safe-area-inset-bottom));
+}
+@media(orientation:landscape) and (max-height:560px){
+  body.player-fullscreen-active.player-chat-open .immersive-chat-panel{
+    width:32%;min-width:205px;padding:50px 8px 8px;
+  }
+  body.player-fullscreen-active.player-chat-open #playerFrame{inset:0 0 0 32%!important;width:68%!important}
+  body.player-fullscreen-active.player-chat-open .immersive-player-tools{left:calc(32% + 8px)}
+  body.player-fullscreen-active .settings-sheet{max-height:94dvh;padding:14px 18px}
+  body.player-fullscreen-active .sheet-grabber{margin-bottom:8px}
+  body.player-fullscreen-active .settings-sheet-head{margin-bottom:8px}
+  body.player-fullscreen-active .player-setting-block{padding:8px 0}
+}
