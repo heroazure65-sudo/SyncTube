@@ -762,6 +762,12 @@ if (auth) onAuthStateChanged(auth, async (user) => {
 
 async function openApp() {
   showGate("app");
+  const homeSceneRoot = document.querySelector("#homeView .home-scene");
+  if (homeSceneRoot && homeSceneRoot.dataset.webglRequested !== "true") {
+    homeSceneRoot.dataset.webglRequested = "true";
+    import("./home-scene.js").then(({ mountHomeScene }) => mountHomeScene(homeSceneRoot))
+      .catch((error) => console.info("[SyncTube] The CSS scene remains active:", error.message));
+  }
   const name = userName();
   $("#sidebarName").textContent = name;
   if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
