@@ -76,7 +76,7 @@
  canvas.addEventListener("webglcontextrestored",()=>{lost=false;stage.classList.remove("sakura-fallback");start();});
  function draw(now){raf=0;if(!visible||document.hidden||lost)return;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!reduced.matches)time+=dt;tilt+=(targetTilt-tilt)*.035;
   falling.forEach((p,i)=>{if(!reduced.matches){p.y-=p.speed*dt;p.x+=Math.sin(time*.7+p.phase)*dt*.12;if(p.y< -2.65){p.y=3;p.x=range(-2.7,2.7);}}dynamicP.set([p.x,p.y,p.z],i*3);});
-  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);lookAt(view,[tilt*8,1,10.2],[0,.2,0],[0,1,0]);gl.useProgram(program);
+  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);lookAt(view,[tilt*8-.72,1,10.2],[-.72,.2,0],[0,1,0]);gl.useProgram(program);
   gl.uniformMatrix4fv(loc.projection,false,projection);gl.uniformMatrix4fv(loc.view,false,view);gl.uniform1f(loc.time,time);gl.uniform1f(loc.wind,reduced.matches?0:1);gl.uniform1f(loc.size,4.2*dpr);
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer);gl.enableVertexAttribArray(loc.p);gl.vertexAttribPointer(loc.p,3,gl.FLOAT,false,0,0);
   gl.bindBuffer(gl.ARRAY_BUFFER,colorBuffer);gl.enableVertexAttribArray(loc.c);gl.vertexAttribPointer(loc.c,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,staticP.length/3);
