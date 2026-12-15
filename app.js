@@ -2719,7 +2719,9 @@ function ensureImmersiveTools() {
 }
 function mountFullscreenChat() {
   const chatBox = $(".chat-box"), panel = $("#immersiveChatPanel");
-  if (!chatBox || !panel || fullscreenChatPlaceholder) return;
+  const chatButton = $("#immersiveChatBtn");
+  if (chatButton) chatButton.disabled = !activeRoomCode;
+  if (!activeRoomCode || !chatBox || !panel || fullscreenChatPlaceholder) return;
   fullscreenChatPlaceholder = document.createComment("SyncTube room chat position");
   chatBox.parentNode?.insertBefore(fullscreenChatPlaceholder, chatBox);
   panel.append(chatBox);
