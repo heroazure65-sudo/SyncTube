@@ -649,3 +649,90 @@ input::placeholder,textarea::placeholder{color:#777985}
   .home-welcome-copy h2{font-size:29px}
   .home-actions .btn{font-size:10px;padding:0 10px}
 }
+
+
+/* Persistent settings entry points and immersive landscape controls */
+.social-header-settings{
+  display:grid;place-items:center;width:34px;height:34px;flex:0 0 auto;
+  border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--text);
+}
+.profile-playback-settings{margin:12px 0 2px}
+.immersive-player-tools,.immersive-chat-panel{display:none}
+body.player-fullscreen-active #playerCard{position:fixed!important;isolation:isolate}
+body.player-fullscreen-active #playerCard .player-card-head{
+  display:flex!important;align-items:flex-start;justify-content:flex-end;
+  inset:max(10px,env(safe-area-inset-top)) 10px auto;min-height:42px;
+  padding:0;background:transparent;pointer-events:none;
+}
+body.player-fullscreen-active #playerCard .player-card-head>*{pointer-events:auto}
+body.player-fullscreen-active #playerCard .player-card-title{display:none}
+body.player-fullscreen-active #playerCard .player-head-actions{
+  display:flex;gap:6px;padding:5px;border:1px solid rgba(255,255,255,.16);
+  border-radius:12px;background:rgba(15,15,18,.82);backdrop-filter:blur(12px);
+}
+body.player-fullscreen-active #playerCard .player-head-actions .player-sync-badge,
+body.player-fullscreen-active #playerCard .player-head-actions .state-badge{display:none}
+body.player-fullscreen-active #playerCard .player-head-actions .player-tool-btn{
+  width:34px;height:34px;border-color:rgba(255,255,255,.18);color:#fff;background:rgba(255,255,255,.08)
+}
+body.player-fullscreen-active .immersive-player-tools{
+  position:absolute;z-index:30;top:max(10px,env(safe-area-inset-top));left:10px;
+  display:flex;gap:6px;align-items:center;
+}
+body.player-fullscreen-active .immersive-player-tools button{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-width:38px;height:38px;padding:0 11px;border:1px solid rgba(255,255,255,.18);
+  border-radius:11px;background:rgba(15,15,18,.84);color:#fff;
+  font:600 12px/1 system-ui,sans-serif;backdrop-filter:blur(12px)
+}
+body.player-fullscreen-active .immersive-player-tools button:active{background:#393541}
+body.player-fullscreen-active #playerFrame{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+body.player-fullscreen-active #playerFrame #player,
+body.player-fullscreen-active #playerFrame iframe{width:100%!important;height:100%!important}
+body.player-fullscreen-active .immersive-chat-panel{display:none}
+body.player-fullscreen-active.player-chat-open #playerFrame{inset:0 0 0 34%;width:66%;height:100%}
+body.player-fullscreen-active.player-chat-open .immersive-chat-panel{
+  position:absolute;z-index:20;inset:0 auto 0 0;display:flex;flex-direction:column;
+  width:34%;min-width:245px;max-width:390px;padding:12px 10px 10px;
+  overflow:hidden;background:#111216;border-right:1px solid rgba(255,255,255,.12);
+}
+.immersive-chat-heading{
+  display:flex;align-items:center;justify-content:space-between;min-height:34px;
+  margin:0 0 8px;padding:0 3px;color:#f5f4f8;font-size:13px
+}
+.immersive-chat-heading span{color:#a6a4ad;font-size:10px}
+body.player-fullscreen-active .immersive-chat-panel .chat-box{
+  display:flex!important;flex:1;flex-direction:column;min-height:0;margin:0;padding:0;
+  border:0;border-radius:0;background:transparent
+}
+body.player-fullscreen-active .immersive-chat-panel .chat-head{display:none}
+body.player-fullscreen-active .immersive-chat-panel .chat-messages{
+  flex:1;min-height:0;height:auto;padding:5px 3px 10px;font-size:12px
+}
+body.player-fullscreen-active .immersive-chat-panel .chat-form{flex:0 0 auto;min-height:42px}
+body.player-fullscreen-active.player-controls-idle .immersive-player-tools,
+body.player-fullscreen-active.player-controls-idle #playerCard .player-card-head{opacity:1;visibility:visible}
+body.player-fullscreen-active.player-controls-idle .immersive-player-tools button{opacity:.72}
+body.player-fullscreen-active .settings-backdrop{
+  position:fixed!important;z-index:240!important;inset:0!important;
+  display:grid!important;align-items:end!important;padding:12px!important;
+  background:rgba(0,0,0,.76)!important;
+}
+body.player-fullscreen-active .settings-backdrop.hidden{display:none!important}
+body.player-fullscreen-active .settings-sheet{
+  width:min(520px,100%);max-height:88dvh;overflow:auto;
+  padding-bottom:calc(20px + env(safe-area-inset-bottom))
+}
+@media(orientation:landscape) and (max-height:560px){
+  body.player-fullscreen-active .settings-sheet{max-height:94dvh;padding:14px 18px}
+  body.player-fullscreen-active .sheet-grabber{margin-bottom:8px}
+  body.player-fullscreen-active .settings-sheet-head{margin-bottom:8px}
+  body.player-fullscreen-active .player-setting-block{padding:8px 0}
+}
+@media(max-width:760px){
+  .social-header-settings{width:32px;height:32px}
+}
+@media(orientation:landscape) and (max-height:560px){
+  body.player-fullscreen-active.player-chat-open #playerFrame{inset:0 0 0 32%;width:68%}
+  body.player-fullscreen-active.player-chat-open .immersive-chat-panel{width:32%;min-width:220px;padding:8px}
+}
