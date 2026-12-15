@@ -194,7 +194,7 @@ export function mountHomeScene(root) {
       drawObject(quad,[.25,.24,.32],multiply(back,translation(0,0,.047)));
       drawObject(box,[.20,.19,.26],frame);
       drawObject(quad,[.4,.34,.53],multiply(frame,translation(0,0,.077)));
-      drawObject(quad,[1,1,1],multiply(multiply(frame,translation(0,0,.085)),scaling(2.28,1.54,1)),1);
+      drawObject(quad,[1,1,1],multiply(multiply(frame,translation(0,0,.085)),scaling(1.76,1.54,1)),1);
       drawObject(sphere,[.88,.77,.69],model(.75,.48,.25,.115,.115,.115));
       drawObject(sphere,[.86,.81,.95],model(0,0,.255,.19,.19,.12));
       drawObject(triangle,[.20,.18,.27],model(.025,0,.455,.105,.15,.02));
