@@ -2733,7 +2733,8 @@ function ensureImmersiveTools() {
   chatPanel.className = "immersive-chat-panel";
   chatPanel.setAttribute("aria-label", "Live room chat");
   chatPanel.innerHTML = '<div class="immersive-chat-heading"><strong>Live chat</strong><span>Room</span></div>';
-  card.append(dismissSurface, tools, chatPanel);
+  $("#playerFrame")?.append(dismissSurface);
+  card.append(tools, chatPanel);
   dismissSurface.addEventListener("click", closeFullscreenChat);
   $("#immersiveExitBtn")?.addEventListener("click", leaveCustomPlayerFullscreen);
   $("#immersiveSettingsBtn")?.addEventListener("click", openPlayerSettings);
