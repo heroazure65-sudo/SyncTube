@@ -206,7 +206,7 @@ function setupAppScreens() {
   if (!workspace || !discover || !watch || $("#homeView")) return;
   const socialHeader = document.createElement("header");
   socialHeader.className = "social-mobile-header";
-  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><button class="social-create-button" id="socialCreateRoomBtn" type="button"><span aria-hidden="true">＋</span> Create room</button>';
+  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span>';
   workspace.before(socialHeader);
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-import-card");
@@ -283,12 +283,15 @@ function setupAppScreens() {
   homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "home-welcome-copy";
-  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> YOUR WATCH SPACE</span><h2>What are we<br><em>watching together?</em></h2><p>Start a room, bring your people in, and let SyncTube keep everyone on the same frame.</p>';
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WATCH TOGETHER</span><h2>Pick something.<br><em>Watch together.</em></h2><p>Start a room or join one already playing.</p>';
+  const homeScene = document.createElement("div");
+  homeScene.className = "home-scene";
+  homeScene.setAttribute("aria-hidden", "true");
+  homeScene.innerHTML = '<div class="home-scene-halo"></div><div class="scene-screen scene-screen-back"><div class="scene-screen-top"><span>SYNC TUBE</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div></div><div class="scene-screen scene-screen-front"><div class="scene-screen-top"><span>WATCH PARTY</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div><div class="scene-screen-content"><div class="scene-screen-art"><i class="scene-screen-moon"></i></div><div class="scene-screen-play">▶</div><div class="scene-screen-footer"><div><strong>NOW PLAYING</strong><small>Same moment. Together.</small></div><span class="scene-people"><i>Y</i><i>S</i><i>+</i></span></div></div></div><span class="scene-sync-line"></span>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Create a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Find a room</button>';
-  homeHeroCopy.append(homeActions);
-  homeHero.append(homeHeroCopy);
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
+  homeHero.append(homeHeroCopy, homeScene, homeActions);
 
   const homeCurrentRoom = document.createElement("section");
   homeCurrentRoom.className = "home-current-room";
@@ -467,7 +470,6 @@ function setupAppScreens() {
   });
   bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("watch"); });
   bind("#profileOwnerConsoleBtn", "click", () => navigateAppView("admin"));
-  bind("#socialCreateRoomBtn", "click", () => openRoomModal("create"));
   bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
   updateRoomPageAvailability();
@@ -518,7 +520,14 @@ function updateRoomPageAvailability() {
 function updateHomeCurrentRoom() {
   const title = $("#homeCurrentRoomTitle"), copy = $("#homeCurrentRoomText");
   if (!title || !copy) return;
-  if (activeRoomCode && roomMeta) {
+  const joined = Boolean(activeRoomCode && roomMeta);
+  const currentRoom = $("#homeView .home-current-room");
+  currentRoom?.classList.toggle("is-active", joined);
+  const headerStatus = $("#socialHeaderRoomStatus");
+  const headerName = $("#socialHeaderRoomName");
+  if (headerStatus) headerStatus.hidden = !joined;
+  if (headerName) headerName.textContent = joined ? (roomMeta.name || "In a room") : "";
+  if (joined) {
     title.textContent = roomMeta.name || "Your current room";
     copy.textContent = roomMeta.visibility === "private"
       ? "Private room · You are connected. Continue watching or open the conversation."
@@ -528,8 +537,8 @@ function updateHomeCurrentRoom() {
     copy.textContent = "Find a public watch party or create a room. Your active room will appear here.";
   }
   const watch = $("#homeCurrentRoomWatch"), chat = $("#homeCurrentRoomChat");
-  if (watch) watch.textContent = activeRoomCode ? "Open Watch" : "Find a room";
-  if (chat) chat.textContent = activeRoomCode ? "Open live chat" : "Browse rooms";
+  if (watch) watch.textContent = joined ? "Open Watch" : "Find a room";
+  if (chat) chat.textContent = joined ? "Open live chat" : "Browse rooms";
 }
 function applyTheme() {
   document.documentElement.dataset.theme = "dark";
