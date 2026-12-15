@@ -1,9 +1,10 @@
-const CACHE_NAME = "synctube-shell-v9";
+const CACHE_NAME = "synctube-shell-v22";
 const APP_FILES = [
   "./",
   "./index.html",
   "./styles.css",
-  "./motion-sounds.css",
+  "./product-ui.css",
+  "./home-scene.js",
   "./motion-sounds.js",
   "./app.js",
   "./firebase-config.js",
@@ -39,8 +40,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  const isCriticalModule = /\/(app\.js|firebase-config\.js)$/.test(url.pathname);
-  const isAppShellAsset = /\/(index\.html|styles\.css|motion-sounds\.css|motion-sounds\.js)$/.test(url.pathname);
+  const isCriticalModule = /\/(app\.js|firebase-config\.js|home-scene\.js)$/.test(url.pathname);
+  const isAppShellAsset = /\/(index\.html|styles\.css|product-ui\.css|home-scene\.js|motion-sounds\.css|motion-sounds\.js)$/.test(url.pathname);
 
   if (request.mode === "navigate") {
     event.respondWith(

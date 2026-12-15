@@ -49,9 +49,10 @@ function saveLocalPlayerPrefs() {
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
-let activePresenceRef = null, activePresenceRoomCode = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
+let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
 let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
-let roomActionBusy = false, lastChatSentAt = 0;
+let roomActionBusy = false, lastChatSentAt = 0, lastDmSentAt = 0;
+let activeDmUid = null, dmUnsub = null;
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
 let pendingVideoRating = 0, currentVideoRating = 0, currentVideoRatingKey = "";
@@ -203,6 +204,10 @@ function makeAppView(id, title, description) {
 function setupAppScreens() {
   const workspace = $(".workspace"), discover = $(".discover-column"), watch = $(".watch-column");
   if (!workspace || !discover || !watch || $("#homeView")) return;
+  const socialHeader = document.createElement("header");
+  socialHeader.className = "social-mobile-header";
+  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span>';
+  workspace.before(socialHeader);
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-import-card");
   const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
@@ -210,26 +215,36 @@ function setupAppScreens() {
   const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
-
-  const home = makeAppView("home", "Your watch space", "A calmer home for everything you watch together.");
-  const explore = makeAppView("explore", "New rooms", "Find a public watch party hosted by an approved SyncTube member.");
-  const rooms = makeAppView("rooms", "My rooms", "Your watch parties and invitations, all in one place.");
-  const watchView = makeAppView("watch", "Watch together", "The shared screen. Playback stays synchronized through YouTube.");
-  const library = makeAppView("library", "Your library", "Manage the room playlist and build a queue.");
-  const chat = makeAppView("chat", "Room chat", "Talk with everyone in your current watch party.");
+  const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
+  const watchView = makeAppView("watch", "Watch", "Join a room to open its shared player.");
+  const rooms = document.createElement("section");
+  rooms.id = "watchRoomsGate";
+  rooms.className = "watch-rooms-gate";
+  const roomsHeading = document.createElement("div");
+  roomsHeading.className = "watch-rooms-heading";
+  roomsHeading.innerHTML = '<span class="eyebrow">WATCH TOGETHER</span><h2>Find a room</h2><p>Join a public watch party or open a private invitation. Your player appears after you join.</p>';
+  rooms.append(roomsHeading);
+  const watchSession = document.createElement("section");
+  watchSession.id = "watchSession";
+  watchSession.className = "watch-session";
+  watchSession.hidden = true;
+  const chat = makeAppView("chat", "Messages", "Private conversations with approved SyncTube members.");
   const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
-  const profile = makeAppView("profile", "Profile & settings", "Manage your SyncTube account and appearance.");
+  const profile = makeAppView("profile", "Profile", "Your account and room preferences.");
   const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
   const roomTabs = document.createElement("nav");
   roomTabs.className = "room-context-nav";
   roomTabs.setAttribute("aria-label", "Current room");
-  for (const [id, label, symbol] of [["watch","Watch","▶"],["library","Queue","♫"],["chat","Chat","☰"],["members","People","♙"]]) {
+  for (const [id, label, symbol] of [
+    ["watch","Watch",'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg>'],
+    ["members","People",'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14a4.5 4.5 0 0 1 3.5 4.4"/></svg>']
+  ]) {
     const tab = document.createElement("button");
     tab.type = "button"; tab.dataset.openView = id;
     tab.innerHTML = `<span aria-hidden="true">${symbol}</span> ${label}`;
     roomTabs.append(tab);
   }
-  [watchView, library, chat, members].forEach((view) => {
+  [watchView, chat, members].forEach((view) => {
     const tabs = roomTabs.cloneNode(true);
     view.querySelector(".view-heading")?.after(tabs);
   });
@@ -240,20 +255,21 @@ function setupAppScreens() {
   const primaryNav = document.querySelector(".app-primary-nav");
   if (primaryNav) {
     primaryNav.replaceChildren();
-    const destinations = [["home", "⌂", "Home"], ["explore", "⌕", "Explore"], ["rooms", "▣", "My rooms"], ["watch", "▶", "Watch"], ["library", "♫", "Queue"], ["chat", "☰", "Chat"], ["members", "♙", "Members"], ["profile", "●", "Profile"]];
+    const destinations = [
+      ["home", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg>', "Home"],
+      ["watch", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg>', "Watch"],
+      ["chat", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg>', "Messages"],
+      ["profile", '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>', "Profile"]
+    ];
     for (const [id, icon, label] of destinations) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "nav-item"; button.dataset.appView = id;
-      button.innerHTML = `<span class="nav-icon">${icon}</span> ${label}`;
+      button.innerHTML = `<span class="nav-icon">${icon}</span><span class="nav-label">${label}</span>`;
       button.title = label;
       button.setAttribute("aria-label", label);
       primaryNav.append(button);
     }
   }
-  const adminNav = document.createElement("button");
-  adminNav.type = "button"; adminNav.id = "adminNavButton"; adminNav.className = "nav-item"; adminNav.dataset.appView = "admin";
-  adminNav.innerHTML = '<span class="nav-icon">⚙</span> Owner console';
-  document.querySelector(".app-primary-nav")?.append(adminNav);
   if (primaryNav && !primaryNav.dataset.navigationBound) {
     primaryNav.dataset.navigationBound = "true";
     primaryNav.addEventListener("click", (event) => {
@@ -261,53 +277,83 @@ function setupAppScreens() {
       if (button && primaryNav.contains(button)) navigateAppView(button.dataset.appView);
     });
   }
-  const more = makeAppView("more", "More", "Open the rest of your SyncTube spaces.");
+  const more = makeAppView("more", "All features", "Find chat, queue, members, profile and settings here.");
 
-  const gettingStarted = document.createElement("section");
-  gettingStarted.className = "feature-card getting-started-card";
-  gettingStarted.innerHTML = '<span class="eyebrow">NEW HERE? START HERE</span><h2>Your first watch party in 4 steps</h2><ol><li><strong>Create a room</strong><span>You become the host.</span></li><li><strong>Invite your friends</strong><span>Choose public discovery or invite-only access. Friends need approved SyncTube accounts.</span></li><li><strong>Add a YouTube video</strong><span>Open Library, paste a video or playlist link, then tap Load. Only the host can do this.</span></li><li><strong>Start watching</strong><span>Open Watch. Friends may need to tap Start synced playback once.</span></li></ol><button class="btn btn-primary btn-small" id="homeOpenLibraryBtn" type="button">Open Library</button>';
   const homeHero = document.createElement("section");
-  homeHero.className = "sync-home-hero";
+  homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
-  homeHeroCopy.className = "sync-home-copy";
-  homeHeroCopy.innerHTML = '<span class="sync-home-kicker"><i></i> YOUR CREW. ONE SHARED SCREEN.</span><h2>Every screen.<br><span>Same moment.</span></h2><p>Start a watch party, bring your people together, and let the room stay in sync.</p><div class="sync-home-proof"><span>● Shared YouTube playback</span><span>◈ Public or invite-only rooms</span></div>';
+  homeHeroCopy.className = "home-welcome-copy";
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WATCH TOGETHER</span><h2>Pick something.<br><em>Watch together.</em></h2><p>Start a room or join one already playing.</p>';
+  const homeScene = document.createElement("div");
+  homeScene.className = "home-scene";
+  homeScene.setAttribute("aria-hidden", "true");
+  homeScene.innerHTML = '<div class="home-scene-halo"></div><div class="scene-screen scene-screen-back"><div class="scene-screen-top"><span>SYNC TUBE</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div></div><div class="scene-screen scene-screen-front"><div class="scene-screen-top"><span>WATCH PARTY</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div><div class="scene-screen-content"><div class="scene-screen-art"><i class="scene-screen-moon"></i></div><div class="scene-screen-play">▶</div><div class="scene-screen-footer"><div><strong>NOW PLAYING</strong><small>Same moment. Together.</small></div><span class="scene-people"><i>Y</i><i>S</i><i>+</i></span></div></div></div><span class="scene-sync-line"></span>';
   const homeActions = document.createElement("div");
-  homeActions.className = "home-actions sync-home-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">＋ Start a room</button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms <span>↗</span></button><button class="sync-home-watch-link" id="homeOpenWatchBtn" type="button">Continue to your watch screen <span>→</span></button>';
-  homeHeroCopy.append(homeActions);
-  const homeArt = document.createElement("div");
-  homeArt.className = "sync-home-art";
-  homeArt.setAttribute("aria-hidden", "true");
-  homeArt.innerHTML = '<div class="sync-orbit sync-orbit-one"></div><div class="sync-orbit sync-orbit-two"></div><div class="sync-orbit sync-orbit-three"></div><div class="sync-home-core"><span>▶</span></div><div class="sync-float-card sync-float-live"><i></i><strong>ROOM IN SYNC</strong><small>Playback shared</small></div><div class="sync-float-card sync-float-crew"><div class="sync-faces"><i>A</i><i>J</i><i>M</i></div><strong>Your people</strong><small>All on one screen</small></div>';
-  homeHero.append(homeHeroCopy, homeArt);
-  home.append(homeHero, gettingStarted);
+  homeActions.className = "home-actions home-welcome-actions";
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
+  homeHero.append(homeHeroCopy, homeScene, homeActions);
+
+  const homeCurrentRoom = document.createElement("section");
+  homeCurrentRoom.className = "home-current-room";
+  homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">CURRENT SESSION</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Find a public watch party or create a room. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-quiet btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="text-button" id="homeCurrentRoomChat" type="button">Browse rooms ↗</button></div></section>';
+  home.append(homeHero, homeCurrentRoom);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
-  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">OPEN WATCH PARTIES</span><h2>Public rooms</h2><p>Browse rooms created by approved SyncTube members.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
-  explore.append(publicRoomsCard);
+  publicRoomsCard.id = "publicRoomsPanel";
+  publicRoomsCard.setAttribute("role","tabpanel");
+  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">DISCOVER</span><h2>Public rooms</h2><p>Join a live public watch party hosted by an approved member.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
   const privateRoomsCard = document.createElement("section");
   privateRoomsCard.className = "feature-card room-directory-section";
-  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR WATCH PARTIES</span><h2>Your rooms and invitations</h2><p>Public rooms you have joined and private rooms shared with your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Older room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
-  rooms.append(privateRoomsCard, roomPanel);
-  watchView.append(playerCard, queuePanel);
-  library.append(importCard);
-  if (playlistForm) library.append(playlistForm);
-  library.append(bulkBuilder);
-  const libraryQueueNote = document.createElement("section");
-  libraryQueueNote.className = "feature-card library-queue-note";
-  libraryQueueNote.innerHTML = '<span class="eyebrow">YOUR ROOM PLAYLIST</span><h2>Episodes live on the Watch screen</h2><p>Load a playlist or build a queue here. The episode list appears directly under the shared player.</p><button class="btn btn-outline btn-small" id="libraryOpenWatchBtn" type="button">View episodes ↗</button>';
-  library.append(libraryQueueNote, footer);
-
-  const chatContent = document.createElement("div");
-  chatContent.id = "chatPageContent";
-  chatContent.className = "room-page-content";
-  const chatEmpty = document.createElement("div");
-  chatEmpty.id = "chatPageEmpty";
-  chatEmpty.className = "feature-card room-page-empty";
-  chatEmpty.innerHTML = "<h2>Join a room to open chat</h2><p>Room conversations appear here once you join a watch party.</p>";
-  if (chatBox) chatContent.append(chatBox);
-  chat.append(chatEmpty, chatContent);
+  privateRoomsCard.id = "myRoomsPanel";
+  privateRoomsCard.setAttribute("role","tabpanel");
+  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR SPACE</span><h2>My rooms and invitations</h2><p>Rooms you have joined and private invitations sent to your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Join with an old room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
+  const roomsToolbar = document.createElement("section");
+  roomsToolbar.className = "rooms-toolbar";
+  roomsToolbar.innerHTML = '<label class="rooms-search" for="roomDirectorySearch"><span aria-hidden="true">⌕</span><input id="roomDirectorySearch" type="search" placeholder="Search rooms or hosts" autocomplete="off"></label><button class="btn btn-primary rooms-create-button" id="createRoomFromRoomsBtn" type="button">＋ Create room</button>';
+  const roomsTabs = document.createElement("div");
+  roomsTabs.className = "rooms-switcher";
+  roomsTabs.setAttribute("role","tablist");
+  roomsTabs.setAttribute("aria-label","Room lists");
+  roomsTabs.innerHTML = '<button type="button" role="tab" aria-controls="publicRoomsPanel" aria-selected="true" class="active" data-room-tab="discover">Discover rooms</button><button type="button" role="tab" aria-controls="myRoomsPanel" aria-selected="false" data-room-tab="mine">My rooms</button>';
+  rooms.append(roomsToolbar, roomsTabs, publicRoomsCard, privateRoomsCard);
+  const watchTabs = document.createElement("nav");
+  watchTabs.className = "watch-content-tabs";
+  watchTabs.setAttribute("aria-label", "Watch content");
+  watchTabs.innerHTML = '<button type="button" class="active" aria-selected="true" data-watch-content="live">Live chat</button><button type="button" aria-selected="false" data-watch-content="queue">Queue <span id="watchQueueTabCount"></span></button>';
+  const liveChatPanel = document.createElement("section");
+  liveChatPanel.className = "watch-live-panel";
+  liveChatPanel.id = "watchLiveChatPanel";
+  if (chatBox) liveChatPanel.append(chatBox);
+  const watchQueuePanel = document.createElement("section");
+  watchQueuePanel.className = "watch-queue-panel";
+  watchQueuePanel.id = "watchQueuePanel";
+  watchQueuePanel.hidden = true;
+  if (importCard) watchQueuePanel.append(importCard);
+  if (playlistForm) watchQueuePanel.append(playlistForm);
+  if (bulkBuilder) watchQueuePanel.append(bulkBuilder);
+  if (queuePanel) watchQueuePanel.append(queuePanel);
+  if (footer) watchQueuePanel.append(footer);
+  watchSession.append(playerCard, watchTabs, liveChatPanel, watchQueuePanel, roomPanel);
+  watchView.append(rooms, watchSession);
+  const setWatchContent = (tab) => {
+    const showQueue = tab === "queue";
+    liveChatPanel.hidden = showQueue;
+    watchQueuePanel.hidden = !showQueue;
+    watchTabs.querySelectorAll("[data-watch-content]").forEach((button) => {
+      const active = button.dataset.watchContent === tab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+  };
+  watchTabs.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-watch-content]");
+    if (button) setWatchContent(button.dataset.watchContent);
+  });
+  const chatLayout = document.createElement("section");
+  chatLayout.className = "dm-layout";
+  chatLayout.innerHTML = '<aside class="dm-contact-pane"><div class="dm-pane-heading"><h2>Direct messages</h2><span>Approved members</span></div><div id="dmContactList" class="dm-contact-list"><p class="dm-empty">Loading members…</p></div></aside><section class="dm-thread"><header class="dm-thread-head"><div><strong id="dmThreadName">Choose a conversation</strong><small id="dmThreadHint">Your private messages stay between you and the selected member.</small></div></header><div id="dmMessages" class="dm-messages"><p class="dm-empty">Select an approved member to start a private conversation.</p></div><form id="dmForm" class="dm-form"><input id="dmInput" type="text" maxlength="500" placeholder="Write a private message…" autocomplete="off" aria-label="Private message" disabled><button type="submit" aria-label="Send private message" disabled>↑</button></form></section>';
+  chat.append(chatLayout);
 
   const memberContent = document.createElement("div");
   memberContent.id = "membersPageContent";
@@ -328,51 +374,131 @@ function setupAppScreens() {
   members.append(membersEmpty, memberContent);
 
   const accountCard = document.createElement("section");
-  accountCard.className = "feature-card profile-card";
-  accountCard.innerHTML = '<div class="profile-summary"><div class="account-avatar" id="profileAvatar">S</div><div><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p></div></div><div class="profile-setting-row"><div><strong>Appearance</strong><small>Choose how SyncTube looks on this device.</small></div><select id="themeModeSelect" aria-label="Appearance"><option value="system">Use device setting</option><option value="dark">Dark</option><option value="light">Light</option></select></div><div class="profile-setting-row"><div><strong>Account</strong><small>Google sign-in and approved membership stay unchanged.</small></div><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button></div><button class="btn btn-outline" id="profileSignOutBtn" type="button">Sign out</button>';
+  accountCard.className = "feature-card profile-card social-profile-card";
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
   if (ownerPanel) admin.append(ownerPanel);
 
   const moreCard = document.createElement("section");
   moreCard.className = "feature-card more-links";
-  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore rooms</strong><small>Find public watch parties</small><b>↗</b></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Your rooms and invitations</small><b>↗</b></button><button type="button" data-open-view="watch"><span>▶</span><strong>Watch</strong><small>Open the shared screen</small><b>↗</b></button><button type="button" data-open-view="library"><span>♫</span><strong>Library & queue</strong><small>Videos and playlist controls</small><b>↗</b></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Talk with your watch party</small><b>↗</b></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>People and online presence</small><b>↗</b></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile & settings</strong><small>Account, theme and interface sounds</small><b>↗</b></button>';
+  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore rooms</strong><small>Find public watch parties</small><b>↗</b></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Your rooms and invitations</small><b>↗</b></button><button type="button" data-open-view="watch"><span>▶</span><strong>Watch</strong><small>Open the shared screen</small><b>↗</b></button><button type="button" data-open-view="library"><span>♫</span><strong>Library & queue</strong><small>Videos and playlist controls</small><b>↗</b></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Talk with your watch party</small><b>↗</b></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>People and online presence</small><b>↗</b></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile</strong><small>Account and sign-in</small><b>↗</b></button>';
   const adminMoreLink = document.createElement("button");
   adminMoreLink.type = "button"; adminMoreLink.id = "adminMoreLink"; adminMoreLink.dataset.openView = "admin";
   adminMoreLink.innerHTML = '<span>⚙</span><strong>Owner console</strong><small>Approvals and administration</small>';
   moreCard.append(adminMoreLink);
   more.append(moreCard);
 
-  workspace.replaceChildren(home, explore, rooms, watchView, library, chat, members, profile, admin, more);
-  setupThemeControl();
+  workspace.replaceChildren(home, watchView, chat, members, profile, admin);
+  applyTheme("dark");
+  const setRoomsTab = (tab) => {
+    const showMine = tab === "mine";
+    publicRoomsCard.hidden = showMine;
+    privateRoomsCard.hidden = !showMine;
+    roomsTabs.querySelectorAll("[data-room-tab]").forEach((button) => {
+      const active = button.dataset.roomTab === tab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+    });
+  };
+  roomsTabs.querySelectorAll("[data-room-tab]").forEach((button) => button.addEventListener("click", () => setRoomsTab(button.dataset.roomTab)));
+  setRoomsTab("discover");
+  const filterRooms = () => {
+    const query = ($("#roomDirectorySearch")?.value || "").trim().toLocaleLowerCase();
+    [$("#publicRoomList"), $("#privateRoomList")].forEach((list) => {
+      if (!list) return;
+      [...list.children].forEach((card) => {
+        card.hidden = Boolean(query) && !card.textContent.toLocaleLowerCase().includes(query);
+      });
+    });
+  };
+  $("#roomDirectorySearch")?.addEventListener("input", filterRooms);
+  [$("#publicRoomList"), $("#privateRoomList")].filter(Boolean).forEach((list) => {
+    new MutationObserver(filterRooms).observe(list, { childList: true, subtree: true });
+  });
   bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#homeJoinRoomBtn", "click", () => navigateAppView("explore"));
-  bind("#homeOpenWatchBtn", "click", () => navigateAppView("watch"));
-  bind("#homeOpenLibraryBtn", "click", () => navigateAppView("library"));
-  bind("#libraryOpenWatchBtn", "click", () => navigateAppView("watch"));
-  bind("#exploreJoinRoomBtn", "click", () => navigateAppView("explore"));
+  bind("#homeJoinRoomBtn", "click", () => { setRoomsTab("discover"); navigateAppView("watch"); });
+  bind("#homeCurrentRoomWatch", "click", () => { if (!activeRoomCode) setRoomsTab("discover"); navigateAppView("watch"); });
+  bind("#homeCurrentRoomChat", "click", () => {
+    if (!activeRoomCode) { setRoomsTab("discover"); return navigateAppView("watch"); }
+    navigateAppView("watch");
+    document.querySelector('[data-watch-content="live"]')?.click();
+  });
+  bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
+  bind("#editDisplayNameBtn", "click", () => {
+    const form = $("#profileNameForm");
+    $("#profileNameInput").value = userName();
+    setMessage("#profileNameMessage", "");
+    form.classList.remove("hidden");
+    $("#profileNameInput").focus();
+  });
+  bind("#cancelDisplayNameBtn", "click", () => {
+    $("#profileNameForm").classList.add("hidden");
+    setMessage("#profileNameMessage", "");
+  });
+  bind("#profileNameForm", "submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser || !activeMember()) return setMessage("#profileNameMessage", "Sign in with an approved account to change your name.", "error");
+    const displayName = $("#profileNameInput").value.trim().replace(/\\s+/g, " ").slice(0, 32);
+    if (displayName.length < 2) return setMessage("#profileNameMessage", "Use at least 2 characters.", "error");
+    const button = $("#saveDisplayNameBtn");
+    setBusy(button, true, "Saving…");
+    try {
+      await set(ref(db, `memberDirectory/${currentUser.uid}`), { displayName, updatedAt: Date.now() + serverTimeOffset });
+      memberProfile = { ...(memberProfile || {}), displayName };
+      try { await updateProfile(currentUser, { displayName }); }
+      catch (profileError) { console.warn("Firebase Auth display name could not be refreshed; SyncTube profile is saved.", profileError); }
+      const name = userName();
+      $("#profileDisplayName").textContent = name;
+      $("#sidebarName").textContent = name;
+      $("#accountDisplayName").textContent = name;
+      ["profileAvatar","sidebarAvatar","topAvatar","homeStoryAvatar","bottomProfileAvatar"].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node && !node.classList.contains("has-photo")) node.textContent = initials(name);
+      });
+      if (activePresenceRef) {
+        try { await update(activePresenceRef, { name }); }
+        catch (presenceError) { console.warn("Could not refresh active room presence name", presenceError); }
+      }
+      $("#profileNameForm").classList.add("hidden");
+      setMessage("#profileNameMessage", "Your display name has been updated.");
+      toast("Display name updated.");
+    } catch (error) {
+      setMessage("#profileNameMessage", `Could not save your name: ${error.message || "Please try again."}`, "error");
+    } finally { setBusy(button, false); }
+  });
+  bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("watch"); });
+  bind("#profileOwnerConsoleBtn", "click", () => navigateAppView("admin"));
   bind("#profileSignOutBtn", "click", handleSignOut);
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
   updateRoomPageAvailability();
 }
 function navigateAppView(view) {
-  const allowed = ["home","explore","rooms","watch","library","chat","members","profile","admin","more"];
-  const next = allowed.includes(view) && (view !== "admin" || isOwner) ? view : "home";
+  const aliases = { explore: "watch", rooms: "watch", more: "profile" };
+  const requested = aliases[view] || view;
+  const allowed = ["home","watch","chat","members","profile","admin"];
+  const next = allowed.includes(requested) && (requested !== "admin" || isOwner) ? requested : "home";
   document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
     const active = panel.dataset.appViewPanel === next;
     panel.hidden = !active;
     panel.classList.toggle("active", active);
   });
-  const bottomNavView = ["home", "explore", "rooms"].includes(next) ? next : "more";
+  const bottomNavView = ["home", "watch", "chat", "profile"].includes(next) ? next :
+    (["members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
   document.querySelectorAll("[data-app-view]").forEach((button) => {
-    const active = button.classList.contains("bottom-nav-item") ? button.dataset.appView === bottomNavView : button.dataset.appView === next;
+    const active = button.dataset.appView === bottomNavView;
     button.classList.toggle("active", active);
     if (button.classList.contains("nav-item")) button.classList.toggle("selected", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   });
+  document.querySelectorAll(".room-context-nav [data-open-view]").forEach((button) => {
+    const active = button.dataset.openView === next;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-current", active ? "page" : "false");
+  });
   try { sessionStorage.setItem("synctube-active-view", next); } catch {}
-  if (next === "watch") {
+  if (next === "watch" && activeRoomCode) {
     if (!ytPlayer) loadYouTubeApi();
     else resizeYouTubePlayer();
   }
@@ -380,36 +506,45 @@ function navigateAppView(view) {
 }
 function updateRoomPageAvailability() {
   const joined = Boolean(activeRoomCode);
-  ["chatPageContent","membersPageContent"].forEach((id) => {
-    const node = document.getElementById(id);
-    if (node) node.classList.toggle("hidden", !joined);
-  });
-  ["chatPageEmpty","membersPageEmpty"].forEach((id) => {
-    const node = document.getElementById(id);
-    if (node) node.classList.toggle("hidden", joined);
-  });
-  document.querySelectorAll(".room-context-nav").forEach((nav) => {
-    nav.hidden = !joined;
-  });
+  const roomsGate = $("#watchRoomsGate");
+  const watchSession = $("#watchSession");
+  if (roomsGate) roomsGate.hidden = joined;
+  if (watchSession) watchSession.hidden = !joined;
+  const membersContent = document.getElementById("membersPageContent");
+  const membersEmpty = document.getElementById("membersPageEmpty");
+  if (membersContent) membersContent.classList.toggle("hidden", !joined);
+  if (membersEmpty) membersEmpty.classList.toggle("hidden", joined);
+  document.querySelectorAll(".room-context-nav").forEach((nav) => { nav.hidden = !joined; });
+  updateHomeCurrentRoom();
 }
-function setupThemeControl() {
-  const select = $("#themeModeSelect");
-  if (!select) return;
-  let mode = "dark";
-  try { mode = localStorage.getItem("synctube-theme") || "dark"; } catch {}
-  select.value = ["system","dark","light"].includes(mode) ? mode : "dark";
-  applyTheme(select.value);
-  select.addEventListener("change", () => {
-    try { localStorage.setItem("synctube-theme", select.value); } catch {}
-    applyTheme(select.value);
-  });
+function updateHomeCurrentRoom() {
+  const title = $("#homeCurrentRoomTitle"), copy = $("#homeCurrentRoomText");
+  if (!title || !copy) return;
+  const joined = Boolean(activeRoomCode && roomMeta);
+  const currentRoom = $("#homeView .home-current-room");
+  currentRoom?.classList.toggle("is-active", joined);
+  const headerStatus = $("#socialHeaderRoomStatus");
+  const headerName = $("#socialHeaderRoomName");
+  if (headerStatus) headerStatus.hidden = !joined;
+  if (headerName) headerName.textContent = joined ? (roomMeta.name || "In a room") : "";
+  if (joined) {
+    title.textContent = roomMeta.name || "Your current room";
+    copy.textContent = roomMeta.visibility === "private"
+      ? "Private room · You are connected. Continue watching or open the conversation."
+      : "Public room · You are connected. Continue watching or open the conversation.";
+  } else {
+    title.textContent = "No room open yet";
+    copy.textContent = "Find a public watch party or create a room. Your active room will appear here.";
+  }
+  const watch = $("#homeCurrentRoomWatch"), chat = $("#homeCurrentRoomChat");
+  if (watch) watch.textContent = joined ? "Open Watch" : "Find a room";
+  if (chat) chat.textContent = joined ? "Open live chat" : "Browse rooms";
 }
-function applyTheme(mode) {
-  const prefersLight = window.matchMedia?.("(prefers-color-scheme: light)")?.matches === true;
-  const resolved = mode === "system" ? (prefersLight ? "light" : "dark") : mode;
-  document.documentElement.dataset.theme = resolved;
+function applyTheme() {
+  document.documentElement.dataset.theme = "dark";
+  try { localStorage.removeItem("synctube-theme"); } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = resolved === "light" ? "#f4f6f7" : "#10151c";
+  if (meta) meta.content = "#111113";
 }
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
@@ -568,6 +703,13 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     if (publicRoomsUnsub) { publicRoomsUnsub(); publicRoomsUnsub = null; }
     if (privateRoomsUnsub) { privateRoomsUnsub(); privateRoomsUnsub = null; }
     if (memberDirectoryUnsub) { memberDirectoryUnsub(); memberDirectoryUnsub = null; }
+    if (dmUnsub) { dmUnsub(); dmUnsub = null; }
+    activeDmUid = null;
+    if ($("#dmInput")) { $("#dmInput").value = ""; $("#dmInput").disabled = true; }
+    if ($("#dmForm button[type=submit]")) $("#dmForm button[type=submit]").disabled = true;
+    if ($("#dmThreadName")) $("#dmThreadName").textContent = "Choose a conversation";
+    if ($("#dmThreadHint")) $("#dmThreadHint").textContent = "Your private messages stay between you and the selected member.";
+    if ($("#dmMessages")) $("#dmMessages").textContent = "Select an approved member to start a private conversation.";
     latestPublicRooms = {}; latestPrivateRooms = {}; latestMemberDirectory = {}; latestOwnerPresence = {}; latestPrivateRoomAccess = {};
     ownerPendingApprovalIds = new Set(); ownerApprovalInitialised = false;
     updateOwnerApprovalBadge(0);
@@ -620,14 +762,31 @@ if (auth) onAuthStateChanged(auth, async (user) => {
 
 async function openApp() {
   showGate("app");
+  const homeSceneRoot = document.querySelector("#homeView .home-scene");
+  if (homeSceneRoot && homeSceneRoot.dataset.webglRequested !== "true") {
+    homeSceneRoot.dataset.webglRequested = "true";
+    import("./home-scene.js").then(({ mountHomeScene }) => mountHomeScene(homeSceneRoot))
+      .catch((error) => console.info("[SyncTube] The CSS scene remains active:", error.message));
+  }
   const name = userName();
   $("#sidebarName").textContent = name;
   if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
   if ($("#profileEmail")) $("#profileEmail").textContent = currentUser?.email || "Signed-in account";
   if ($("#profileAvatar")) $("#profileAvatar").textContent = initials(name);
+  const profileRole = $("#profileRoleLabel");
+  if (profileRole) profileRole.textContent = isOwner ? "ROOM OWNER" : "APPROVED MEMBER";
+  $("#profileOwnerConsoleBtn")?.toggleAttribute("hidden", !isOwner);
   $("#sidebarRole").textContent = isOwner ? "ROOM OWNER" : "MEMBER";
   $("#sidebarAvatar").textContent = initials(name);
   $("#topAvatar").textContent = initials(name);
+  const avatarUrl = currentUser?.photoURL || "";
+  ["profileAvatar","sidebarAvatar","topAvatar","homeStoryAvatar","bottomProfileAvatar"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (!node) return;
+    node.textContent = initials(name);
+    node.style.backgroundImage = avatarUrl ? `url("${avatarUrl.replace(/["\\\\]/g, "")}")` : "";
+    node.classList.toggle("has-photo", Boolean(avatarUrl));
+  });
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
   const adminNav = $("#adminNavButton");
   const adminMoreLink = $("#adminMoreLink");
@@ -671,6 +830,7 @@ function listenMemberDirectory() {
     latestMemberDirectory = snapshot.val() || {};
     renderPrivateInvitePickers();
     renderPrivateRoomAccess(latestPrivateRoomAccess);
+    renderDmContacts();
   }, (error) => {
     console.warn("Approved member directory unavailable", error);
     const picker = $("#privateInvitePicker");
@@ -849,10 +1009,32 @@ function roomDirectoryEntry(roomId, meta) {
   };
 }
 function clearOwnerOfflineTimer(hideDialog = true) {
-  if (ownerOfflineTimer) { clearInterval(ownerOfflineTimer); ownerOfflineTimer = null; }
+  if (ownerOfflineTimer) { clearTimeout(ownerOfflineTimer); ownerOfflineTimer = null; }
   ownerOfflineRoomCode = null;
   ownerOfflineStartAt = 0;
   if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
+}
+function getOwnerOfflineCoordinator() {
+  const candidates = [];
+  Object.keys(latestParticipants || {}).sort().forEach((uid) => {
+    if (uid === roomMeta?.ownerUid || latestParticipants[uid] !== true) return;
+    const presence = latestPresence?.[uid];
+    if (!presence || typeof presence !== "object") return;
+    if (typeof presence.online === "boolean") {
+      if (presence.online) candidates.push({ uid, sessionId: "" });
+      return;
+    }
+    Object.entries(presence).forEach(([sessionId, session]) => {
+      if (session?.online === true) candidates.push({ uid, sessionId });
+    });
+  });
+  candidates.sort((a, b) => a.uid.localeCompare(b.uid) || a.sessionId.localeCompare(b.sessionId));
+  return candidates[0] || null;
+}
+function isOwnerOfflineCoordinator(roomCode) {
+  if (!currentUser || activeRoomCode !== roomCode || !activePresenceSessionKey) return false;
+  const candidate = getOwnerOfflineCoordinator();
+  return Boolean(candidate && candidate.uid === currentUser.uid && candidate.sessionId === activePresenceSessionKey);
 }
 function currentMediaShareLink() {
   const playback = sharedPlayback || {};
@@ -865,32 +1047,37 @@ function currentMediaShareLink() {
   return null;
 }
 function startOwnerOfflineCountdown(roomCode) {
-  if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || ownerOfflineTimer || !roomMeta?.ownerOfflineAt) return;
+  if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || !roomMeta?.ownerOfflineAt) return;
   ownerOfflineRoomCode = roomCode;
   const startAt = Number(roomMeta.ownerOfflineAt);
-  const remaining = () => Math.max(0, 10 - Math.floor(((Date.now() + serverTimeOffset) - startAt) / 1000));
+  const delay = Math.max(0, 10000 - ((Date.now() + serverTimeOffset) - startAt));
   const seconds = $("#ownerLeftSeconds"), status = $("#ownerLeftStatus");
   const link = $("#ownerLeftMediaLink"), noMedia = $("#ownerLeftNoMedia");
   const media = currentMediaShareLink();
   if (media) {
     link.href = media.url; link.textContent = `${media.label} ↗`;
     link.classList.remove("hidden"); noMedia.classList.add("hidden");
-  } else { link.classList.add("hidden"); noMedia.classList.remove("hidden"); }
-  seconds.textContent = String(remaining());
-  status.textContent = "Waiting 10 seconds in case the owner reconnects…";
+  } else {
+    link.classList.add("hidden"); noMedia.classList.remove("hidden");
+  }
+  seconds.textContent = String(Math.ceil(delay / 1000));
+  status.textContent = "The owner is offline. This room will close automatically after the 10-second reconnect window.";
   $("#ownerLeftModal").classList.remove("hidden");
-  ownerOfflineTimer = window.setInterval(async () => {
-    if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost() || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) {
-      clearOwnerOfflineTimer(); return;
-    }
-    const left = remaining(); seconds.textContent = String(left);
-    if (left > 0) return;
-    clearInterval(ownerOfflineTimer); ownerOfflineTimer = null;
+
+  // One elected live session schedules the close; all other participants only observe room state.
+  if (!isOwnerOfflineCoordinator(roomCode) || ownerOfflineTimer) return;
+  ownerOfflineTimer = window.setTimeout(async () => {
+    ownerOfflineTimer = null;
+    if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost()
+      || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)
+      || !isOwnerOfflineCoordinator(roomCode)) return;
     status.textContent = "Closing this room…";
     try {
       const result = await runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
         const now = Date.now() + serverTimeOffset;
-        if (!current || current.status !== "active" || !Number(current.ownerOfflineAt) || now - Number(current.ownerOfflineAt) < 10000) return;
+        if (!current || current.status !== "active" || !Number(current.ownerOfflineAt)
+          || now - Number(current.ownerOfflineAt) < 10000
+          || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
         return { ...current, status: "closed", closedAt: now };
       });
       if (result.committed) {
@@ -899,19 +1086,28 @@ function startOwnerOfflineCountdown(roomCode) {
         cleanup[`memberRooms/${currentUser.uid}/${roomCode}`] = null;
         await update(ref(db), cleanup);
         status.textContent = "The owner did not return. This room has closed.";
-      } else status.textContent = "The room is no longer active.";
+      } else {
+        status.textContent = "The room is no longer active.";
+      }
     } catch (error) {
       console.warn("Could not close owner-offline room", error);
       status.textContent = "The room could not be closed automatically. Leave the room and report this issue.";
     }
-  }, 1000);
+  }, delay);
 }
 function syncOwnerOfflineState(roomCode) {
   if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
   const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
-  if (roomIsHost() || ownerOnline) { if (ownerOfflineTimer) clearOwnerOfflineTimer(); return; }
-  if (Number(roomMeta.ownerOfflineAt) > 0) { startOwnerOfflineCountdown(roomCode); return; }
-  if (ownerOfflineStartAt) return;
+  if (roomIsHost() || ownerOnline) {
+    clearOwnerOfflineTimer();
+    return;
+  }
+  if (Number(roomMeta.ownerOfflineAt) > 0) {
+    startOwnerOfflineCountdown(roomCode);
+    return;
+  }
+  // One deterministic session writes the offline marker; others avoid competing transactions.
+  if (!isOwnerOfflineCoordinator(roomCode) || ownerOfflineStartAt) return;
   ownerOfflineStartAt = Date.now() + serverTimeOffset;
   runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
     if (!current || current.status !== "active" || current.ownerOfflineAt) return;
@@ -920,8 +1116,14 @@ function syncOwnerOfflineState(roomCode) {
   }).then((result) => {
     if (!activeRoomCode || activeRoomCode !== roomCode) return;
     ownerOfflineStartAt = 0;
-    if (result.committed) { roomMeta = result.snapshot.val(); startOwnerOfflineCountdown(roomCode); }
-  }).catch((error) => { ownerOfflineStartAt = 0; console.warn("Could not record owner-offline time", error); });
+    if (result.committed) {
+      roomMeta = result.snapshot.val();
+      startOwnerOfflineCountdown(roomCode);
+    }
+  }).catch((error) => {
+    if (activeRoomCode === roomCode) ownerOfflineStartAt = 0;
+    console.warn("Could not record owner-offline time", error);
+  });
 }
 
 // Import a YouTube playlist directly. No YouTube Data API key or search quota is used.
@@ -1001,7 +1203,7 @@ bind("#bulkQueueForm", "submit", (event) => {
   $("#bulkQueueBuilder").open = false;
   toast(`Shared ${ids.length} videos with the room`);
 });
-$("#scrollQueueBtn")?.addEventListener("click", () => navigateAppView("library"));
+$("#scrollQueueBtn")?.addEventListener("click", () => { navigateAppView("watch"); document.querySelector('[data-watch-content="queue"]')?.click(); });
 
 // Official YouTube IFrame Player. YouTube hosts the media and owns its playback controls.
 function loadYouTubeApi() {
@@ -1266,6 +1468,8 @@ function renderPlaylistQueue() {
     return;
   }
   $("#queueCount").textContent = `${ids.length} episodes`;
+  const tabCount = $("#watchQueueTabCount");
+  if (tabCount) tabCount.textContent = ids.length ? `· ${ids.length}` : "";
   ids.slice(0, 100).forEach((id, index) => {
     const item = document.createElement("button"); item.type = "button"; item.className = `queue-item${index === currentPlaylistIndex ? " active" : ""}`;
     item.disabled = !roomIsHost();
@@ -1620,7 +1824,7 @@ function cleanupRoomListeners() {
 function resetRoomUi() {
   clearOwnerOfflineTimer();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
-  activePresenceRef = null; activePresenceRoomCode = null;
+  activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
   hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = ""; currentVideoMeta = null;
@@ -1660,6 +1864,7 @@ async function removePresenceSession(code) {
     try { await remove(presenceRef); } catch { /* onDisconnect is the fallback */ }
     activePresenceRef = null;
     activePresenceRoomCode = null;
+    activePresenceSessionKey = null;
   }
 }
 function handleRoomListenerError(code, error) {
@@ -1694,6 +1899,7 @@ async function enterRoom(code) {
   const presenceRef = ref(db, `${base}/presence/${currentUser.uid}/${sessionKey}`);
   activePresenceRef = presenceRef;
   activePresenceRoomCode = code;
+  activePresenceSessionKey = sessionKey;
   await onDisconnect(presenceRef).remove();
   await set(presenceRef, { name: userName(), online: true, seenAt: serverTimestamp() });
 
@@ -1726,6 +1932,7 @@ async function enterRoom(code) {
       return;
     }
     renderRoomMeta();
+    syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
 
   // Wait for the first playback snapshot before applying room state.
@@ -1757,8 +1964,14 @@ async function enterRoom(code) {
     roomUnsubs.push(unsubscribe);
   });
 
-  roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => renderParticipants(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => renderPresence(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => {
+    renderParticipants(snap.val() || {});
+    syncOwnerOfflineState(code);
+  }, (error) => handleRoomListenerError(code, error)));
+  roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => {
+    renderPresence(snap.val() || {});
+    syncOwnerOfflineState(code);
+  }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/ownerPresence`), (snap) => {
     latestOwnerPresence = snap.val() || {};
     syncOwnerOfflineState(code);
@@ -2009,6 +2222,11 @@ async function leaveRoom(showToast = true) {
 function renderRoomMeta() {
   if (!activeRoomCode) return;
   $("#roomTitle").textContent = roomMeta?.name || "Watch room";
+  updateHomeCurrentRoom();
+  const messagesTitle = $("#messagesRoomTitle");
+  const messagesSubtitle = $("#messagesRoomSubtitle");
+  if (messagesTitle) messagesTitle.textContent = roomMeta?.name || "Your room chat";
+  if (messagesSubtitle) messagesSubtitle.textContent = activeRoomCode ? "Open your current watch-party conversation" : "Join a watch party to start chatting";
   $("#roomVisibilityLabel").textContent = roomMeta?.visibility === "public" ? "PUBLIC ROOM" : "PRIVATE ROOM";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
@@ -2053,7 +2271,7 @@ function renderPeople() {
     const pill = document.createElement("span"); pill.className = "person-pill";
     const dot = document.createElement("i");
     if (!online) dot.style.background = "#6d6a80";
-    const name = document.createElement("span"); name.textContent = presence?.name || `${uid.slice(0, 6)}…`;
+    const name = document.createElement("span"); name.textContent = presence?.name || "Member";
     pill.append(dot, name); node.append(pill);
   });
 }
@@ -2070,6 +2288,64 @@ function renderChat(messages) {
   });
   box.scrollTop = box.scrollHeight;
 }
+function directMessagePath(otherUid) {
+  const [firstUid, secondUid] = [currentUser.uid, otherUid].sort();
+  return `directMessages/${firstUid}/${secondUid}/messages`;
+}
+function renderDmContacts() {
+  const list = $("#dmContactList"); if (!list) return;
+  const contacts = Object.entries(latestMemberDirectory || {}).filter(([uid, member]) => uid !== currentUser?.uid && member && typeof member.displayName === "string").sort((a,b) => a[1].displayName.localeCompare(b[1].displayName));
+  list.replaceChildren();
+  if (!contacts.length) { const empty = document.createElement("p"); empty.className = "dm-empty"; empty.textContent = "No other approved members yet."; list.append(empty); return; }
+  contacts.forEach(([uid, member]) => {
+    const button = document.createElement("button"); button.type = "button"; button.className = `dm-contact${activeDmUid === uid ? " active" : ""}`;
+    const avatar = document.createElement("span"); avatar.className = "dm-contact-avatar"; avatar.textContent = initials(member.displayName);
+    const copy = document.createElement("span"); copy.className = "dm-contact-copy";
+    const name = document.createElement("strong"); name.textContent = member.displayName;
+    const hint = document.createElement("small"); hint.textContent = "Private conversation";
+    copy.append(name,hint); button.append(avatar,copy); button.addEventListener("click",()=>openDirectMessage(uid)); list.append(button);
+  });
+}
+function renderDmMessages(messages) {
+  const box = $("#dmMessages"); if (!box) return;
+  const entries = Object.entries(messages || {}).sort((a,b)=>Number(a[1]?.createdAt||0)-Number(b[1]?.createdAt||0));
+  box.replaceChildren();
+  if (!entries.length) { const empty=document.createElement("p"); empty.className="dm-empty"; empty.textContent="No messages yet. Start the conversation."; box.append(empty); return; }
+  entries.forEach(([,message])=>{
+    const bubble=document.createElement("article"); bubble.className=`dm-message${message.uid===currentUser?.uid?" mine":""}`;
+    const body=document.createElement("p"); body.textContent=message.text||"";
+    const time=document.createElement("time"); time.textContent=formatTime(message.createdAt);
+    bubble.append(body,time); box.append(bubble);
+  });
+  box.scrollTop=box.scrollHeight;
+}
+function openDirectMessage(otherUid) {
+  if (!currentUser || !otherUid || otherUid===currentUser.uid) return;
+  const member=latestMemberDirectory?.[otherUid];
+  if (!member || typeof member.displayName!=="string") return toast("That member is not available for private messages.");
+  if (dmUnsub) { dmUnsub(); dmUnsub=null; }
+  activeDmUid=otherUid;
+  $("#dmThreadName").textContent=member.displayName;
+  $("#dmThreadHint").textContent="Private conversation · only you and this member";
+  $("#dmInput").disabled=false; $("#dmForm button[type=submit]").disabled=false;
+  renderDmContacts(); $("#dmMessages").textContent="Loading conversation…";
+  dmUnsub=onValue(query(ref(db,directMessagePath(otherUid)),limitToLast(50)),snapshot=>renderDmMessages(snapshot.val()||{}),error=>{
+    console.warn("Private conversation unavailable",error);
+    $("#dmMessages").textContent="Private messages are not enabled yet. The owner must apply the updated Realtime Database rules.";
+  });
+}
+bind("#dmForm","submit",async(event)=>{
+  event.preventDefault(); if(!activeDmUid) return toast("Choose a member first.");
+  const textValue=$("#dmInput").value.trim().slice(0,500); if(!textValue) return;
+  if(Date.now()-lastDmSentAt<900) return toast("Please wait a moment before sending another message.");
+  const sendButton=$("#dmForm button[type=submit]"); sendButton.disabled=true;
+  try {
+    const messageRef=push(ref(db,directMessagePath(activeDmUid)));
+    await set(messageRef,{uid:currentUser.uid,name:userName(),text:textValue,createdAt:serverTimestamp()});
+    lastDmSentAt=Date.now(); $("#dmInput").value="";
+  } catch(error) { toast(`Private message was not sent: ${error.message}`); }
+  finally { sendButton.disabled=!activeDmUid; }
+});
 bind("#chatForm", "submit", async (event) => {
   event.preventDefault();
   if (!activeRoomCode) return toast("Join a room before chatting");
@@ -2315,7 +2591,6 @@ function openAccountSheet() {
   $("#accountDisplayName").textContent = userName();
   $("#accountEmail").textContent = currentUser?.email || "Signed-in account";
   $("#accountRole").textContent = isOwner ? "Owner" : activeMember() ? "Approved member" : "Guest";
-  $("#accountUid").textContent = currentUser?.uid || "Unavailable";
   $("#accountSheet").classList.remove("hidden");
   document.body.classList.add("sheet-open");
   $("#closeAccountSheetBtn").focus();
@@ -2326,12 +2601,7 @@ function closeAccountSheet() {
   accountReturnFocus?.focus?.();
   accountReturnFocus = null;
 }
-bind("#playerBackBtn", "click", () => navigateAppView(activeRoomCode ? "rooms" : "home"));
-bind("#watchQueueBtn", "click", () => {
-  const episodes = $("#queuePanel");
-  if (episodes) episodes.scrollIntoView({ behavior: "smooth", block: "start" });
-});
-bind("#watchRoomBtn", "click", () => navigateAppView("rooms"));
+
 function getCurrentVideoRatingKey() {
   if (currentInstagramUrl) return `instagram:${currentInstagramUrl}`;
   if (currentVideoId) return `youtube:${currentVideoId}`;
@@ -2479,12 +2749,6 @@ window.addEventListener("resize", () => {
 window.addEventListener("resize", resizeYouTubePlayer, { passive: true });
 bind("#closeAccountSheetBtn", "click", closeAccountSheet);
 bind("#accountSheet", "click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
-bind("#accountCopyUidBtn", "click", async () => {
-  const uid = currentUser?.uid || "";
-  if (!uid) return;
-  try { await navigator.clipboard.writeText(uid); toast("Firebase UID copied"); }
-  catch { toast(`UID: ${uid}`); }
-});
 bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await handleSignOut(); });
 
 
@@ -2533,7 +2797,7 @@ async function listenOwnerMembers() {
       const row=document.createElement("div"); row.className="member-item approval-request";
       const identity=document.createElement("div"); identity.className="approval-identity";
       const name=document.createElement("strong"); name.textContent=request.displayName || "New member";
-      const email=document.createElement("small"); email.textContent=request.email || uid.slice(0,10);
+      const email=document.createElement("small"); email.textContent=request.email || "Email unavailable";
       identity.append(name,email);
       const actions=document.createElement("div"); actions.className="approval-actions";
       for (const [label, status] of [["Approve","approved"],["Decline","rejected"]]) {
@@ -2559,7 +2823,7 @@ async function listenOwnerMembers() {
     const list = $("#memberList"); list.replaceChildren();
     Object.entries(members).slice(0, 30).forEach(([uid, member]) => {
       const row = document.createElement("div"); row.className = "member-item";
-      const id = document.createElement("span"); id.textContent = `${uid.slice(0, 9)}…`;
+      const id = document.createElement("span"); id.textContent = member.displayName || member.email || "Member";
       const role = document.createElement("span"); role.textContent = member.role === "owner" ? "OWNER" : member.active ? "ACTIVE" : "PAUSED";
       row.append(id, role); list.append(row);
     });
