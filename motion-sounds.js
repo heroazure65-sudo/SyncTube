@@ -94,8 +94,7 @@
           '</select>' +
           '<p class="sound-local-note">No audio files are downloaded. Sound is created on-device and only plays after an interaction.</p>' +
         '</div>' +
-      '</div>' +
-      '';
+      '</div>';
     const profileCard = profile.querySelector(".profile-card");
     if (profileCard) profileCard.after(card);
     else profile.append(card);
