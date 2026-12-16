@@ -282,13 +282,6 @@ function setupAppScreens() {
       primaryNav.append(button);
     }
   }
-  if (primaryNav && !primaryNav.dataset.navigationBound) {
-    primaryNav.dataset.navigationBound = "true";
-    primaryNav.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-app-view]");
-      if (button && primaryNav.contains(button)) navigateAppView(button.dataset.appView);
-    });
-  }
   const more = makeAppView("more", "All features", "Find chat, queue, members, profile and settings here.");
 
   const homeHero = document.createElement("section");
@@ -440,8 +433,8 @@ function setupAppScreens() {
   bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
-  bind("#globalSettingsBtn", "click", openPlayerSettings);
-  bind("#desktopSettingsBtn", "click", openPlayerSettings);
+  bind("#globalSettingsBtn", "click", () => navigateAppView("profile"));
+  bind("#desktopSettingsBtn", "click", () => navigateAppView("profile"));
   bind("#editDisplayNameBtn", "click", () => {
     const form = $("#profileNameForm");
     $("#profileNameInput").value = userName();
@@ -832,6 +825,9 @@ async function openApp() {
   try { await restoreSavedRoom(); }
   finally { setRoomControlsBusy(false); }
   processIncomingShare();
+  let savedView = "home";
+  try { savedView = sessionStorage.getItem("synctube-active-view") || "home"; } catch {}
+  navigateAppView(savedView);
 }
 
 
@@ -2979,12 +2975,17 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeRoomModal(); closePlayerSettings(); closeVideoRatingSheet(); closeAccountSheet();
   }
-  const activeSheet = !$("#playerSettingsSheet").classList.contains("hidden") ? $("#playerSettingsSheet") : !$("#accountSheet").classList.contains("hidden") ? $("#accountSheet") : null;
+  const activeSheet = [
+    $("#roomModal"), $("#playerSettingsSheet"), $("#videoRatingSheet"), $("#accountSheet")
+  ].find((sheet) => sheet && !sheet.classList.contains("hidden"));
   if (event.key === "Tab" && activeSheet) {
-    const focusable = [...activeSheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((node) => node.offsetParent !== null);
-    if (!focusable.length) return;
+    const focusable = [...activeSheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((node) => node.offsetParent !== null);
+    if (!focusable.length) { event.preventDefault(); return; }
     const first = focusable[0], last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    if (!activeSheet.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 });
