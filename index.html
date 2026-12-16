@@ -74,7 +74,7 @@
       <div class="side-label">WORKSPACE</div>
       <nav class="side-nav app-primary-nav" aria-label="Main navigation">
         <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon">⌂</span> Home</button>
-        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▶</span> Watch</button>
+        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▤</span> Rooms</button>
         <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Messages</button>
         <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile</button>
       </nav>
@@ -130,12 +130,12 @@
             </form>
           </details>
           <section id="queuePanel" class="queue-panel" aria-labelledby="queueTitle">
-            <div class="results-head"><div><h2 id="queueTitle">Episodes</h2><p>Continue the shared playlist. The room host chooses the next episode for everyone.</p></div><span id="queueCount" class="result-count">0 items</span></div>
+            <div class="results-head"><div><h2 id="queueTitle">Queue</h2><p>Videos added by the host appear here in playback order. Everyone in the room follows the same queue.</p></div><span id="queueCount" class="result-count">0 items</span></div>
             <div id="playlistItems" class="playlist-items" aria-live="polite">
               <div class="queue-empty"><span class="queue-empty-mark">♫</span><strong>No shared playlist yet</strong><p>Create or join a room. The host can load a playlist or add videos to the room.</p></div>
             </div>
           </section>
-          <footer class="content-footer"><span>Playback is provided by YouTube's official embedded player.</span><span>SyncTube does not host or re-stream video.</span><a class="ai-credit" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" title="Built with help from ChatGPT"><img class="ai-credit-logo" src="https://upload.wikimedia.org/wikipedia/commons/e/ef/ChatGPT-Logo.svg" alt="" width="20" height="20" loading="lazy"><span>Built with help from <strong>ChatGPT</strong></span></a></footer>
+          <footer class="content-footer"><span>Playback uses YouTube’s official embedded player.</span><span>SyncTube does not host or re-stream video.</span></footer>
         </section>
         <aside class="watch-column">
           <section class="player-card" id="playerCard">
@@ -212,7 +212,7 @@
 
   <nav class="mobile-bottom-nav social-bottom-nav" aria-label="Main navigation">
     <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg></span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Watch"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg></span><small>Watch</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Rooms"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16M4 12h16M4 16.5h16"/></svg></span><small>Rooms</small></button>
     <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create room" title="Create room">＋</button>
     <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Messages"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg></span><small>Messages</small></button>
     <button class="bottom-nav-item social-profile-nav" type="button" data-app-view="profile" aria-label="Profile"><span class="nav-profile-avatar" id="bottomProfileAvatar">S</span><small>Profile</small></button>
