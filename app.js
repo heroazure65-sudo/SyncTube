@@ -227,20 +227,20 @@ function setupAppScreens() {
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
   const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
-  const watchView = makeAppView("watch", "Watch", "Join a room to open its shared player.");
+  const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
   rooms.className = "watch-rooms-gate";
   const roomsHeading = document.createElement("div");
   roomsHeading.className = "watch-rooms-heading";
-  roomsHeading.innerHTML = '<span class="eyebrow">WATCH TOGETHER</span><h2>Find a room</h2><p>Join a public watch party or open a private invitation. Your player appears after you join.</p>';
+  roomsHeading.innerHTML = '<span class="eyebrow">ROOM DISCOVERY</span><h2>Find your next watch party</h2><p>Join a public room or open a private invitation. Your shared screen appears as soon as you join.</p>';
   rooms.append(roomsHeading);
   const watchSession = document.createElement("section");
   watchSession.id = "watchSession";
   watchSession.className = "watch-session";
   watchSession.hidden = true;
   const chat = makeAppView("chat", "Messages", "Private conversations with approved SyncTube members.");
-  const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
+  const members = makeAppView("members", "People", "See who is in your room and who is here right now.");
   const profile = makeAppView("profile", "Profile", "Your account and room preferences.");
   const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
   const roomTabs = document.createElement("nav");
@@ -268,7 +268,7 @@ function setupAppScreens() {
     primaryNav.replaceChildren();
     const destinations = [
       ["home", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg>', "Home"],
-      ["watch", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg>', "Watch"],
+      ["watch", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16M4 12h16M4 16.5h16"/></svg>', "Rooms"],
       ["chat", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg>', "Messages"],
       ["profile", '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>', "Profile"]
     ];
@@ -285,7 +285,7 @@ function setupAppScreens() {
   homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "home-welcome-copy";
-  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WATCH TOGETHER</span><h2>Pick something.<br><em>Watch together.</em></h2><p>Start a room or join one already playing.</p>';
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> YOUR PEOPLE. ONE SHARED SCREEN.</span><h2>One room.<br><em>Everyone in sync.</em></h2><p>Bring your people together around the videos you love.</p>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
@@ -318,7 +318,7 @@ function setupAppScreens() {
   const watchTabs = document.createElement("nav");
   watchTabs.className = "watch-content-tabs";
   watchTabs.setAttribute("aria-label", "Watch content");
-  watchTabs.innerHTML = '<button type="button" class="active" aria-selected="true" data-watch-content="live">Live chat</button><button type="button" aria-selected="false" data-watch-content="queue">Queue <span id="watchQueueTabCount"></span></button>';
+  watchTabs.innerHTML = '<button type="button" class="active" aria-selected="true" data-watch-content="live">Room chat</button><button type="button" aria-selected="false" data-watch-content="queue">Queue <span id="watchQueueTabCount"></span></button>';
   const liveChatPanel = document.createElement("section");
   liveChatPanel.className = "watch-live-panel";
   liveChatPanel.id = "watchLiveChatPanel";
@@ -373,7 +373,7 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
   bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
 
@@ -506,6 +506,12 @@ function updateRoomPageAvailability() {
   const watchSession = $("#watchSession");
   if (roomsGate) roomsGate.hidden = joined;
   if (watchSession) watchSession.hidden = !joined;
+  const watchHeading = $("#watchView .view-heading h1");
+  const watchDescription = $("#watchView .view-heading p");
+  if (watchHeading) watchHeading.textContent = joined ? "Watch" : "Rooms";
+  if (watchDescription) watchDescription.textContent = joined
+    ? "Your shared screen, room chat and queue — together in one place."
+    : "Discover a public watch party or return to a room you have joined.";
   const membersContent = document.getElementById("membersPageContent");
   const membersEmpty = document.getElementById("membersPageEmpty");
   if (membersContent) membersContent.classList.toggle("hidden", !joined);
