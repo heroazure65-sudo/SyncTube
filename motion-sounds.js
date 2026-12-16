@@ -95,17 +95,7 @@
           '<p class="sound-local-note">No audio files are downloaded. Sound is created on-device and only plays after an interaction.</p>' +
         '</div>' +
       '</div>' +
-      '<details class="sound-resource-details"><summary>UI component and sound inspiration libraries</summary>' +
-        '<div class="sound-resource-links">' +
-          '<a href="https://21st.dev/" target="_blank" rel="noopener noreferrer">21st.dev ↗</a>' +
-          '<a href="https://ui.aceternity.com/" target="_blank" rel="noopener noreferrer">Aceternity UI ↗</a>' +
-          '<a href="https://magicui.design/" target="_blank" rel="noopener noreferrer">Magic UI ↗</a>' +
-          '<a href="https://reactbits.dev/" target="_blank" rel="noopener noreferrer">React Bits ↗</a>' +
-          '<a href="https://uisfx.com/" target="_blank" rel="noopener noreferrer">UI SFX ↗</a>' +
-          '<a href="https://usefoley.dev/" target="_blank" rel="noopener noreferrer">Foley ↗</a>' +
-          '<a href="https://soundcn.xyz/" target="_blank" rel="noopener noreferrer">soundcn ↗</a>' +
-        '</div>' +
-      '</details>';
+      '';
     const profileCard = profile.querySelector(".profile-card");
     if (profileCard) profileCard.after(card);
     else profile.append(card);
