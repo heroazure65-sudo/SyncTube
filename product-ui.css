@@ -811,6 +811,11 @@ html[data-theme="light"] input::placeholder,
 html[data-theme="light"] textarea::placeholder{color:#858895}
 html[data-theme="light"] .chat-form,
 html[data-theme="light"] .dm-form{background:#fff;border-color:var(--line-strong)}
+html[data-theme="light"] .chat-messages{color:var(--text);scrollbar-color:#c5c7d0 transparent}
+html[data-theme="light"] .room-access-form select,
+html[data-theme="light"] .player-setting-select{
+  background:#fff;color:var(--text);border-color:var(--line-strong);
+}
 html[data-theme="light"] .chat-form button,
 html[data-theme="light"] .dm-form button,
 html[data-theme="light"] .btn-primary,
