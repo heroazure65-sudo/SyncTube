@@ -948,3 +948,24 @@ html[data-theme="light"] .appearance-setting-row select{
   .appearance-setting-row{align-items:flex-start}
   .appearance-setting-row select{min-width:100px}
 }
+
+
+/* Local help is searchable without an AI service, account data, or network call. */
+.sync-guide-card{display:grid;gap:12px;margin-top:18px}
+.sync-guide-card .section-head{margin:0}
+.guide-search{
+  display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;
+  border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--muted);
+}
+.guide-search>span{font-size:18px}
+.guide-search input{
+  width:100%;min-width:0;min-height:40px;padding:0;border:0;outline:0;
+  background:transparent;color:var(--text);font-size:12px;
+}
+.guide-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(185,164,255,.10)}
+.sync-guide-results{display:grid;gap:0}
+.guide-result{padding:12px 0;border-bottom:1px solid var(--line)}
+.guide-result h3{margin:0 0 4px;font-size:12px;font-weight:680;letter-spacing:-.01em}
+.guide-result p,.guide-empty{margin:0;color:var(--muted);font-size:11px;line-height:1.6}
+.guide-note{margin:0;color:var(--subtle);font-size:10px;line-height:1.5}
+html[data-theme="light"] .guide-search{background:#fff;border-color:var(--line-strong)}
