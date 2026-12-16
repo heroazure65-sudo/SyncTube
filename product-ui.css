@@ -863,3 +863,336 @@ html[data-theme="light"] .appearance-setting-row select{
 
 /* Playback preferences stay with the player; app preferences stay in Profile. */
 body.player-fullscreen-active #playerPlaybackSettingsBtn{display:none!important}
+
+
+/* SyncTube product refresh — December 2026.
+   Visual-only layer: existing feature IDs, permissions and data flows remain in place. */
+:root {
+  --bg:#0d0f15; --surface:#141720; --surface-2:#1b1f2a; --surface-3:#252a37;
+  --text:#f4f3f8; --muted:#a7a9b7; --subtle:#777c8d;
+  --line:rgba(235,237,248,.085); --line-strong:rgba(235,237,248,.16);
+  --accent:#b9a4f3; --accent-bright:#d2c4ff; --accent-ink:#211b30;
+  --success:#82d5b1; --danger:#ef8998;
+  --radius-sm:8px; --radius-md:12px; --radius-lg:16px; --radius-xl:21px;
+}
+html,body { background:var(--bg); color:var(--text); }
+body { font-size:14px; line-height:1.5; letter-spacing:-.012em; }
+button,input,select,textarea { font:inherit; }
+button { -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+:focus-visible { outline:2px solid var(--accent-bright); outline-offset:3px; }
+.btn { min-height:44px; border-radius:10px; font-weight:650; }
+.btn-primary { background:var(--accent); border-color:var(--accent); color:#211a30; }
+.btn-primary:hover { background:#cbbaff; border-color:#cbbaff; color:#211a30; }
+.btn-outline { border-color:var(--line-strong); color:var(--text); }
+.btn-outline:hover { background:rgba(255,255,255,.045); border-color:rgba(255,255,255,.28); }
+.btn-quiet { background:var(--surface-2); color:var(--text); }
+.text-button { color:var(--accent-bright); }
+
+/* Quieter navigation, more focus on the active workspace. */
+.sidebar { background:#10131b; border-right:1px solid var(--line); }
+.sidebar .brand { margin-bottom:38px; }
+.nav-item { min-height:45px; border-radius:9px; color:#a5a8b6; font-weight:560; }
+.nav-item.selected,.nav-item[aria-current="page"] { background:rgba(185,164,243,.12); color:#f4f0ff; }
+.nav-item.selected .nav-icon,.nav-item[aria-current="page"] .nav-icon { color:var(--accent-bright); }
+.side-action { min-height:56px; border:1px solid var(--line); border-radius:11px; background:#181c26; }
+.side-action:hover { border-color:var(--line-strong); background:#202432; }
+.side-action-icon { background:rgba(185,164,243,.14); color:var(--accent-bright); }
+.topbar { background:rgba(13,15,21,.92); border-color:var(--line); backdrop-filter:blur(18px); }
+.search-bar,.room-chip { background:var(--surface); border-color:var(--line-strong); border-radius:10px; }
+.search-bar button { background:var(--accent); color:#211a30; }
+.workspace { width:min(1380px,100%); padding:32px clamp(22px,3.7vw,52px) 76px; }
+.app-view { min-width:0; }
+.view-heading { margin-bottom:26px; }
+.view-heading h1 { font-size:clamp(25px,2.4vw,32px); font-weight:720; letter-spacing:-.055em; }
+.view-heading p { max-width:650px; color:var(--muted); }
+
+/* Home hero: the existing Sakura scene stays in the composition, not on top of it. */
+#homeView { max-width:1160px; }
+.home-welcome {
+  min-height:345px; padding:34px clamp(24px,3.2vw,42px);
+  border:1px solid rgba(213,203,255,.12); border-radius:22px;
+  background:linear-gradient(120deg,#171a25 0%,#151824 60%,#191724 100%);
+}
+.home-welcome::before {
+  background:radial-gradient(ellipse at 82% 48%,rgba(143,119,210,.17),transparent 42%),
+    linear-gradient(115deg,rgba(255,255,255,.025),transparent 62%);
+}
+.home-welcome-copy h2 {
+  max-width:540px; margin:15px 0 13px; font-size:clamp(39px,5vw,58px);
+  line-height:.99; letter-spacing:-.067em;
+}
+.home-welcome-copy h2 em { color:var(--accent-bright); }
+.home-welcome-copy p { max-width:390px; color:#c0c1cb; font-size:14px; }
+.home-kicker { color:#d1c5f2; }
+.home-actions { gap:11px; }
+.home-actions .btn { min-height:47px; border-radius:10px; }
+.home-actions .btn-primary { min-width:150px; }
+.home-welcome .sakura-stage { min-width:0; min-height:270px; border-radius:18px; opacity:.94; }
+.home-current-room {
+  margin-top:18px; padding:19px 21px; border:1px solid var(--line);
+  border-radius:15px; background:var(--surface);
+}
+.home-current-room.is-active {
+  border-color:rgba(130,213,177,.28);
+  background:linear-gradient(100deg,rgba(130,213,177,.07),var(--surface) 55%);
+}
+.home-current-room h2 { font-size:16px; }
+.home-current-room p { max-width:650px; color:var(--muted); }
+
+/* Room discovery and room list */
+#watchView { max-width:1120px; }
+.watch-rooms-heading { margin-bottom:22px; }
+.watch-rooms-heading h2 { margin:0 0 7px; font-size:clamp(27px,3vw,34px); font-weight:720; letter-spacing:-.06em; }
+.watch-rooms-heading p { max-width:620px; color:var(--muted); font-size:13px; }
+.rooms-toolbar { gap:12px; }
+.rooms-search { min-height:49px; border:1px solid var(--line-strong); border-radius:11px; background:var(--surface); }
+.rooms-search input { min-height:46px; }
+.rooms-search:focus-within { border-color:rgba(185,164,243,.78); box-shadow:0 0 0 3px rgba(185,164,243,.12); }
+.rooms-create-button { min-height:49px; border-radius:10px; }
+.rooms-switcher { gap:25px; border-color:var(--line); }
+.rooms-switcher button { min-height:48px; font-size:12px; }
+.rooms-switcher button.active { border-bottom-color:var(--accent-bright); color:var(--text); }
+.room-directory-list { gap:0; }
+.room-directory-card {
+  padding:17px 5px; border-top:1px solid var(--line); border-radius:0;
+  transition:background .16s ease,padding .16s ease;
+}
+.room-directory-card:hover { padding-right:11px; padding-left:11px; background:rgba(255,255,255,.025); }
+.room-directory-card h3 { font-size:14px; }
+.room-directory-card p { color:var(--muted); }
+.room-directory-card .btn { min-height:41px; border-radius:9px; }
+.directory-empty { padding:22px 5px; border-color:var(--line); color:var(--muted); }
+
+/* Watch screen: player first, then two simple room tools — chat and queue. */
+.watch-session { grid-template-columns:minmax(0,1.45fr) minmax(310px,.82fr); gap:22px; }
+#playerCard { min-width:0; }
+.player-card-head { margin-bottom:13px; }
+.player-card-title strong { font-size:16px; font-weight:700; }
+.player-frame { overflow:hidden; border:1px solid rgba(255,255,255,.08); border-radius:15px; background:#050608; }
+.now-playing { padding:14px 2px 13px; }
+.now-playing h3 { font-size:15px; font-weight:680; }
+.now-playing p { color:var(--muted); }
+.player-tool-btn { width:37px; height:37px; border:1px solid var(--line-strong); border-radius:10px; background:var(--surface); }
+.player-tool-btn:hover { background:var(--surface-2); }
+.watch-content-tabs { min-height:47px; gap:24px; border-color:var(--line); }
+.watch-content-tabs button { min-height:47px; color:var(--muted); font-size:12px; font-weight:650; }
+.watch-content-tabs button.active { border-bottom-color:var(--accent-bright); color:var(--text); }
+.watch-live-panel .chat-box {
+  min-height:370px; padding:15px; border:1px solid var(--line);
+  border-radius:15px; background:var(--surface);
+}
+.chat-head { min-height:28px; }
+.chat-head strong { font-size:13px; }
+.chat-head span { color:var(--subtle); }
+.chat-messages { min-height:200px; }
+.chat-message { line-height:1.55; }
+.chat-message strong { color:var(--accent-bright); }
+.chat-form,.dm-form { min-height:46px; border:1px solid var(--line-strong); border-radius:10px; background:var(--surface-2); }
+.chat-form input,.dm-form input { min-height:44px; border:0; background:transparent; }
+.chat-form button,.dm-form button { min-width:38px; border-radius:9px; background:var(--accent); color:#211a30; }
+.room-card { padding:19px; border:1px solid var(--line); border-radius:15px; background:var(--surface); }
+.room-card-head h2 { font-size:17px; }
+.room-status { border-radius:7px; }
+.room-metrics { padding:14px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.room-metrics strong { font-size:19px; }
+.room-metrics span { color:var(--muted); }
+.room-access-card { margin-top:15px; padding:15px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); }
+
+/* People, private messages, profile and owner administration. */
+#membersView,#chatView,#profileView,#adminView { max-width:1120px; }
+#membersPageContent { display:grid; gap:16px; }
+.members-card { border-color:var(--line); background:var(--surface); }
+.members-card h2 { margin-bottom:13px; font-size:16px; }
+.room-people { gap:9px; }
+.person-pill { min-height:37px; padding:7px 11px; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); }
+.dm-layout { min-height:min(690px,calc(100svh - 190px)); border:1px solid var(--line); border-radius:15px; background:var(--surface); }
+.dm-contact-pane { background:#11141c; border-color:var(--line); }
+.dm-pane-heading h2 { font-size:15px; }
+.dm-contact-list { gap:4px; }
+.dm-thread { background:var(--surface); }
+.dm-thread-head { border-color:var(--line); }
+.dm-messages { background:var(--surface); }
+.social-profile-card,.owner-card { border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.social-profile-top { border-color:var(--line); }
+.social-account-avatar { border:1px solid rgba(213,203,255,.2); }
+.profile-name-editor,.profile-setting-row { border-color:var(--line); }
+.profile-setting-row { min-height:72px; }
+.profile-setting-row strong { font-size:13px; }
+.profile-setting-row small { max-width:520px; line-height:1.5; }
+.profile-setting-row select,.profile-name-form input {
+  min-height:42px; border:1px solid var(--line-strong); border-radius:9px;
+  background:var(--surface-2); color:var(--text);
+}
+.admin-console-intro { padding:0; border:0; background:transparent; }
+.admin-console-intro h2 { margin:7px 0; font-size:24px; letter-spacing:-.05em; }
+.owner-card { margin-top:16px; }
+.owner-card h3 { font-size:15px; }
+
+/* Login, approval, dialogs and settings use one surface language. */
+.gate-screen {
+  background:radial-gradient(ellipse at 14% 12%,rgba(132,111,191,.14),transparent 36%),
+    radial-gradient(ellipse at 90% 85%,rgba(90,110,151,.10),transparent 40%),var(--bg);
+}
+.gate-card { border:1px solid var(--line); border-radius:20px; background:rgba(20,23,32,.96); box-shadow:0 26px 80px rgba(0,0,0,.25); }
+.gate-card h1 { letter-spacing:-.065em; }
+.auth-intro .brand { margin-bottom:46px; }
+.auth-intro h1 { font-size:clamp(37px,4.5vw,55px); line-height:1.02; }
+.auth-intro h1 span { color:var(--accent-bright); }
+.gate-copy { color:var(--muted); line-height:1.65; }
+.auth-tabs { border-color:var(--line); }
+.auth-tab { color:var(--muted); }
+.auth-tab.active { color:var(--text); border-bottom-color:var(--accent-bright); }
+.field-wrap { color:var(--text); }
+.field-wrap input,.field-wrap select,.field-wrap textarea {
+  min-height:47px; border:1px solid var(--line-strong); border-radius:10px;
+  background:#10131b; color:var(--text);
+}
+.google-auth-btn { min-height:47px; border:1px solid var(--line-strong); border-radius:10px; background:transparent; color:var(--text); }
+.approval-status { border-color:var(--line); border-radius:10px; }
+.modal-card,.settings-sheet { border:1px solid var(--line); border-radius:17px; background:var(--surface); }
+.toast { border:1px solid var(--line-strong); border-radius:10px; }
+
+/* Mobile-first layouts, safe-area padding, touch targets and landscape behaviour. */
+@media(max-width:900px) {
+  .workspace { padding:26px 22px 62px; }
+  .watch-session { grid-template-columns:minmax(0,1fr) 285px; gap:16px; }
+}
+@media(max-width:760px) {
+  body[data-gate="app"] { padding-bottom:calc(78px + env(safe-area-inset-bottom)); }
+  .sidebar,.topbar { display:none; }
+  .social-mobile-header { min-height:60px; padding:0 17px; background:rgba(13,15,21,.94); border-bottom:1px solid var(--line); }
+  .workspace { padding:17px 16px calc(30px + env(safe-area-inset-bottom)); }
+  .view-heading { margin-bottom:19px; }
+  .view-heading h1 { font-size:25px; }
+  .home-welcome {
+    grid-template-columns:minmax(0,1.1fr) minmax(105px,.72fr);
+    grid-template-areas:"copy art" "actions actions";
+    min-height:0; padding:23px 18px 19px; border-radius:18px; column-gap:2px; row-gap:17px;
+  }
+  .home-welcome-copy { max-width:none; }
+  .home-welcome-copy h2 { margin:12px 0 9px; font-size:clamp(30px,8vw,38px); line-height:1.02; }
+  .home-welcome-copy p { max-width:245px; font-size:11px; line-height:1.55; }
+  .home-kicker { font-size:8px; letter-spacing:.1em; }
+  .home-welcome .sakura-stage { min-height:170px; max-height:210px; }
+  .home-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .home-actions .btn { min-height:44px; padding:0 10px; font-size:11px; }
+  .home-actions .btn-primary { min-width:0; }
+  .home-current-room { align-items:flex-start; flex-direction:column; gap:12px; margin-top:15px; padding:15px; }
+  .home-current-room-actions { width:100%; gap:10px; }
+  .home-current-room-actions .btn { min-width:0; }
+  .watch-rooms-heading { margin-bottom:17px; }
+  .watch-rooms-heading h2 { font-size:26px; }
+  .rooms-toolbar { align-items:stretch; gap:8px; margin-bottom:17px; }
+  .rooms-search { min-height:45px; }
+  .rooms-create-button { min-height:45px; padding:0 13px; font-size:11px; }
+  .rooms-switcher { min-height:44px; margin-bottom:15px; }
+  .rooms-switcher button { min-height:44px; }
+  .room-directory-card { gap:9px; padding:14px 2px; }
+  .room-directory-card h3 { font-size:13px; }
+  .room-directory-card p { font-size:10px; }
+  .room-directory-card .btn { min-width:82px; min-height:39px; padding:0 10px; }
+  .watch-session { display:flex; flex-direction:column; gap:12px; }
+  #playerCard { order:1; width:100%; }
+  .watch-content-tabs { order:2; width:100%; min-height:45px; }
+  .watch-content-tabs button { min-height:45px; }
+  .watch-live-panel,.watch-queue-panel { order:3; width:100%; }
+  .watch-live-panel .chat-box { min-height:300px; padding:13px; }
+  .chat-messages { height:210px; min-height:150px; }
+  .room-card { order:4; width:100%; padding:15px; }
+  .player-card-head { align-items:center; gap:7px; }
+  .player-card-title strong { font-size:13px; }
+  .player-head-actions { gap:4px; }
+  .player-sync-badge,.state-badge { padding:5px 7px; font-size:8px; }
+  .player-tool-btn { width:34px; height:34px; }
+  .player-frame { border-radius:12px; }
+  .now-playing { padding:11px 1px; }
+  .now-playing h3 { font-size:13px; }
+  .room-card-head h2 { font-size:15px; }
+  .room-access-form { align-items:stretch; flex-direction:column; }
+  .room-access-form .btn { width:100%; }
+  .dm-layout { display:flex; flex-direction:column; min-height:0; }
+  .dm-contact-pane { padding:12px; border-right:0; border-bottom:1px solid var(--line); }
+  .dm-contact-list { display:grid; grid-template-columns:1fr; max-height:220px; overflow:auto; }
+  .dm-thread { min-height:390px; }
+  .dm-messages { min-height:190px; padding:14px; }
+  .social-profile-card,.owner-card { padding:16px; }
+  .social-profile-top { gap:12px; padding-bottom:15px; }
+  .social-account-avatar { width:62px; height:62px; }
+  .profile-setting-row { min-height:72px; gap:12px; }
+  .social-bottom-nav {
+    position:fixed; z-index:60; inset:auto 0 0; display:grid;
+    grid-template-columns:repeat(5,minmax(0,1fr)); min-height:72px;
+    padding:6px 8px calc(7px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line); background:rgba(16,18,26,.96);
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  }
+  .social-bottom-nav .bottom-nav-item {
+    min-height:53px; gap:4px; border:0; border-radius:10px;
+    background:transparent; color:#858a9a;
+  }
+  .social-bottom-nav .bottom-nav-item.active { color:var(--accent-bright); }
+  .social-bottom-nav .bottom-nav-item.active small { color:var(--text); }
+  .social-bottom-nav .bottom-nav-item>span svg { width:21px; height:21px; }
+  .social-bottom-nav .bottom-nav-item small { font-size:10px; font-weight:600; }
+  .social-bottom-nav .bottom-nav-create {
+    width:46px; height:46px; border:0; border-radius:14px;
+    background:var(--accent); color:#211a30; font-size:25px;
+    box-shadow:0 6px 18px rgba(185,164,243,.18);
+  }
+  .modal-backdrop { align-items:end; padding:0; }
+  .modal-card { width:100%; max-height:90dvh; border-radius:19px 19px 0 0; }
+  .settings-backdrop { padding:0; }
+  .settings-sheet { width:100%; max-height:90dvh; border-radius:19px 19px 0 0; }
+  .toast { bottom:calc(80px + env(safe-area-inset-bottom)); }
+}
+@media(max-width:390px) {
+  .workspace { padding-right:13px; padding-left:13px; }
+  .home-welcome { grid-template-columns:minmax(0,1fr) 98px; padding:20px 14px 16px; }
+  .home-welcome-copy h2 { font-size:29px; }
+  .home-welcome .sakura-stage { min-height:150px; }
+  .rooms-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .rooms-create-button { min-width:96px; padding:0 9px; }
+  .room-directory-card .btn { min-width:75px; padding:0 8px; }
+}
+@media(orientation:landscape) and (max-height:560px) {
+  body[data-gate="app"] { padding-bottom:0; }
+  .social-bottom-nav { display:none!important; }
+  .workspace { padding-top:14px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; }
+}
+
+/* Light mode receives equivalent surfaces and contrast. */
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .social-mobile-header,
+html[data-theme="light"] .dm-contact-pane { background:#fff; }
+html[data-theme="light"] .topbar { background:rgba(255,255,255,.92); }
+html[data-theme="light"] .home-welcome {
+  background:linear-gradient(120deg,#f4f0fb 0%,#f4f5fb 62%,#efedf8 100%);
+  border-color:rgba(87,65,135,.14);
+}
+html[data-theme="light"] .home-welcome-copy p { color:#5f6070; }
+html[data-theme="light"] .home-kicker { color:#5a3b9f; }
+html[data-theme="light"] .home-current-room,
+html[data-theme="light"] .room-card,
+html[data-theme="light"] .social-profile-card,
+html[data-theme="light"] .owner-card,
+html[data-theme="light"] .dm-layout,
+html[data-theme="light"] .watch-live-panel .chat-box { background:var(--surface); }
+html[data-theme="light"] .home-current-room.is-active { background:#eef8f2; }
+html[data-theme="light"] .room-directory-card:hover { background:rgba(28,32,45,.035); }
+html[data-theme="light"] .dm-thread,
+html[data-theme="light"] .dm-messages { background:#fff; }
+html[data-theme="light"] .social-bottom-nav { background:rgba(255,255,255,.96); border-color:var(--line); }
+html[data-theme="light"] .social-bottom-nav .bottom-nav-item { color:#737687; }
+html[data-theme="light"] .social-bottom-nav .bottom-nav-item.active { color:var(--accent-bright); }
+html[data-theme="light"] .gate-card { background:rgba(255,255,255,.97); }
+html[data-theme="light"] .field-wrap input,
+html[data-theme="light"] .field-wrap select,
+html[data-theme="light"] .field-wrap textarea,
+html[data-theme="light"] .profile-name-form input,
+html[data-theme="light"] .profile-setting-row select { background:#fff; color:var(--text); }
+html[data-theme="light"] .google-auth-btn { color:var(--text); }
+html[data-theme="light"] .room-access-card,
+html[data-theme="light"] .person-pill { background:var(--surface-2); }
