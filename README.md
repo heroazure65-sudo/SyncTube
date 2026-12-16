@@ -66,15 +66,16 @@ The old room-code join path is retained during the transition so existing rooms 
 
 The approved product structure is:
 
-- **Home:** room discovery entry point and continue-watching context.
-- **New Rooms:** public room directory.
-- **Create:** central room-creation action.
-- **My Rooms:** rooms the account owns or has joined.
-- **Profile:** personal account and appearance settings.
+- **Home:** a focused entry point with room creation, discovery, and a current-room shortcut.
+- **Rooms:** public discovery and the member's own rooms/invitations. When a room is joined, this destination becomes the **Watch** workspace.
+- **Create:** the central room-creation action, available from the desktop rail and mobile bottom navigation.
+- **Messages:** private conversations between approved members.
+- **People:** room participants and live presence, available from the room context navigation.
+- **Profile:** account details, display name, appearance settings, and sign-out.
 - **Owner administration:** a separate owner-only workspace for approval requests and member administration.
 - **Appearance:** members can choose dark, light, or system-matched theme; the preference is stored locally on their device and does not write to Firebase.
 
-Inside a room, the destinations are **Watch**, **Queue**, **Chat**, and **People**. Keep these as distinct views rather than stacking every feature into one page. The interface is mobile-first, with a compact five-slot bottom navigation and a desktop navigation rail.
+Inside a joined room, **Watch** contains the shared player and two focused panels: **Room chat** and **Queue**. **People** remains a separate room-context destination. Keep these areas distinct rather than stacking every feature into one page. The interface is mobile-first, with a compact five-slot bottom navigation and a desktop navigation rail.
 
 Design direction: clean dark interface, restrained lavender accent, accessible contrast and controls, reduced-motion support, and no unnecessary duplicate actions. Preserve the existing SyncTube logo.
 
