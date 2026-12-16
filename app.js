@@ -74,7 +74,6 @@ function initials(value) {
   const name = (value || "S").trim();
   return name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
 }
-function escapeText(value) { return String(value ?? ""); }
 function boundedText(value, maxLength, fallback) { return String(value ?? "").trim().slice(0, maxLength) || fallback; }
 function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
