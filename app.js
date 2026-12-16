@@ -391,50 +391,6 @@ function setupAppScreens() {
   profile.append(accountCard);
   bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
 
-  const guideCard = document.createElement("section");
-  guideCard.className = "feature-card sync-guide-card";
-  guideCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">QUICK HELP</span><h2 id="syncGuideTitle">SyncTube Guide</h2><p>Search short answers about rooms, playback, chat and account access.</p></div></div><label class="guide-search" for="syncGuideSearch"><span aria-hidden="true">⌕</span><input id="syncGuideSearch" type="search" placeholder="Search the guide…" autocomplete="off"></label><div id="syncGuideResults" class="sync-guide-results" aria-live="polite"></div><p class="guide-note">This guide runs locally. Your questions are not sent to an AI service.</p>';
-  profile.append(guideCard);
-  const guideTopics = [
-    { title: "Find and join a public room", body: "Open Watch, choose Discover rooms, then select Join. Only approved SyncTube accounts can enter public rooms.", tags: "public discover join watch" },
-    { title: "Join a private room", body: "Private rooms do not appear in public discovery. The room owner must invite your approved account.", tags: "private invite invitation access" },
-    { title: "Create a room", body: "Use the + Create room action, choose a room name and select Public or Private before creating it.", tags: "create host public private" },
-    { title: "Share a YouTube video", body: "Join a room first. The host can paste a YouTube video or playlist link into the room queue. Members follow the shared playback.", tags: "youtube video playlist queue host" },
-    { title: "Understand Instagram support", body: "Supported public Instagram posts and Reels can be embedded. Instagram playback is embed-only; SyncTube cannot synchronise its play and pause controls.", tags: "instagram reel embed sync" },
-    { title: "Use room chat and private messages", body: "Room chat is visible to people in the current room. Messages is for private conversations with approved members. Do not share passwords or sensitive information.", tags: "chat dm messages private" },
-    { title: "Request account approval", body: "After your first Google sign-in, save a display name and press Request account approval. The owner must approve your account before you can join rooms.", tags: "approval account google sign in owner pending" },
-    { title: "Use landscape player mode", body: "Open Watch and tap the fullscreen control. Use the on-screen Exit, Chat and Settings controls. If orientation lock is unavailable, rotate your device manually.", tags: "fullscreen landscape rotate exit chat settings" },
-    { title: "Change appearance", body: "Open Profile and choose Dark, Light or System under Appearance. The preference is saved on this device and does not create a Firebase write.", tags: "theme dark light system appearance" },
-    { title: "Install SyncTube", body: "If Install app is not shown, open your browser menu and choose Install app or Add to Home screen when available.", tags: "install pwa home screen android" },
-    { title: "Fix playback that will not start", body: "Check your connection, confirm the video can play when opened on YouTube, then tap Start synced playback if your browser blocks autoplay. Some videos restrict embedding.", tags: "playback buffering autoplay error youtube" },
-    { title: "Know what the host controls", body: "The room host controls shared play, pause, seeking and queue changes. Speed, volume and other local playback preferences affect only your device.", tags: "host playback speed volume settings" }
-  ];
-  const guideSearch = $("#syncGuideSearch"), guideResults = $("#syncGuideResults");
-  const renderGuideResults = () => {
-    if (!guideSearch || !guideResults) return;
-    const query = guideSearch.value.trim().toLocaleLowerCase();
-    const matches = guideTopics.filter((topic) => !query || `${topic.title} ${topic.body} ${topic.tags}`.toLocaleLowerCase().includes(query));
-    guideResults.replaceChildren();
-    if (!matches.length) {
-      const empty = document.createElement("p");
-      empty.className = "guide-empty";
-      empty.textContent = "No guide topics match that search. Try a shorter keyword.";
-      guideResults.append(empty);
-      return;
-    }
-    matches.forEach((topic) => {
-      const item = document.createElement("article");
-      item.className = "guide-result";
-      const title = document.createElement("h3");
-      title.textContent = topic.title;
-      const body = document.createElement("p");
-      body.textContent = topic.body;
-      item.append(title, body);
-      guideResults.append(item);
-    });
-  };
-  guideSearch?.addEventListener("input", renderGuideResults);
-  renderGuideResults();
   if (ownerPanel) admin.append(ownerPanel);
 
   const moreCard = document.createElement("section");
