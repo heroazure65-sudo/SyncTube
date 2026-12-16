@@ -1459,7 +1459,7 @@ function refreshCurrentPlaylistPosition() {
     if (data.title) {
       currentVideoMeta = { videoId: currentVideoId, title: data.title, channel: data.author || "YouTube playlist" };
       $("#playingTitle").textContent = data.title;
-      $("#playingChannel").textContent = `${data.author || "YouTube"} · Episode ${currentPlaylistIndex + 1}`;
+      $("#playingChannel").textContent = `${data.author || "YouTube"} · Video ${currentPlaylistIndex + 1}`;
     }
     renderPlaylistQueue();
   } catch { /* playlist metadata may not be ready yet */ }
@@ -1479,7 +1479,7 @@ function renderPlaylistQueue() {
     $("#queueCount").textContent = hasActivePlaylist() ? "Loading" : "0 items";
     return;
   }
-  $("#queueCount").textContent = `${ids.length} episodes`;
+  $("#queueCount").textContent = `${ids.length} videos`;
   const tabCount = $("#watchQueueTabCount");
   if (tabCount) tabCount.textContent = ids.length ? `· ${ids.length}` : "";
   ids.slice(0, 100).forEach((id, index) => {
@@ -1487,20 +1487,20 @@ function renderPlaylistQueue() {
     item.disabled = !roomIsHost();
     const thumb = document.createElement("img"); thumb.className = "queue-thumb"; thumb.loading = "lazy"; thumb.alt = ""; thumb.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`;
     const text = document.createElement("span"); text.className = "queue-item-copy";
-    const title = document.createElement("strong"); title.textContent = `Episode ${String(index + 1).padStart(2, "0")}`;
-    const sub = document.createElement("small"); sub.textContent = index === currentPlaylistIndex ? "Now playing" : (roomIsHost() ? "Play this episode" : "Host controls episode selection");
+    const title = document.createElement("strong"); title.textContent = `Video ${String(index + 1).padStart(2, "0")}`;
+    const sub = document.createElement("small"); sub.textContent = index === currentPlaylistIndex ? "Now playing" : (roomIsHost() ? "Play this video" : "Host controls video selection");
     text.append(title, sub);
     const play = document.createElement("span"); play.className = "queue-play"; play.textContent = index === currentPlaylistIndex ? "●" : "▶";
     item.append(thumb, text, play);
     item.addEventListener("click", () => {
-      if (!roomIsHost()) return toast("Only the room host can change the shared episode");
+      if (!roomIsHost()) return toast("Only the room host can change the shared video");
       if (!ytPlayer) return;
       ytPlayer.playVideoAt(index); currentPlaylistIndex = index;
     });
     list.append(item);
   });
   if (ids.length > 100) {
-    const note = document.createElement("p"); note.className = "queue-note"; note.textContent = "Showing the first 100 episodes. Use YouTube's player controls to navigate the full playlist."; list.append(note);
+    const note = document.createElement("p"); note.className = "queue-note"; note.textContent = "Showing the first 100 videos. Use YouTube's player controls to navigate the full playlist."; list.append(note);
   }
 }
 function onPlayerStateChange(event) {
@@ -1631,7 +1631,7 @@ function setSharedPlaylist(playlist) {
   const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: Date.now(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
-    updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading episodes from YouTube" });
+    updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading playlist items from YouTube" });
     if (playerReady && ytPlayer) ytPlayer.loadPlaylist({ listType: "playlist", list: id, index: 0 });
     window.setTimeout(renderPlaylistQueue, 1200);
     toast("Playlist shared with the room");
@@ -1741,7 +1741,7 @@ function applyRemotePlayback(playback) {
     const changed = currentSignature !== nextSignature || currentPlaylistIndex !== index;
     if (changed) {
       currentPlaylistId = nativePlaylistId; currentQueueIds = nextQueue; currentPlaylistIndex = index; currentVideoId = safeVideoId(playback.videoId || "");
-      updateNowPlaying({ videoId: currentVideoId, title: playback.videoTitle || "YouTube playlist", channel: playback.channelTitle || `Episode ${index + 1}` });
+      updateNowPlaying({ videoId: currentVideoId, title: playback.videoTitle || "YouTube playlist", channel: playback.channelTitle || `Video ${index + 1}` });
       const list = nativePlaylistId ? nativePlaylistId : remoteQueueIds;
       ytPlayer.loadPlaylist({ listType: "playlist", list, index, startSeconds: expected });
       if (playback.state !== "playing") window.setTimeout(() => { if (activeRoomCode && safePlayerState() === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo(); }, 900);
@@ -2452,8 +2452,8 @@ function openPlayerSettings() {
   settingsReturnFocus = document.activeElement;
   if (document.body.classList.contains("player-fullscreen-active")) revealFullscreenControls();
   $("#settingsHostHint").textContent = roomIsHost()
-    ? "You control shared play, pause, episode selection and seeking. Speed and volume remain personal settings."
-    : "The room host controls shared play, pause, episode selection and seeking. Speed and volume remain personal settings.";
+    ? "You control shared play, pause, video selection and seeking. Speed and volume remain personal settings."
+    : "The room host controls shared play, pause, video selection and seeking. Speed and volume remain personal settings.";
   syncPlayerSettingsControls();
   $("#playerSettingsSheet").classList.remove("hidden");
   document.body.classList.add("sheet-open");
