@@ -830,6 +830,9 @@ html[data-theme="light"]{
   --surface:#ffffff;
   --surface-2:#f0f1f6;
   --surface-3:#e7e9f0;
+  --surface-raised:#f0f1f6;
+  --surface-soft:#e7e9f0;
+  --accent-strong:#5a3b9f;
   --text:#20212a;
   --muted:#626574;
   --subtle:#7d8090;
