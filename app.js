@@ -506,7 +506,9 @@ function navigateAppView(view) {
     button.classList.toggle("active", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   });
-  try { sessionStorage.setItem("synctube-active-view", next); } catch {}
+  if (activeMember()) {
+    try { sessionStorage.setItem("synctube-active-view", next); } catch {}
+  }
   if (next === "watch" && activeRoomCode) {
     if (!ytPlayer) loadYouTubeApi();
     else resizeYouTubePlayer();
