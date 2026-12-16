@@ -1,4 +1,4 @@
-const CACHE_NAME = "synctube-shell-v26";
+const CACHE_NAME = "synctube-shell-v27";
 const APP_FILES = [
   "./",
   "./index.html",
