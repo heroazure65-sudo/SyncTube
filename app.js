@@ -387,8 +387,9 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
+  bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
   if (ownerPanel) admin.append(ownerPanel);
 
   const moreCard = document.createElement("section");
@@ -401,7 +402,7 @@ function setupAppScreens() {
   more.append(moreCard);
 
   workspace.replaceChildren(home, watchView, chat, members, profile, admin);
-  applyTheme("dark");
+  applyTheme();
   const setRoomsTab = (tab) => {
     const showMine = tab === "mine";
     publicRoomsCard.hidden = showMine;
@@ -554,12 +555,29 @@ function updateHomeCurrentRoom() {
   if (watch) watch.textContent = joined ? "Open Watch" : "Find a room";
   if (chat) chat.textContent = joined ? "Open live chat" : "Browse rooms";
 }
-function applyTheme() {
-  document.documentElement.dataset.theme = "dark";
-  try { localStorage.removeItem("synctube-theme"); } catch {}
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = "#111113";
+const THEME_PREFERENCE_KEY = "synctube-theme";
+function getThemePreference() {
+  try {
+    const saved = localStorage.getItem(THEME_PREFERENCE_KEY);
+    return ["dark", "light", "system"].includes(saved) ? saved : "dark";
+  } catch { return "dark"; }
 }
+function applyTheme(preference = getThemePreference()) {
+  const selected = ["dark", "light", "system"].includes(preference) ? preference : "dark";
+  const systemPrefersLight = Boolean(window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+  const theme = selected === "system" ? (systemPrefersLight ? "light" : "dark") : selected;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.themePreference = selected;
+  try { localStorage.setItem(THEME_PREFERENCE_KEY, selected); } catch {}
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = theme === "light" ? "#f5f6fa" : "#101116";
+  const selector = $("#themePreferenceSelect");
+  if (selector && selector.value !== selected) selector.value = selected;
+}
+const themePreferenceMedia = window.matchMedia?.("(prefers-color-scheme: light)");
+themePreferenceMedia?.addEventListener?.("change", () => {
+  if (getThemePreference() === "system") applyTheme("system");
+});
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
   setupAppScreens();
