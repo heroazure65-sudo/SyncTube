@@ -282,17 +282,11 @@ function setupAppScreens() {
       primaryNav.append(button);
     }
   }
-  const more = makeAppView("more", "All features", "Find chat, queue, members, profile and settings here.");
-
   const homeHero = document.createElement("section");
   homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "home-welcome-copy";
   homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WATCH TOGETHER</span><h2>Pick something.<br><em>Watch together.</em></h2><p>Start a room or join one already playing.</p>';
-  const homeScene = document.createElement("div");
-  homeScene.className = "home-scene";
-  homeScene.setAttribute("aria-hidden", "true");
-  homeScene.innerHTML = '<div class="home-scene-halo"></div><div class="scene-screen scene-screen-back"><div class="scene-screen-top"><span>SYNC TUBE</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div></div><div class="scene-screen scene-screen-front"><div class="scene-screen-top"><span>WATCH PARTY</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div><div class="scene-screen-content"><div class="scene-screen-art"><i class="scene-screen-moon"></i></div><div class="scene-screen-play">▶</div><div class="scene-screen-footer"><div><strong>NOW PLAYING</strong><small>Same moment. Together.</small></div><span class="scene-people"><i>Y</i><i>S</i><i>+</i></span></div></div></div><span class="scene-sync-line"></span>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
@@ -385,15 +379,6 @@ function setupAppScreens() {
   bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
 
   if (ownerPanel) admin.append(ownerPanel);
-
-  const moreCard = document.createElement("section");
-  moreCard.className = "feature-card more-links";
-  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore rooms</strong><small>Find public watch parties</small><b>↗</b></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Your rooms and invitations</small><b>↗</b></button><button type="button" data-open-view="watch"><span>▶</span><strong>Watch</strong><small>Open the shared screen</small><b>↗</b></button><button type="button" data-open-view="library"><span>♫</span><strong>Library & queue</strong><small>Videos and playlist controls</small><b>↗</b></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Talk with your watch party</small><b>↗</b></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>People and online presence</small><b>↗</b></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile</strong><small>Account and sign-in</small><b>↗</b></button>';
-  const adminMoreLink = document.createElement("button");
-  adminMoreLink.type = "button"; adminMoreLink.id = "adminMoreLink"; adminMoreLink.dataset.openView = "admin";
-  adminMoreLink.innerHTML = '<span>⚙</span><strong>Owner console</strong><small>Approvals and administration</small>';
-  moreCard.append(adminMoreLink);
-  more.append(moreCard);
 
   workspace.replaceChildren(home, watchView, chat, members, profile, admin);
   applyTheme();
@@ -791,12 +776,6 @@ if (auth) onAuthStateChanged(auth, async (user) => {
 
 async function openApp() {
   showGate("app");
-  const homeSceneRoot = document.querySelector("#homeView .home-scene");
-  if (homeSceneRoot && homeSceneRoot.dataset.webglRequested !== "true") {
-    homeSceneRoot.dataset.webglRequested = "true";
-    import("./home-scene.js").then(({ mountHomeScene }) => mountHomeScene(homeSceneRoot))
-      .catch((error) => console.info("[SyncTube] The CSS scene remains active:", error.message));
-  }
   const name = userName();
   $("#sidebarName").textContent = name;
   if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
@@ -817,10 +796,6 @@ async function openApp() {
     node.classList.toggle("has-photo", Boolean(avatarUrl));
   });
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
-  const adminNav = $("#adminNavButton");
-  const adminMoreLink = $("#adminMoreLink");
-  if (adminNav) adminNav.hidden = !isOwner;
-  if (adminMoreLink) adminMoreLink.hidden = !isOwner;
   if (isOwner) listenOwnerMembers();
   listenRoomDirectoryAndMembers();
   updateHostControls();
@@ -2859,7 +2834,7 @@ bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await han
 
 // Keep approval requests visible without adding a separate notification service.
 function updateOwnerApprovalBadge(count) {
-  for (const button of [$("#adminNavButton"), $("#adminMoreLink")]) {
+  for (const button of [$("#profileOwnerConsoleBtn")]) {
     if (!button) continue;
     let badge = button.querySelector(".owner-approval-count");
     if (count > 0) {
