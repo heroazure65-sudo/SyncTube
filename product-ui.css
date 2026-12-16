@@ -948,3 +948,6 @@ html[data-theme="light"] .appearance-setting-row select{
   .appearance-setting-row{align-items:flex-start}
   .appearance-setting-row select{min-width:100px}
 }
+
+/* Playback preferences stay with the player; app preferences stay in Profile. */
+body.player-fullscreen-active #playerPlaybackSettingsBtn{display:none!important}
