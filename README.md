@@ -73,7 +73,6 @@ The approved product structure is:
 - **Profile:** personal account and appearance settings.
 - **Owner administration:** a separate owner-only workspace for approval requests and member administration.
 - **Appearance:** members can choose dark, light, or system-matched theme; the preference is stored locally on their device and does not write to Firebase.
-- **Quick help:** a searchable, offline guide explains the existing room, media, account, chat, and playback flows without sending queries to an AI service.
 
 Inside a room, the destinations are **Watch**, **Queue**, **Chat**, and **People**. Keep these as distinct views rather than stacking every feature into one page. The interface is mobile-first, with a compact five-slot bottom navigation and a desktop navigation rail.
 
