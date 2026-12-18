@@ -976,3 +976,60 @@ body[data-gate="pending"] #pendingGate {
 /* Small attribution for the AI assistance used during development. */
 .ai-credit{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:#8c89a1;font-size:9px;letter-spacing:.01em}.ai-credit strong{color:#c8c2df;font-weight:700}.ai-credit-mark{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid rgba(174,149,255,.28);border-radius:50%;color:#b8a4ff;font-size:12px;line-height:1}
 @media(max-width:760px){.content-footer{flex-wrap:wrap;align-items:center}.ai-credit{margin-top:3px}}
+
+
+/* SyncTube red + blue palette — color-only override; layout and behavior unchanged. */
+:root {
+  --bg:#0c1422;
+  --panel:#121e30;
+  --panel2:#192941;
+  --line:rgba(174,196,225,.16);
+  --muted:#9aabc2;
+  --text:#edf4ff;
+  --purple:#3b82f6;
+  --purple2:#2563eb;
+  --cyan:#60a5fa;
+  --green:#60a5fa;
+  --accent:#3b82f6;
+}
+body,html { background-color:var(--bg); color:var(--text); }
+.sidebar,.topbar,.room-card,.owner-card,.queue-panel,.player-card,.modal-card {
+  background-color:var(--panel)!important;
+  border-color:var(--line)!important;
+}
+.field-wrap input,.search-bar,.room-access-form input,.room-access-form select,
+.chat-form,.room-code-row,.auth-tabs,.category-chip,.room-chip {
+  background-color:var(--panel2)!important;
+  border-color:var(--line)!important;
+  color:var(--text)!important;
+}
+.brand-word span,.nav-icon,.nav-arrow,.search-icon,.welcome-row h1 span,
+.video-kebab,.chat-message strong,.room-code-row strong { color:#60a5fa!important; }
+.btn-primary,.bottom-nav-create,#hostPlaybackControls #hostPlayPauseBtn,
+.host-playback-controls .plyr-play-toggle {
+  background:#2563eb!important;
+  border-color:#2563eb!important;
+  color:#fff!important;
+}
+.btn-primary:hover,.bottom-nav-create:hover { background:#1d4ed8!important; }
+.auth-tab.active,.nav-item.selected,.category-chip.active {
+  background-color:rgba(37,99,235,.16)!important;
+  border-color:rgba(59,130,246,.48)!important;
+  color:#dbeafe!important;
+}
+.side-action-icon,.avatar,.top-avatar,.channel-avatar {
+  background:#244b7b!important;
+  color:#eff6ff!important;
+}
+.state-badge,.room-status.active,.live-nav,.form-message.error {
+  color:#f87171!important;
+}
+.live-dot,.room-chip-dot { background:#ef4444!important; }
+.owner-approval-count { background:#7f1d1d!important; color:#fee2e2!important; }
+.pending-icon,.shield-icon,.owner-tag { color:#60a5fa!important; }
+.host-notice { background:rgba(37,99,235,.12)!important; border-color:rgba(59,130,246,.3)!important; color:#bfdbfe!important; }
+.search-bar button,.chat-form button,.icon-btn:hover {
+  background:#1d4ed8!important;
+  border-color:#3b82f6!important;
+  color:#fff!important;
+}
