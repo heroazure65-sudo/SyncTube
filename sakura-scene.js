@@ -13,7 +13,7 @@
   const saveData = Boolean(connection && connection.saveData);
   const memory = Number(navigator.deviceMemory || 4);
   const cores = Number(navigator.hardwareConcurrency || 4);
-  const treeLod = saveData || memory <= 2 || cores <= 4 ? 2 : mobile ? 1 : 0;
+  const treeLod = mobile || saveData || memory <= 2 || cores <= 4 ? 2 : 0;
   const VERSION = "0.186.1";
   const CDN = "https://cdn.jsdelivr.net/npm/three@" + VERSION;
   const ASSET = "https://tevy.dev";
