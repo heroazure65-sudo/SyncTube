@@ -191,3 +191,75 @@ html[data-theme="light"] #homeView .home-welcome-copy h2,
 html[data-theme="light"] #homeView .home-welcome-copy p,
 html[data-theme="light"] #homeView .home-current-room h2,
 html[data-theme="light"] #homeView .home-current-room p{color:#fff}
+
+
+/* Spring daylight pass: reduce the harsh contrast and keep the tree legible. */
+#sakuraBackdrop .sakura-canvas{
+  filter:saturate(.78) brightness(1.12) contrast(.94);
+}
+#sakuraBackdrop[data-state="ready"]{
+  background-image:linear-gradient(180deg,rgba(250,246,247,.035),rgba(242,235,238,.08));
+}
+#sakuraBackdrop::before{
+  background:
+    linear-gradient(90deg,rgba(37,42,51,.21) 0%,rgba(37,42,51,.07) 44%,rgba(37,42,51,.02) 100%),
+    linear-gradient(180deg,rgba(35,40,49,.06) 0%,transparent 38%,rgba(38,43,50,.20) 100%),
+    radial-gradient(ellipse at 69% 32%,transparent 28%,rgba(44,46,54,.10) 100%);
+}
+#sakuraBackdrop::after{
+  opacity:.18;
+  background:radial-gradient(ellipse at 68% 12%,rgba(255,243,235,.25),transparent 48%);
+}
+.sidebar{
+  background:rgba(37,42,53,.80)!important;
+  border-color:rgba(255,255,255,.15)!important;
+}
+.topbar,.social-mobile-header{
+  background:rgba(42,46,58,.76)!important;
+  border-color:rgba(255,255,255,.15)!important;
+}
+.feature-card,.home-current-room,.room-card,.social-profile-card,.owner-card,.dm-layout,.watch-live-panel .chat-box{
+  background:rgba(39,43,54,.70)!important;
+  border-color:rgba(255,239,243,.19)!important;
+  box-shadow:0 14px 38px rgba(35,34,43,.12),inset 0 1px rgba(255,255,255,.055);
+  backdrop-filter:blur(12px) saturate(1.03);
+  -webkit-backdrop-filter:blur(12px) saturate(1.03);
+}
+.rooms-search,.search-bar,.room-chip,.bulk-queue-builder,.playlist-import-card{
+  background:rgba(39,44,55,.76)!important;
+  border-color:rgba(255,239,243,.17)!important;
+}
+.social-bottom-nav{
+  background:rgba(36,41,53,.91)!important;
+  border-color:rgba(255,255,255,.17)!important;
+}
+#homeView .home-current-room{
+  background:transparent!important;
+  box-shadow:none!important;
+}
+@media(max-width:760px){
+  #sakuraBackdrop .sakura-canvas{
+    filter:saturate(.76) brightness(1.16) contrast(.92);
+  }
+  #sakuraBackdrop::before{
+    background:
+      linear-gradient(90deg,rgba(37,42,51,.22) 0%,rgba(37,42,51,.09) 64%,rgba(37,42,51,.08) 100%),
+      linear-gradient(180deg,rgba(35,40,49,.07),transparent 35%,rgba(38,43,50,.20));
+  }
+  .sidebar{background:rgba(37,42,53,.86)!important}
+  .topbar,.social-mobile-header{background:rgba(42,46,58,.82)!important}
+}
+html[data-theme="light"] .feature-card,
+html[data-theme="light"] .home-current-room,
+html[data-theme="light"] .room-card,
+html[data-theme="light"] .social-profile-card,
+html[data-theme="light"] .owner-card,
+html[data-theme="light"] .dm-layout,
+html[data-theme="light"] .watch-live-panel .chat-box{
+  background:rgba(255,255,255,.72)!important;
+  border-color:rgba(85,77,91,.16)!important;
+  box-shadow:0 12px 36px rgba(51,47,58,.08);
+}
+html[data-theme="light"] .sidebar{background:rgba(255,255,255,.84)!important}
+html[data-theme="light"] .topbar,html[data-theme="light"] .social-mobile-header{background:rgba(255,255,255,.76)!important}
+html[data-theme="light"] .social-bottom-nav{background:rgba(255,255,255,.90)!important}
