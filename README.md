@@ -179,3 +179,18 @@ Before producing a replacement APK, verify that the Gradle source builds reprodu
 ## Cost policy
 
 Keep the project free-first. Do not add paid SMS, paid hosting, paid APIs, or automatic billing fallbacks without explicit approval. Firebase and YouTube free tiers still have quotas and usage limits; free does not mean unlimited.
+
+
+## Sakura garden visual assets
+
+The preview branch uses a full-viewport Three.js garden scene. The 3D models and HDR sky are loaded from pinned v1 asset URLs rather than copied into this repository. Their publisher lists each asset as **CC0 1.0**; links are retained here for provenance and licence review.
+
+- Cherry Blossom Tree: https://tevy.dev/models/cherry-blossom-tree — 25,042-triangle desktop LOD, with 6,780- and 1,920-triangle lower-detail versions; includes wind vertex data.
+- Dusk HDR sky: https://tevy.dev/skies/dusk
+- Snow-Viewing Stone Lantern: https://tevy.dev/models/snow-viewing-stone-lantern
+- Mossy Granite Rocks: https://tevy.dev/models/mossy-rocks
+- Moss Tufts: https://tevy.dev/models/moss-tufts
+- Granite Stepping Stone 3: https://tevy.dev/models/granite-stepping-stone-3
+- Runtime: Three.js 0.186.1, GLTFLoader, KTX2Loader, MeshoptDecoder and UltraHDRLoader.
+
+The scene selects a lower tree LOD on constrained devices, caps animation to 30 FPS on mobile, pauses while the page is hidden and respects reduced-motion preferences. If WebGL or model loading fails, the page retains a lightweight static tree-preview background. Model files are fetched from Tevy and Three.js plus its texture transcoder are fetched from jsDelivr, so the 3D scene requires network access; core SyncTube features do not depend on it.
