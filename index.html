@@ -15,8 +15,14 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./product-ui.css">
   <link rel="stylesheet" href="./sakura-scene.css">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://tevy.dev" crossorigin>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}
+  </script>
 </head>
 <body data-gate="auth">
+  <div id="sakuraBackdrop" class="sakura-backdrop" aria-hidden="true" data-state="loading"><canvas id="sakuraCanvas" class="sakura-canvas"></canvas></div>
   
 
   <section id="authGate" class="gate-screen">
@@ -109,14 +115,6 @@
           <div class="welcome-row playlist-welcome">
             <div><h1>Watch videos together, <span>in sync.</span></h1><p>Create a room, add a YouTube video or playlist, and watch together with synchronized playback, live room chat and a shared queue.</p></div>
           </div>
-          <section id="sakuraStage" class="sakura-stage" aria-label="An animated three-dimensional cherry blossom tree">
-            <canvas id="sakuraCanvas" class="sakura-canvas" aria-hidden="true"></canvas>
-            <div class="sakura-copy">
-              <div class="sakura-kicker">A little more together</div>
-              <h2>Meet beneath<br>the blossoms.</h2>
-              <p>A quiet corner of SyncTube, made for shared moments.</p>
-            </div>
-          </section>
           <section class="playlist-intro" aria-labelledby="playlistImportTitle">
             <div class="import-copy"><h2 id="playlistImportTitle">Add a playlist</h2><p>The room host can load a YouTube playlist or build a queue from individual videos. Everyone in the room follows the same playback.</p></div>
             <button id="installAppBtn" class="btn btn-outline btn-small hidden" type="button">Install app</button>
@@ -318,6 +316,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./motion-sounds.js"></script>
-  <script defer src="./sakura-scene.js"></script>
+  <script type="module" src="./sakura-scene.js"></script>
 </body>
 </html>
