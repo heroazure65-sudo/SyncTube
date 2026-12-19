@@ -9,7 +9,7 @@
     linear-gradient(135deg,#141c2a 0%,#1e202c 46%,#111820 100%);
   background-position:center,center,right 8% bottom,center;
   background-size:cover,cover,min(78vw,1120px) auto,cover;
-  background-repeat:no-repeat;contain:paint;
+  background-repeat:no-repeat;background-blend-mode:normal,normal,screen,normal;contain:paint;
 }
 #sakuraBackdrop .sakura-canvas{
   position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;opacity:0;
