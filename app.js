@@ -74,7 +74,6 @@ function initials(value) {
   const name = (value || "S").trim();
   return name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
 }
-function escapeText(value) { return String(value ?? ""); }
 function boundedText(value, maxLength, fallback) { return String(value ?? "").trim().slice(0, maxLength) || fallback; }
 function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
@@ -206,30 +205,42 @@ function setupAppScreens() {
   if (!workspace || !discover || !watch || $("#homeView")) return;
   const socialHeader = document.createElement("header");
   socialHeader.className = "social-mobile-header";
-  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span>';
+  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open app settings" title="App settings">⚙</button>';
   workspace.before(socialHeader);
+  const desktopTopbarRight = document.querySelector(".topbar-right");
+  if (desktopTopbarRight && !$("#desktopSettingsBtn")) {
+    const desktopSettingsButton = document.createElement("button");
+    desktopSettingsButton.type = "button";
+    desktopSettingsButton.id = "desktopSettingsBtn";
+    desktopSettingsButton.className = "icon-btn";
+    desktopSettingsButton.textContent = "⚙";
+    desktopSettingsButton.setAttribute("aria-label", "Open app settings");
+    desktopSettingsButton.title = "App settings";
+    desktopTopbarRight.insertBefore(desktopSettingsButton, $("#topAvatar"));
+  }
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-import-card");
   const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
   const footer = discover.querySelector(".content-footer");
+  const sakuraStage = $("#sakuraStage");
   const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
   const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
-  const watchView = makeAppView("watch", "Watch", "Join a room to open its shared player.");
+  const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
   rooms.className = "watch-rooms-gate";
   const roomsHeading = document.createElement("div");
   roomsHeading.className = "watch-rooms-heading";
-  roomsHeading.innerHTML = '<span class="eyebrow">WATCH TOGETHER</span><h2>Find a room</h2><p>Join a public watch party or open a private invitation. Your player appears after you join.</p>';
+  roomsHeading.innerHTML = '<span class="eyebrow">ROOM DISCOVERY</span><h2>Find your next watch party</h2><p>Join a public room or open a private invitation. Your shared screen appears as soon as you join.</p>';
   rooms.append(roomsHeading);
   const watchSession = document.createElement("section");
   watchSession.id = "watchSession";
   watchSession.className = "watch-session";
   watchSession.hidden = true;
   const chat = makeAppView("chat", "Messages", "Private conversations with approved SyncTube members.");
-  const members = makeAppView("members", "Room members", "See who belongs to this room and who is online.");
+  const members = makeAppView("members", "People", "See who is in your room and who is here right now.");
   const profile = makeAppView("profile", "Profile", "Your account and room preferences.");
   const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
   const roomTabs = document.createElement("nav");
@@ -257,7 +268,7 @@ function setupAppScreens() {
     primaryNav.replaceChildren();
     const destinations = [
       ["home", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg>', "Home"],
-      ["watch", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg>', "Watch"],
+      ["watch", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h16M4 12h16M4 16.5h16"/></svg>', "Rooms"],
       ["chat", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg>', "Messages"],
       ["profile", '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>', "Profile"]
     ];
@@ -270,28 +281,15 @@ function setupAppScreens() {
       primaryNav.append(button);
     }
   }
-  if (primaryNav && !primaryNav.dataset.navigationBound) {
-    primaryNav.dataset.navigationBound = "true";
-    primaryNav.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-app-view]");
-      if (button && primaryNav.contains(button)) navigateAppView(button.dataset.appView);
-    });
-  }
-  const more = makeAppView("more", "All features", "Find chat, queue, members, profile and settings here.");
-
   const homeHero = document.createElement("section");
   homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "home-welcome-copy";
-  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WATCH TOGETHER</span><h2>Pick something.<br><em>Watch together.</em></h2><p>Start a room or join one already playing.</p>';
-  const homeScene = document.createElement("div");
-  homeScene.className = "home-scene";
-  homeScene.setAttribute("aria-hidden", "true");
-  homeScene.innerHTML = '<div class="home-scene-halo"></div><div class="scene-screen scene-screen-back"><div class="scene-screen-top"><span>SYNC TUBE</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div></div><div class="scene-screen scene-screen-front"><div class="scene-screen-top"><span>WATCH PARTY</span><span class="scene-window-dots"><i></i><i></i><i></i></span></div><div class="scene-screen-content"><div class="scene-screen-art"><i class="scene-screen-moon"></i></div><div class="scene-screen-play">▶</div><div class="scene-screen-footer"><div><strong>NOW PLAYING</strong><small>Same moment. Together.</small></div><span class="scene-people"><i>Y</i><i>S</i><i>+</i></span></div></div></div><span class="scene-sync-line"></span>';
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> YOUR PEOPLE. ONE SHARED SCREEN.</span><h2>One room.<br><em>Everyone in sync.</em></h2><p>Bring your people together around the videos you love.</p>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
-  homeHero.append(homeHeroCopy, homeScene, homeActions);
+  homeHero.append(homeHeroCopy, ...(sakuraStage ? [sakuraStage] : []), homeActions);
 
   const homeCurrentRoom = document.createElement("section");
   homeCurrentRoom.className = "home-current-room";
@@ -320,7 +318,7 @@ function setupAppScreens() {
   const watchTabs = document.createElement("nav");
   watchTabs.className = "watch-content-tabs";
   watchTabs.setAttribute("aria-label", "Watch content");
-  watchTabs.innerHTML = '<button type="button" class="active" aria-selected="true" data-watch-content="live">Live chat</button><button type="button" aria-selected="false" data-watch-content="queue">Queue <span id="watchQueueTabCount"></span></button>';
+  watchTabs.innerHTML = '<button type="button" class="active" aria-selected="true" data-watch-content="live">Room chat</button><button type="button" aria-selected="false" data-watch-content="queue">Queue <span id="watchQueueTabCount"></span></button>';
   const liveChatPanel = document.createElement("section");
   liveChatPanel.className = "watch-live-panel";
   liveChatPanel.id = "watchLiveChatPanel";
@@ -375,21 +373,14 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram profile</strong><small>Connect later to use an available profile picture and Stories. This is optional.</small></div><span class="social-coming-soon">Not connected</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
+  bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
+
   if (ownerPanel) admin.append(ownerPanel);
 
-  const moreCard = document.createElement("section");
-  moreCard.className = "feature-card more-links";
-  moreCard.innerHTML = '<button type="button" data-open-view="explore"><span>⌕</span><strong>Explore rooms</strong><small>Find public watch parties</small><b>↗</b></button><button type="button" data-open-view="rooms"><span>▣</span><strong>My rooms</strong><small>Your rooms and invitations</small><b>↗</b></button><button type="button" data-open-view="watch"><span>▶</span><strong>Watch</strong><small>Open the shared screen</small><b>↗</b></button><button type="button" data-open-view="library"><span>♫</span><strong>Library & queue</strong><small>Videos and playlist controls</small><b>↗</b></button><button type="button" data-open-view="chat"><span>☰</span><strong>Room chat</strong><small>Talk with your watch party</small><b>↗</b></button><button type="button" data-open-view="members"><span>♙</span><strong>Members</strong><small>People and online presence</small><b>↗</b></button><button type="button" data-open-view="profile"><span>●</span><strong>Profile</strong><small>Account and sign-in</small><b>↗</b></button>';
-  const adminMoreLink = document.createElement("button");
-  adminMoreLink.type = "button"; adminMoreLink.id = "adminMoreLink"; adminMoreLink.dataset.openView = "admin";
-  adminMoreLink.innerHTML = '<span>⚙</span><strong>Owner console</strong><small>Approvals and administration</small>';
-  moreCard.append(adminMoreLink);
-  more.append(moreCard);
-
   workspace.replaceChildren(home, watchView, chat, members, profile, admin);
-  applyTheme("dark");
+  applyTheme();
   const setRoomsTab = (tab) => {
     const showMine = tab === "mine";
     publicRoomsCard.hidden = showMine;
@@ -426,6 +417,9 @@ function setupAppScreens() {
   bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
+  bind("#playerPlaybackSettingsBtn", "click", openPlayerSettings);
+  bind("#globalSettingsBtn", "click", () => navigateAppView("profile"));
+  bind("#desktopSettingsBtn", "click", () => navigateAppView("profile"));
   bind("#editDisplayNameBtn", "click", () => {
     const form = $("#profileNameForm");
     $("#profileNameInput").value = userName();
@@ -497,7 +491,9 @@ function navigateAppView(view) {
     button.classList.toggle("active", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   });
-  try { sessionStorage.setItem("synctube-active-view", next); } catch {}
+  if (activeMember()) {
+    try { sessionStorage.setItem("synctube-active-view", next); } catch {}
+  }
   if (next === "watch" && activeRoomCode) {
     if (!ytPlayer) loadYouTubeApi();
     else resizeYouTubePlayer();
@@ -510,6 +506,12 @@ function updateRoomPageAvailability() {
   const watchSession = $("#watchSession");
   if (roomsGate) roomsGate.hidden = joined;
   if (watchSession) watchSession.hidden = !joined;
+  const watchHeading = $("#watchView .view-heading h1");
+  const watchDescription = $("#watchView .view-heading p");
+  if (watchHeading) watchHeading.textContent = joined ? "Watch" : "Rooms";
+  if (watchDescription) watchDescription.textContent = joined
+    ? "Your shared screen, room chat and queue — together in one place."
+    : "Discover a public watch party or return to a room you have joined.";
   const membersContent = document.getElementById("membersPageContent");
   const membersEmpty = document.getElementById("membersPageEmpty");
   if (membersContent) membersContent.classList.toggle("hidden", !joined);
@@ -540,12 +542,29 @@ function updateHomeCurrentRoom() {
   if (watch) watch.textContent = joined ? "Open Watch" : "Find a room";
   if (chat) chat.textContent = joined ? "Open live chat" : "Browse rooms";
 }
-function applyTheme() {
-  document.documentElement.dataset.theme = "dark";
-  try { localStorage.removeItem("synctube-theme"); } catch {}
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = "#111113";
+const THEME_PREFERENCE_KEY = "synctube-theme";
+function getThemePreference() {
+  try {
+    const saved = localStorage.getItem(THEME_PREFERENCE_KEY);
+    return ["dark", "light", "system"].includes(saved) ? saved : "dark";
+  } catch { return "dark"; }
 }
+function applyTheme(preference = getThemePreference()) {
+  const selected = ["dark", "light", "system"].includes(preference) ? preference : "dark";
+  const systemPrefersLight = Boolean(window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+  const theme = selected === "system" ? (systemPrefersLight ? "light" : "dark") : selected;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.themePreference = selected;
+  try { localStorage.setItem(THEME_PREFERENCE_KEY, selected); } catch {}
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = theme === "light" ? "#f5f6fa" : "#101116";
+  const selector = $("#themePreferenceSelect");
+  if (selector && selector.value !== selected) selector.value = selected;
+}
+const themePreferenceMedia = window.matchMedia?.("(prefers-color-scheme: light)");
+themePreferenceMedia?.addEventListener?.("change", () => {
+  if (getThemePreference() === "system") applyTheme("system");
+});
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
   setupAppScreens();
@@ -762,12 +781,6 @@ if (auth) onAuthStateChanged(auth, async (user) => {
 
 async function openApp() {
   showGate("app");
-  const homeSceneRoot = document.querySelector("#homeView .home-scene");
-  if (homeSceneRoot && homeSceneRoot.dataset.webglRequested !== "true") {
-    homeSceneRoot.dataset.webglRequested = "true";
-    import("./home-scene.js").then(({ mountHomeScene }) => mountHomeScene(homeSceneRoot))
-      .catch((error) => console.info("[SyncTube] The CSS scene remains active:", error.message));
-  }
   const name = userName();
   $("#sidebarName").textContent = name;
   if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
@@ -788,10 +801,6 @@ async function openApp() {
     node.classList.toggle("has-photo", Boolean(avatarUrl));
   });
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
-  const adminNav = $("#adminNavButton");
-  const adminMoreLink = $("#adminMoreLink");
-  if (adminNav) adminNav.hidden = !isOwner;
-  if (adminMoreLink) adminMoreLink.hidden = !isOwner;
   if (isOwner) listenOwnerMembers();
   listenRoomDirectoryAndMembers();
   updateHostControls();
@@ -799,6 +808,9 @@ async function openApp() {
   try { await restoreSavedRoom(); }
   finally { setRoomControlsBusy(false); }
   processIncomingShare();
+  let savedView = "home";
+  try { savedView = sessionStorage.getItem("synctube-active-view") || "home"; } catch {}
+  navigateAppView(savedView);
 }
 
 
@@ -1247,7 +1259,7 @@ function createPlayer() {
   // is currently hidden. The iframe API replaces #player during construction.
   ytPlayer = new window.YT.Player("player", {
     width: "100%", height: "100%", videoId: "",
-    playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
+    playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, enablejsapi: 1, origin: window.location.origin },
     events: {
       onReady: () => {
         playerReady = true;
@@ -1447,7 +1459,7 @@ function refreshCurrentPlaylistPosition() {
     if (data.title) {
       currentVideoMeta = { videoId: currentVideoId, title: data.title, channel: data.author || "YouTube playlist" };
       $("#playingTitle").textContent = data.title;
-      $("#playingChannel").textContent = `${data.author || "YouTube"} · Episode ${currentPlaylistIndex + 1}`;
+      $("#playingChannel").textContent = `${data.author || "YouTube"} · Video ${currentPlaylistIndex + 1}`;
     }
     renderPlaylistQueue();
   } catch { /* playlist metadata may not be ready yet */ }
@@ -1467,7 +1479,7 @@ function renderPlaylistQueue() {
     $("#queueCount").textContent = hasActivePlaylist() ? "Loading" : "0 items";
     return;
   }
-  $("#queueCount").textContent = `${ids.length} episodes`;
+  $("#queueCount").textContent = `${ids.length} videos`;
   const tabCount = $("#watchQueueTabCount");
   if (tabCount) tabCount.textContent = ids.length ? `· ${ids.length}` : "";
   ids.slice(0, 100).forEach((id, index) => {
@@ -1475,20 +1487,20 @@ function renderPlaylistQueue() {
     item.disabled = !roomIsHost();
     const thumb = document.createElement("img"); thumb.className = "queue-thumb"; thumb.loading = "lazy"; thumb.alt = ""; thumb.src = `https://i.ytimg.com/vi/${encodeURIComponent(id)}/mqdefault.jpg`;
     const text = document.createElement("span"); text.className = "queue-item-copy";
-    const title = document.createElement("strong"); title.textContent = `Episode ${String(index + 1).padStart(2, "0")}`;
-    const sub = document.createElement("small"); sub.textContent = index === currentPlaylistIndex ? "Now playing" : (roomIsHost() ? "Play this episode" : "Host controls episode selection");
+    const title = document.createElement("strong"); title.textContent = `Video ${String(index + 1).padStart(2, "0")}`;
+    const sub = document.createElement("small"); sub.textContent = index === currentPlaylistIndex ? "Now playing" : (roomIsHost() ? "Play this video" : "Host controls video selection");
     text.append(title, sub);
     const play = document.createElement("span"); play.className = "queue-play"; play.textContent = index === currentPlaylistIndex ? "●" : "▶";
     item.append(thumb, text, play);
     item.addEventListener("click", () => {
-      if (!roomIsHost()) return toast("Only the room host can change the shared episode");
+      if (!roomIsHost()) return toast("Only the room host can change the shared video");
       if (!ytPlayer) return;
       ytPlayer.playVideoAt(index); currentPlaylistIndex = index;
     });
     list.append(item);
   });
   if (ids.length > 100) {
-    const note = document.createElement("p"); note.className = "queue-note"; note.textContent = "Showing the first 100 episodes. Use YouTube's player controls to navigate the full playlist."; list.append(note);
+    const note = document.createElement("p"); note.className = "queue-note"; note.textContent = "Showing the first 100 videos. Use YouTube's player controls to navigate the full playlist."; list.append(note);
   }
 }
 function onPlayerStateChange(event) {
@@ -1619,7 +1631,7 @@ function setSharedPlaylist(playlist) {
   const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: Date.now(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
-    updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading episodes from YouTube" });
+    updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading playlist items from YouTube" });
     if (playerReady && ytPlayer) ytPlayer.loadPlaylist({ listType: "playlist", list: id, index: 0 });
     window.setTimeout(renderPlaylistQueue, 1200);
     toast("Playlist shared with the room");
@@ -1729,7 +1741,7 @@ function applyRemotePlayback(playback) {
     const changed = currentSignature !== nextSignature || currentPlaylistIndex !== index;
     if (changed) {
       currentPlaylistId = nativePlaylistId; currentQueueIds = nextQueue; currentPlaylistIndex = index; currentVideoId = safeVideoId(playback.videoId || "");
-      updateNowPlaying({ videoId: currentVideoId, title: playback.videoTitle || "YouTube playlist", channel: playback.channelTitle || `Episode ${index + 1}` });
+      updateNowPlaying({ videoId: currentVideoId, title: playback.videoTitle || "YouTube playlist", channel: playback.channelTitle || `Video ${index + 1}` });
       const list = nativePlaylistId ? nativePlaylistId : remoteQueueIds;
       ytPlayer.loadPlaylist({ listType: "playlist", list, index, startSeconds: expected });
       if (playback.state !== "playing") window.setTimeout(() => { if (activeRoomCode && safePlayerState() === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo(); }, 900);
@@ -2438,9 +2450,10 @@ bind("#mobileCreateRoomBtn", "click", () => openRoomModal("create"));
 
 function openPlayerSettings() {
   settingsReturnFocus = document.activeElement;
+  if (document.body.classList.contains("player-fullscreen-active")) revealFullscreenControls();
   $("#settingsHostHint").textContent = roomIsHost()
-    ? "You control shared play, pause, episode selection and seeking. Speed and volume remain personal settings."
-    : "The room host controls shared play, pause, episode selection and seeking. Speed and volume remain personal settings.";
+    ? "You control shared play, pause, video selection and seeking. Speed and volume remain personal settings."
+    : "The room host controls shared play, pause, video selection and seeking. Speed and volume remain personal settings.";
   syncPlayerSettingsControls();
   $("#playerSettingsSheet").classList.remove("hidden");
   document.body.classList.add("sheet-open");
@@ -2583,6 +2596,7 @@ bind("#playerCaptionSizeSelect", "change", (event) => {
 function closePlayerSettings() {
   $("#playerSettingsSheet").classList.add("hidden");
   if ($("#accountSheet").classList.contains("hidden")) document.body.classList.remove("sheet-open");
+  if (document.body.classList.contains("player-fullscreen-active")) revealFullscreenControls();
   settingsReturnFocus?.focus?.();
   settingsReturnFocus = null;
 }
@@ -2678,21 +2692,89 @@ bind("#shareCurrentVideoBtn", "click", async () => {
     }
   }
 });
-bind("#playerSettingsBtn", "click", openPlayerSettings);
+const playerSettingsSheet = $("#playerSettingsSheet");
+function moveSettingsSheetForFullscreen(inFullscreen) {
+  if (!playerSettingsSheet) return;
+  const destination = inFullscreen ? $("#playerCard") : document.body;
+  if (destination && playerSettingsSheet.parentElement !== destination) destination.append(playerSettingsSheet);
+}
 bind("#closePlayerSettingsBtn", "click", closePlayerSettings);
 bind("#playerSettingsSheet", "click", (event) => { if (event.target === $("#playerSettingsSheet")) closePlayerSettings(); });
 let fullscreenControlsTimer = null;
+let fullscreenChatPlaceholder = null;
+function setFullscreenChatOpen(open) {
+  const nextOpen = Boolean(open && activeRoomCode);
+  document.body.classList.toggle("player-chat-open", nextOpen);
+  $("#immersiveChatBtn")?.setAttribute("aria-pressed", String(nextOpen));
+  $("#immersiveChatBtn")?.setAttribute("aria-expanded", String(nextOpen));
+  if (nextOpen) revealFullscreenControls();
+  resizeYouTubePlayer();
+}
+function closeFullscreenChat() {
+  if (!document.body.classList.contains("player-chat-open")) return;
+  setFullscreenChatOpen(false);
+  revealFullscreenControls();
+}
+function ensureImmersiveTools() {
+  const card = $("#playerCard");
+  if (!card || $("#immersivePlayerTools")) return;
+  const dismissSurface = document.createElement("button");
+  dismissSurface.type = "button";
+  dismissSurface.id = "immersiveChatDismiss";
+  dismissSurface.className = "immersive-chat-dismiss";
+  dismissSurface.setAttribute("aria-label", "Close chat and return to the video");
+  const tools = document.createElement("div");
+  tools.id = "immersivePlayerTools";
+  tools.className = "immersive-player-tools";
+  tools.innerHTML = '<button type="button" id="immersiveExitBtn" aria-label="Exit landscape mode">↙ <span>Exit</span></button><button type="button" id="immersiveChatBtn" aria-pressed="false" aria-expanded="false">☰ <span>Chat</span></button><button type="button" id="immersiveSettingsBtn" aria-label="Open playback settings">⚙ <span>Settings</span></button>';
+  const chatPanel = document.createElement("aside");
+  chatPanel.id = "immersiveChatPanel";
+  chatPanel.className = "immersive-chat-panel";
+  chatPanel.setAttribute("aria-label", "Live room chat");
+  chatPanel.innerHTML = '<div class="immersive-chat-heading"><strong>Live chat</strong><span>Room</span></div>';
+  $("#playerFrame")?.append(dismissSurface);
+  card.append(tools, chatPanel);
+  dismissSurface.addEventListener("click", closeFullscreenChat);
+  $("#immersiveExitBtn")?.addEventListener("click", leaveCustomPlayerFullscreen);
+  $("#immersiveSettingsBtn")?.addEventListener("click", openPlayerSettings);
+  $("#immersiveChatBtn")?.addEventListener("click", () => {
+    const open = !document.body.classList.contains("player-chat-open");
+    setFullscreenChatOpen(open);
+  });
+}
+function mountFullscreenChat() {
+  const chatBox = $(".chat-box"), panel = $("#immersiveChatPanel");
+  const chatButton = $("#immersiveChatBtn");
+  if (chatButton) chatButton.disabled = !activeRoomCode;
+  if (!activeRoomCode || !chatBox || !panel || fullscreenChatPlaceholder) return;
+  fullscreenChatPlaceholder = document.createComment("SyncTube room chat position");
+  chatBox.parentNode?.insertBefore(fullscreenChatPlaceholder, chatBox);
+  panel.append(chatBox);
+}
+function restoreFullscreenChat() {
+  if (!fullscreenChatPlaceholder) return;
+  const chatBox = $(".chat-box");
+  if (chatBox) fullscreenChatPlaceholder.parentNode?.insertBefore(chatBox, fullscreenChatPlaceholder);
+  fullscreenChatPlaceholder.remove();
+  fullscreenChatPlaceholder = null;
+}
 function revealFullscreenControls() {
   document.body.classList.remove("player-controls-idle");
   if (fullscreenControlsTimer) window.clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = window.setTimeout(() => {
-    if (document.body.classList.contains("player-fullscreen-active") && window.matchMedia("(orientation: landscape)").matches) {
+    if (document.body.classList.contains("player-fullscreen-active")) {
       document.body.classList.add("player-controls-idle");
     }
   }, 2600);
 }
 function leaveCustomPlayerFullscreen() {
-  document.body.classList.remove("player-fullscreen-active", "player-controls-idle");
+  document.body.classList.remove("player-fullscreen-active", "player-controls-idle", "player-chat-open", "sheet-open");
+  $("#immersiveChatBtn")?.setAttribute("aria-pressed", "false");
+  $("#immersiveChatBtn")?.setAttribute("aria-expanded", "false");
+  if (playerSettingsSheet) playerSettingsSheet.classList.add("hidden");
+  settingsReturnFocus = null;
+  moveSettingsSheetForFullscreen(false);
+  restoreFullscreenChat();
   if (fullscreenControlsTimer) window.clearTimeout(fullscreenControlsTimer);
   fullscreenControlsTimer = null;
   try { screen.orientation?.unlock?.(); } catch { /* optional API */ }
@@ -2701,7 +2783,6 @@ function leaveCustomPlayerFullscreen() {
   }
   resizeYouTubePlayer();
 }
-bind("#playerSettingsBtnInline", "click", () => $("#playerSettingsBtn")?.click());
 bind("#playerFullscreenBtn", "click", async () => {
   const active = document.body.classList.contains("player-fullscreen-active");
   if (active) {
@@ -2718,7 +2799,11 @@ bind("#playerFullscreenBtn", "click", async () => {
   } catch (error) {
     console.info("Native fullscreen unavailable; using SyncTube immersive mode", error);
   }
+  ensureImmersiveTools();
+  mountFullscreenChat();
+  moveSettingsSheetForFullscreen(true);
   document.body.classList.add("player-fullscreen-active");
+  setFullscreenChatOpen(false);
   revealFullscreenControls();
   try {
     if (screen.orientation?.lock) await screen.orientation.lock("landscape");
@@ -2754,7 +2839,7 @@ bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await han
 
 // Keep approval requests visible without adding a separate notification service.
 function updateOwnerApprovalBadge(count) {
-  for (const button of [$("#adminNavButton"), $("#adminMoreLink")]) {
+  for (const button of [$("#profileOwnerConsoleBtn")]) {
     if (!button) continue;
     let badge = button.querySelector(".owner-approval-count");
     if (count > 0) {
@@ -2873,12 +2958,17 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeRoomModal(); closePlayerSettings(); closeVideoRatingSheet(); closeAccountSheet();
   }
-  const activeSheet = !$("#playerSettingsSheet").classList.contains("hidden") ? $("#playerSettingsSheet") : !$("#accountSheet").classList.contains("hidden") ? $("#accountSheet") : null;
+  const activeSheet = [
+    $("#roomModal"), $("#playerSettingsSheet"), $("#videoRatingSheet"), $("#accountSheet")
+  ].find((sheet) => sheet && !sheet.classList.contains("hidden"));
   if (event.key === "Tab" && activeSheet) {
-    const focusable = [...activeSheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((node) => node.offsetParent !== null);
-    if (!focusable.length) return;
+    const focusable = [...activeSheet.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((node) => node.offsetParent !== null);
+    if (!focusable.length) { event.preventDefault(); return; }
     const first = focusable[0], last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    if (!activeSheet.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 });

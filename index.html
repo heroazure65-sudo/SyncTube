@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./product-ui.css">
+  <link rel="stylesheet" href="./sakura-scene.css">
 </head>
 <body data-gate="auth">
   
@@ -73,7 +74,7 @@
       <div class="side-label">WORKSPACE</div>
       <nav class="side-nav app-primary-nav" aria-label="Main navigation">
         <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon">⌂</span> Home</button>
-        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▶</span> Watch</button>
+        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▤</span> Rooms</button>
         <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Messages</button>
         <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile</button>
       </nav>
@@ -108,6 +109,14 @@
           <div class="welcome-row playlist-welcome">
             <div><h1>Watch videos together, <span>in sync.</span></h1><p>Create a room, add a YouTube video or playlist, and watch together with synchronized playback, live room chat and a shared queue.</p></div>
           </div>
+          <section id="sakuraStage" class="sakura-stage" aria-label="An animated three-dimensional cherry blossom tree">
+            <canvas id="sakuraCanvas" class="sakura-canvas" aria-hidden="true"></canvas>
+            <div class="sakura-copy">
+              <div class="sakura-kicker">A little more together</div>
+              <h2>Meet beneath<br>the blossoms.</h2>
+              <p>A quiet corner of SyncTube, made for shared moments.</p>
+            </div>
+          </section>
           <section class="playlist-intro" aria-labelledby="playlistImportTitle">
             <div class="import-copy"><h2 id="playlistImportTitle">Add a playlist</h2><p>The room host can load a YouTube playlist or build a queue from individual videos. Everyone in the room follows the same playback.</p></div>
             <button id="installAppBtn" class="btn btn-outline btn-small hidden" type="button">Install app</button>
@@ -121,12 +130,12 @@
             </form>
           </details>
           <section id="queuePanel" class="queue-panel" aria-labelledby="queueTitle">
-            <div class="results-head"><div><h2 id="queueTitle">Episodes</h2><p>Continue the shared playlist. The room host chooses the next episode for everyone.</p></div><span id="queueCount" class="result-count">0 items</span></div>
+            <div class="results-head"><div><h2 id="queueTitle">Queue</h2><p>Videos added by the host appear here in playback order. Everyone in the room follows the same queue.</p></div><span id="queueCount" class="result-count">0 items</span></div>
             <div id="playlistItems" class="playlist-items" aria-live="polite">
               <div class="queue-empty"><span class="queue-empty-mark">♫</span><strong>No shared playlist yet</strong><p>Create or join a room. The host can load a playlist or add videos to the room.</p></div>
             </div>
           </section>
-          <footer class="content-footer"><span>Playback is provided by YouTube's official embedded player.</span><span>SyncTube does not host or re-stream video.</span><a class="ai-credit" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" title="Built with help from ChatGPT"><img class="ai-credit-logo" src="https://upload.wikimedia.org/wikipedia/commons/e/ef/ChatGPT-Logo.svg" alt="" width="20" height="20" loading="lazy"><span>Built with help from <strong>ChatGPT</strong></span></a></footer>
+          <footer class="content-footer"><span>Playback uses YouTube’s official embedded player.</span><span>SyncTube does not host or re-stream video.</span></footer>
         </section>
         <aside class="watch-column">
           <section class="player-card" id="playerCard">
@@ -135,7 +144,7 @@
               <div class="player-head-actions">
                 <span id="playerSyncBadge" class="player-sync-badge" data-sync-state="waiting">WAITING</span>
                 <span id="playerStateBadge" class="state-badge"><span></span> READY</span>
-                <button id="playerSettingsBtn" class="player-tool-btn" type="button" aria-label="Player settings" title="Player settings">⚙</button>
+                <button id="playerPlaybackSettingsBtn" class="player-tool-btn player-playback-settings-btn" type="button" aria-label="Playback settings" title="Playback settings">⚙</button>
                 <button id="playerFullscreenBtn" class="player-tool-btn" type="button" aria-label="Fullscreen player" title="Fullscreen">⛶</button>
               </div>
             </div>
@@ -152,7 +161,6 @@
                   <span class="plyr-time-current" id="currentTimeLabel">0:00</span>
                   <input id="playbackSeek" class="plyr__progress__input" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek shared video">
                   <span class="plyr-time-duration" id="durationTimeLabel">0:00</span>
-                  <button id="playerSettingsBtnInline" class="plyr__control" type="button" aria-label="Player settings" title="Player settings">⚙</button>
                 </div>
               </div>
             </div>
@@ -204,7 +212,7 @@
 
   <nav class="mobile-bottom-nav social-bottom-nav" aria-label="Main navigation">
     <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg></span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Watch"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.8v14.4L19 12 7 4.8Z"/></svg></span><small>Watch</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Rooms"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16M4 12h16M4 16.5h16"/></svg></span><small>Rooms</small></button>
     <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create room" title="Create room">＋</button>
     <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Messages"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg></span><small>Messages</small></button>
     <button class="bottom-nav-item social-profile-nav" type="button" data-app-view="profile" aria-label="Profile"><span class="nav-profile-avatar" id="bottomProfileAvatar">S</span><small>Profile</small></button>
@@ -310,5 +318,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./motion-sounds.js"></script>
+  <script defer src="./sakura-scene.js"></script>
 </body>
 </html>

@@ -813,14 +813,6 @@ body[data-gate="app"] .app-shell{display:block}
 .sound-range-value{width:34px;text-align:right;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
 .sound-select{width:100%;min-height:39px;padding:0 10px;border:1px solid var(--line-strong);border-radius:8px;background:#111114;color:var(--text);font-size:11px}
 .sound-preview-btn{justify-self:start;min-height:34px}
-.sound-resource-details{padding-top:12px;border-top:1px solid var(--line)}
-.sound-resource-details summary{color:var(--muted);font-size:10px;font-weight:650;cursor:pointer;list-style:none}
-.sound-resource-details summary::-webkit-details-marker{display:none}
-.sound-resource-details summary::before{content:"＋";display:inline-grid;place-items:center;width:18px;height:18px;margin-right:7px;border:1px solid var(--line);border-radius:5px;color:var(--accent);font-size:12px}
-.sound-resource-details[open] summary::before{content:"−"}
-.sound-resource-links{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
-.sound-resource-links a{padding:7px 9px;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:10px;text-decoration:none}
-.sound-resource-links a:hover{border-color:var(--line-strong);color:var(--text)}
 .sound-local-note{margin:0;color:var(--subtle);font-size:9px;line-height:1.5}
 @media(max-width:760px){
   .sound-control-grid{grid-template-columns:1fr}
