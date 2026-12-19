@@ -1,12 +1,93 @@
-/* SyncTube Sakura scene */
-.sakura-stage{position:relative;isolation:isolate;width:100%;height:clamp(245px,31vw,370px);margin:24px 0 30px;overflow:hidden;border-radius:22px;background:radial-gradient(ellipse at 70% 42%,rgba(180,103,139,.19),transparent 42%),radial-gradient(ellipse at 18% 90%,rgba(111,86,102,.12),transparent 45%),linear-gradient(112deg,#171519 0%,#1d171d 52%,#17171b 100%);border:1px solid rgba(255,255,255,.075)}
-.sakura-stage:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.25;background-image:radial-gradient(rgba(255,255,255,.17) .55px,transparent .55px);background-size:5px 5px;mask-image:linear-gradient(90deg,transparent 5%,#000 55%,transparent 100%)}
-.sakura-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:pan-y}
-.sakura-copy{position:absolute;z-index:2;left:clamp(20px,4vw,48px);top:50%;transform:translateY(-50%);width:min(34%,310px);pointer-events:none;text-shadow:0 2px 20px rgba(0,0,0,.5)}
-.sakura-kicker{display:flex;align-items:center;gap:9px;margin:0 0 12px;color:#e9b8c8;font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
-.sakura-kicker:before{content:"";width:20px;height:1px;background:#d99caf}
-.sakura-copy h2{margin:0;color:#f5edf0;font-size:clamp(24px,3vw,38px);line-height:1.06;letter-spacing:-.045em;font-weight:570}
-.sakura-copy p{margin:13px 0 0;color:rgba(244,231,237,.67);font-size:12px;line-height:1.65;max-width:250px}
-.sakura-stage.sakura-fallback .sakura-canvas{display:none}
-.sakura-stage.sakura-fallback:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 73% 50%,rgba(224,150,177,.22),transparent 38%)}
-@media(max-width:720px){.sakura-stage{height:250px;margin:18px 0 24px;border-radius:17px}.sakura-copy{left:18px;top:20px;transform:none;width:44%;max-width:180px}.sakura-kicker{font-size:8px;letter-spacing:.13em;margin-bottom:8px}.sakura-copy h2{font-size:23px}.sakura-copy p{font-size:10px;line-height:1.5;margin-top:8px}}
+/* SyncTube Sakura Garden — full-screen 3D background */
+#sakuraBackdrop.sakura-backdrop{
+  position:fixed;inset:0;z-index:0;display:block;overflow:hidden;pointer-events:none;isolation:isolate;
+  background:#111722 url("https://tevy.dev/models/cherry-blossom-tree/v1/preview.webp") right 8% bottom / min(78vw,1120px) auto no-repeat;
+  background-image:
+    radial-gradient(ellipse at 73% 33%,rgba(233,157,181,.15),transparent 38%),
+    linear-gradient(180deg,rgba(13,17,27,.05),rgba(8,11,18,.46)),
+    url("https://tevy.dev/models/cherry-blossom-tree/v1/preview.webp"),
+    linear-gradient(135deg,#141c2a 0%,#1e202c 46%,#111820 100%);
+  background-position:center,center,right 8% bottom,center;
+  background-size:cover,cover,min(78vw,1120px) auto,cover;
+  background-repeat:no-repeat;contain:paint;
+}
+#sakuraBackdrop .sakura-canvas{
+  position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;opacity:0;
+  transition:opacity .9s ease;touch-action:pan-y;
+}
+#sakuraBackdrop[data-state="ready"] .sakura-canvas{opacity:1}
+#sakuraBackdrop[data-state="ready"]{
+  background-image:linear-gradient(180deg,rgba(10,13,21,.02),rgba(7,10,16,.2));
+}
+#sakuraBackdrop::before{
+  content:"";position:absolute;z-index:2;inset:0;pointer-events:none;
+  background:
+    linear-gradient(90deg,rgba(8,11,18,.42) 0%,rgba(8,11,18,.18) 36%,rgba(8,11,18,.08) 72%,rgba(8,11,18,.22) 100%),
+    linear-gradient(180deg,rgba(7,10,17,.16) 0%,transparent 27%,rgba(8,11,16,.14) 62%,rgba(7,10,15,.52) 100%),
+    radial-gradient(ellipse at 70% 34%,transparent 22%,rgba(7,9,15,.25) 100%);
+}
+#sakuraBackdrop::after{
+  content:"";position:absolute;z-index:3;inset:0;pointer-events:none;opacity:.32;
+  background:radial-gradient(ellipse at 72% 7%,rgba(255,203,213,.12),transparent 40%);
+  mix-blend-mode:screen;
+}
+
+/* Keep the app legible while allowing the garden to remain visible everywhere. */
+body{background:transparent!important}
+body>#authGate,body>#pendingGate,body>#appShell{position:relative;z-index:1}
+body>#toast{z-index:1200}
+.gate-screen{background:transparent!important}
+.gate-card{
+  background:rgba(18,20,28,.82)!important;border-color:rgba(255,231,239,.13)!important;
+  box-shadow:0 26px 90px rgba(0,0,0,.30),inset 0 1px rgba(255,255,255,.035);
+  backdrop-filter:blur(22px) saturate(1.14);-webkit-backdrop-filter:blur(22px) saturate(1.14);
+}
+.pending-card{background:rgba(18,20,28,.86)!important}
+.app-shell,.main-area,.workspace{background:transparent!important}
+.sidebar{background:rgba(15,18,26,.88)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.topbar,.social-mobile-header{
+  background:rgba(13,16,24,.68)!important;backdrop-filter:blur(18px) saturate(1.16);
+  -webkit-backdrop-filter:blur(18px) saturate(1.16);
+}
+.home-welcome{
+  background:linear-gradient(110deg,rgba(13,16,24,.76),rgba(18,19,29,.36))!important;
+  border-color:rgba(255,231,239,.14)!important;
+  box-shadow:0 22px 70px rgba(0,0,0,.13),inset 0 1px rgba(255,255,255,.035);
+  backdrop-filter:blur(9px) saturate(1.12);-webkit-backdrop-filter:blur(9px) saturate(1.12);
+}
+.home-welcome::before{background:linear-gradient(90deg,rgba(10,13,21,.22),rgba(10,13,21,.02))!important}
+.feature-card,.home-current-room,.room-card,.social-profile-card,.owner-card,.dm-layout,.watch-live-panel .chat-box{
+  background:rgba(20,23,31,.78)!important;border-color:rgba(238,231,245,.12)!important;
+  backdrop-filter:blur(15px) saturate(1.08);-webkit-backdrop-filter:blur(15px) saturate(1.08);
+}
+.rooms-search,.search-bar,.room-chip,.bulk-queue-builder,.playlist-import-card{
+  background:rgba(18,21,29,.76)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.social-bottom-nav{background:rgba(14,17,25,.84)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+
+@media(max-width:760px){
+  #sakuraBackdrop{background-position:center,center,72% center,center;background-size:cover,cover,auto 88%,cover}
+  #sakuraBackdrop::before{
+    background:linear-gradient(90deg,rgba(8,11,18,.34),rgba(8,11,18,.12) 58%,rgba(8,11,18,.18)),
+      linear-gradient(180deg,rgba(7,10,17,.2),transparent 25%,rgba(8,11,16,.18) 62%,rgba(7,10,15,.58));
+  }
+  .sidebar{background:rgba(15,18,26,.94)!important}
+  .topbar,.social-mobile-header{background:rgba(13,16,24,.78)!important}
+  .home-welcome{background:linear-gradient(105deg,rgba(13,16,24,.82),rgba(18,19,29,.46))!important}
+}
+@media(prefers-reduced-motion:reduce){#sakuraBackdrop .sakura-canvas{transition:none}}
+@media(orientation:landscape) and (max-height:560px){
+  #sakuraBackdrop::before{background:linear-gradient(90deg,rgba(8,11,18,.48),rgba(8,11,18,.14) 70%),linear-gradient(180deg,rgba(7,10,17,.12),rgba(7,10,15,.35))}
+}
+html[data-theme="light"] #sakuraBackdrop::before{
+  background:linear-gradient(90deg,rgba(244,246,251,.42),rgba(244,246,251,.16) 40%,rgba(244,246,251,.08) 100%),
+    linear-gradient(180deg,rgba(244,246,251,.12),transparent 32%,rgba(244,246,251,.25));
+}
+html[data-theme="light"] .gate-card{background:rgba(255,255,255,.84)!important;border-color:rgba(75,77,98,.16)!important}
+html[data-theme="light"] .pending-card{background:rgba(255,255,255,.88)!important}
+html[data-theme="light"] .sidebar{background:rgba(250,250,253,.9)!important}
+html[data-theme="light"] .topbar,html[data-theme="light"] .social-mobile-header{background:rgba(250,250,253,.76)!important}
+html[data-theme="light"] .home-welcome{background:linear-gradient(110deg,rgba(250,250,253,.83),rgba(250,250,253,.6))!important}
+html[data-theme="light"] .feature-card,html[data-theme="light"] .home-current-room,html[data-theme="light"] .room-card,
+html[data-theme="light"] .social-profile-card,html[data-theme="light"] .owner-card,html[data-theme="light"] .dm-layout,
+html[data-theme="light"] .watch-live-panel .chat-box{background:rgba(250,250,253,.84)!important}
