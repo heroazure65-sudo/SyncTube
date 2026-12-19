@@ -63,39 +63,40 @@
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.AgXToneMapping;
-      renderer.toneMappingExposure = 1.02;
-      renderer.shadowMap.enabled = true;
+      renderer.toneMappingExposure = 0.92;
+      renderer.shadowMap.enabled = !mobile && memory >= 4;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.05 : 1.5));
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 0.82 : 1.35));
       renderer.setSize(innerWidth, innerHeight, false);
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x202538);
-      scene.fog = new THREE.Fog(0x222535, 28, 86);
+      scene.background = new THREE.Color(0xd7e3e9);
+      scene.fog = new THREE.Fog(0xd8e2e6, 34, 105);
       camera = new THREE.PerspectiveCamera(mobile ? 51 : 43, innerWidth / innerHeight, 0.1, 150);
-      camera.position.set(mobile ? 0.25 : 0.25, mobile ? 5.25 : 5.0, mobile ? 14.2 : 17.8);
-      camera.lookAt(mobile ? 0.45 : 0.8, mobile ? 5.45 : 5.15, -3.4);
+      camera.position.set(mobile ? 0.15 : 0.25, mobile ? 5.5 : 5.4, mobile ? 21.5 : 22.5);
+      camera.lookAt(mobile ? 0.3 : 0.6, mobile ? 4.7 : 4.8, -4.5);
 
-      scene.add(new THREE.HemisphereLight(0xd9d5ed, 0x29201f, 1.35));
-      const moon = new THREE.DirectionalLight(0xc8d5ff, 2.4);
+      scene.add(new THREE.HemisphereLight(0xfff4f2, 0x63745b, 2.05));
+      scene.add(new THREE.AmbientLight(0xffe9e0, 0.72));
+      const moon = new THREE.DirectionalLight(0xffedda, 2.15);
       moon.position.set(-7, 11, 8);
-      moon.castShadow = true;
-      moon.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
+      moon.castShadow = !mobile && memory >= 4;
+      moon.shadow.mapSize.set(768, 768);
       Object.assign(moon.shadow.camera, { left: -19, right: 19, top: 17, bottom: -11, near: 0.5, far: 48 });
       moon.shadow.bias = -0.00018;
       moon.shadow.normalBias = 0.025;
       scene.add(moon);
-      const roseRim = new THREE.DirectionalLight(0xffc6d8, 1.9);
+      const roseRim = new THREE.DirectionalLight(0xffdce4, 0.95);
       roseRim.position.set(8, 8, -8);
       scene.add(roseRim);
 
       const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(260, 260),
-        new THREE.MeshStandardMaterial({ color: 0x202a27, roughness: 0.98 })
+        new THREE.MeshStandardMaterial({ color: 0x657b5c, roughness: 0.98 })
       );
       ground.rotation.x = -Math.PI / 2;
       ground.position.set(0, -0.14, -18);
-      ground.receiveShadow = true;
+      ground.receiveShadow = !mobile && memory >= 4;
       scene.add(ground);
 
       const ktx2 = new ktx.KTX2Loader()
@@ -108,8 +109,8 @@
 
       const jobs = await Promise.all([
         model("cherry-blossom-tree", treeLod),
-        new hdr.UltraHDRLoader().loadAsync(ASSET + "/skies/altocumulus-sunset/v1/2k.jpg").catch(() => null),
-        Promise.allSettled([
+        new hdr.UltraHDRLoader().loadAsync(ASSET + "/skies/overcast/v1/2k.jpg").catch(() => null),
+        mobile ? Promise.resolve([]) : Promise.allSettled([
           model("snow-viewing-stone-lantern", 2),
           model("mossy-rocks", 2),
           model("moss-tufts", 2),
@@ -121,21 +122,22 @@
         sky.mapping = THREE.EquirectangularReflectionMapping;
         scene.background = sky;
         scene.environment = sky;
-        scene.environmentIntensity = 0.62;
+        scene.environmentIntensity = 0.82;
+        scene.backgroundIntensity = 0.86;
       }
 
       const bounds = new THREE.Box3().setFromObject(source);
       const size = bounds.getSize(new THREE.Vector3());
-      const scale = (mobile ? 13.8 : 12.8) / Math.max(size.y, 0.001);
+      const scale = (mobile ? 9.2 : 10.2) / Math.max(size.y, 0.001);
       const tree = source.clone(true);
       tree.scale.setScalar(scale);
       tree.position.y = -bounds.min.y * scale;
-      tree.traverse((part) => { if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; } });
+      tree.traverse((part) => { if (part.isMesh) { part.castShadow = !mobile && memory >= 4; part.receiveShadow = !mobile && memory >= 4; } });
       const clock = { value: 0 };
       patchWind(tree, clock);
       treeRig = new THREE.Group();
       treeRig.add(tree);
-      treeRig.position.set(mobile ? 0.95 : 2.6, 0, -3.6);
+      treeRig.position.set(mobile ? 2.25 : 2.8, 0, -5.2);
       scene.add(treeRig);
 
       if (!mobile && memory >= 4) {
@@ -204,7 +206,7 @@
         color: 0xf3b3c7, roughness: .68, side: THREE.DoubleSide,
         transparent: true, opacity: .92, depthWrite: false
       });
-      const petalCount = saveData ? 18 : mobile ? 34 : 64;
+      const petalCount = saveData ? 7 : mobile ? 12 : 42;
       petals = new THREE.InstancedMesh(petalGeometry, petalMaterial, petalCount);
       petals.frustumCulled = false;
       const dummy = new THREE.Object3D();
@@ -224,7 +226,7 @@
       petals.instanceMatrix.needsUpdate = true;
       scene.add(petals);
 
-      const fireflyCount = saveData ? 6 : mobile ? 9 : 18;
+      const fireflyCount = mobile ? 0 : saveData ? 4 : 12;
       const fireflyPositions = new Float32Array(fireflyCount * 3);
       const fireflyRand = (() => { let n=78123; return () => ((n=(n*1664525+1013904223)>>>0)/4294967296); })();
       for (let i=0;i<fireflyCount;i++) {
@@ -241,18 +243,18 @@
 
       function resize() {
         if (!renderer || !camera) return;
-        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.05 : 1.5));
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 0.82 : 1.35));
         renderer.setSize(innerWidth,innerHeight,false);
         camera.aspect=innerWidth/innerHeight;
         camera.fov=innerWidth<=760?51:innerHeight<620?46:43;
-        camera.position.set(innerWidth<=760?.25:.25,innerWidth<=760?5.25:5,innerWidth<=760?14.2:17.8);
-        camera.lookAt(innerWidth<=760?.45:.8,innerWidth<=760?5.45:5.15,-3.4);
+        camera.position.set(innerWidth<=760?.15:.25,innerWidth<=760?5.5:5.4,innerWidth<=760?21.5:22.5);
+        camera.lookAt(innerWidth<=760?.3:.6,innerWidth<=760?4.7:4.8,-4.5);
         camera.updateProjectionMatrix();
       }
       function render(now) {
         raf=0;
         if (!active || document.hidden || lost) return;
-        const interval=mobile?1000/30:1000/45;
+        const interval=mobile?1000/24:1000/40;
         if (now-previous<interval) { raf=requestAnimationFrame(render); return; }
         const dt=Math.min(.045,(now-(previous||now))/1000);
         previous=now;
@@ -265,7 +267,7 @@
           treeRig.rotation.z=Math.sin(elapsed*.36)*.003;
         }
         camera.position.x+=(pointerX*(mobile?.12:.28)-camera.position.x+(mobile?.2:.25))*.018;
-        camera.position.y+=(4.9+pointerY*.12-camera.position.y)*.012;
+        camera.position.y+=(5.4+pointerY*.08-camera.position.y)*.012;
         if (!motion.matches) {
           const d=new THREE.Object3D();
           for (let i=0;i<petalData.length;i++) {
