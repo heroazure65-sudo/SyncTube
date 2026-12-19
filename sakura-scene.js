@@ -63,21 +63,21 @@
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.AgXToneMapping;
-      renderer.toneMappingExposure = 0.86;
+      renderer.toneMappingExposure = 1.02;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.05 : 1.5));
       renderer.setSize(innerWidth, innerHeight, false);
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x18202e);
-      scene.fog = new THREE.Fog(0x1a202b, 24, 72);
+      scene.background = new THREE.Color(0x202538);
+      scene.fog = new THREE.Fog(0x222535, 28, 86);
       camera = new THREE.PerspectiveCamera(mobile ? 51 : 43, innerWidth / innerHeight, 0.1, 150);
-      camera.position.set(mobile ? 0.2 : 0.25, 4.8, mobile ? 18.5 : 17.5);
-      camera.lookAt(mobile ? 0.4 : 0.8, mobile ? 3.1 : 3.45, -2);
+      camera.position.set(mobile ? 0.25 : 0.25, mobile ? 5.25 : 5.0, mobile ? 14.2 : 17.8);
+      camera.lookAt(mobile ? 0.45 : 0.8, mobile ? 5.45 : 5.15, -3.4);
 
-      scene.add(new THREE.HemisphereLight(0xc1d0ef, 0x191719, 1.18));
-      const moon = new THREE.DirectionalLight(0xbacbf2, 2.0);
+      scene.add(new THREE.HemisphereLight(0xd9d5ed, 0x29201f, 1.35));
+      const moon = new THREE.DirectionalLight(0xc8d5ff, 2.4);
       moon.position.set(-7, 11, 8);
       moon.castShadow = true;
       moon.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
@@ -85,7 +85,7 @@
       moon.shadow.bias = -0.00018;
       moon.shadow.normalBias = 0.025;
       scene.add(moon);
-      const roseRim = new THREE.DirectionalLight(0xffc6d8, 1.5);
+      const roseRim = new THREE.DirectionalLight(0xffc6d8, 1.9);
       roseRim.position.set(8, 8, -8);
       scene.add(roseRim);
 
@@ -108,7 +108,7 @@
 
       const jobs = await Promise.all([
         model("cherry-blossom-tree", treeLod),
-        new hdr.UltraHDRLoader().loadAsync(ASSET + "/skies/dusk/v1/2k.jpg").catch(() => null),
+        new hdr.UltraHDRLoader().loadAsync(ASSET + "/skies/altocumulus-sunset/v1/2k.jpg").catch(() => null),
         Promise.allSettled([
           model("snow-viewing-stone-lantern", 2),
           model("mossy-rocks", 2),
@@ -126,7 +126,7 @@
 
       const bounds = new THREE.Box3().setFromObject(source);
       const size = bounds.getSize(new THREE.Vector3());
-      const scale = (mobile ? 8.6 : 9) / Math.max(size.y, 0.001);
+      const scale = (mobile ? 13.8 : 12.8) / Math.max(size.y, 0.001);
       const tree = source.clone(true);
       tree.scale.setScalar(scale);
       tree.position.y = -bounds.min.y * scale;
@@ -135,13 +135,13 @@
       patchWind(tree, clock);
       treeRig = new THREE.Group();
       treeRig.add(tree);
-      treeRig.position.set(mobile ? 1.25 : 3.1, 0, -4.2);
+      treeRig.position.set(mobile ? 0.95 : 2.6, 0, -3.6);
       scene.add(treeRig);
 
       if (!mobile && memory >= 4) {
         const distant = source.clone(true);
-        distant.scale.setScalar(scale * 0.66);
-        distant.position.set(-8.5, -bounds.min.y * scale * 0.66, -11.5);
+        distant.scale.setScalar(scale * 0.58);
+        distant.position.set(-10.8, -bounds.min.y * scale * 0.58, -12.5);
         distant.rotation.y = -0.24;
         distant.traverse((part) => { if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; } });
         scene.add(distant);
@@ -152,10 +152,10 @@
         const lantern = lanternModel.clone(true);
         lantern.traverse((part) => { if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; } });
         const box = new THREE.Box3().setFromObject(lantern);
-        const x = mobile ? 3 : 7;
+        const x = mobile ? 2.3 : 6.2;
         lantern.position.set(x, -box.min.y, 0.7);
         scene.add(lantern);
-        const glow = new THREE.PointLight(0xffb97d, mobile ? 5 : 7, 9, 2);
+        const glow = new THREE.PointLight(0xffb97d, mobile ? 6 : 8, 11, 2);
         glow.position.set(x, 1.1, 0.65);
         scene.add(glow);
       }
@@ -204,7 +204,7 @@
         color: 0xf3b3c7, roughness: .68, side: THREE.DoubleSide,
         transparent: true, opacity: .92, depthWrite: false
       });
-      const petalCount = saveData ? 16 : mobile ? 24 : 48;
+      const petalCount = saveData ? 18 : mobile ? 34 : 64;
       petals = new THREE.InstancedMesh(petalGeometry, petalMaterial, petalCount);
       petals.frustumCulled = false;
       const dummy = new THREE.Object3D();
@@ -212,7 +212,7 @@
       const rand = (() => { let n=17017; return () => ((n=(n*1664525+1013904223)>>>0)/4294967296); })();
       const petalData = [];
       for (let i=0;i<petalCount;i++) {
-        const p = { x:(rand()-.5)*(mobile?8:18), y:rand()*10-1, z:rand()*13-6, speed:.3+rand()*.38, drift:.18+rand()*.35, phase:rand()*6.28, spin:(rand()-.5)*1.5, scale:.55+rand()*.8 };
+        const p = { x:(rand()-.5)*(mobile?8:18), y:rand()*10-1, z:rand()*13-6, speed:.3+rand()*.38, drift:.18+rand()*.35, phase:rand()*6.28, spin:(rand()-.5)*1.5, scale:1.05+rand()*1.05 };
         petalData.push(p);
         dummy.position.set(p.x,p.y,p.z);
         dummy.rotation.set(rand()*3,rand()*3,rand()*3);
@@ -224,7 +224,7 @@
       petals.instanceMatrix.needsUpdate = true;
       scene.add(petals);
 
-      const fireflyCount = saveData ? 7 : mobile ? 10 : 20;
+      const fireflyCount = saveData ? 6 : mobile ? 9 : 18;
       const fireflyPositions = new Float32Array(fireflyCount * 3);
       const fireflyRand = (() => { let n=78123; return () => ((n=(n*1664525+1013904223)>>>0)/4294967296); })();
       for (let i=0;i<fireflyCount;i++) {
@@ -245,8 +245,8 @@
         renderer.setSize(innerWidth,innerHeight,false);
         camera.aspect=innerWidth/innerHeight;
         camera.fov=innerWidth<=760?51:innerHeight<620?46:43;
-        camera.position.set(innerWidth<=760?.2:.25,innerWidth<=760?4.7:4.9,innerWidth<=760?18.5:17.5);
-        camera.lookAt(innerWidth<=760?.4:.8,innerWidth<=760?3.1:3.45,-2);
+        camera.position.set(innerWidth<=760?.25:.25,innerWidth<=760?5.25:5,innerWidth<=760?14.2:17.8);
+        camera.lookAt(innerWidth<=760?.45:.8,innerWidth<=760?5.45:5.15,-3.4);
         camera.updateProjectionMatrix();
       }
       function render(now) {
