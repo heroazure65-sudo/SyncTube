@@ -16,10 +16,10 @@
     vw=Math.max(320,innerWidth); vh=Math.max(320,innerHeight);
     const mobile=coarse.matches||vw<720;
     dpr=Math.min(devicePixelRatio||1,mobile?1.12:1.4);
-    canvas.width=Math.round(vw*dpr); canvas.height=Math.round(vh*dpr);
-    canvas.style.width=vw+"px"; canvas.style.height=vh+"px";
-    scale=mobile?Math.min(vw/W,vh/H):Math.max(vw/W,vh/H);
-    ox=(vw-W*scale)/2; oy=(vh-H*scale)/2;
+    canvas.width=Math.round((mobile?vh:vw)*dpr); canvas.height=Math.round((mobile?vw:vh)*dpr);
+    canvas.style.width=(mobile?vh:vw)+"px"; canvas.style.height=(mobile?vw:vh)+"px";
+    scale=mobile?Math.min(vh/W,vw/H):Math.max(vw/W,vh/H);
+    ox=((mobile?vh:vw)-W*scale)/2; oy=((mobile?vw:vh)-H*scale)/2;
     image.dataset.fit=mobile?"contain":"cover";
     seedFlies(mobile?10:18);
   }
