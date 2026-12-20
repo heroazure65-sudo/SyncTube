@@ -1,10 +1,9 @@
 /* Full-screen original garden artwork; transparent home hero. */
-html,body{background:transparent!important}
-body{position:relative;isolation:isolate;background-color:#10251f!important}
 #sakuraArtworkBackdrop{
-  position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  display:none;position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
   background:radial-gradient(ellipse at 50% 45%,#284f42 0%,#10251f 72%,#0a1916 100%);
 }
+body:has(#homeView.active) #sakuraArtworkBackdrop{display:block}
 #sakuraArtworkBackdrop .sakura-art-image{
   position:absolute;inset:0;display:block;width:100%;height:100%;
   object-fit:cover;object-position:center center;
@@ -21,7 +20,7 @@ body{position:relative;isolation:isolate;background-color:#10251f!important}
 }
 .sidebar{background:rgba(10,22,20,.84)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .topbar{background:rgba(9,19,19,.74)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.main-area,.workspace,.discover-column{background:transparent!important}
+#homeView{background:transparent!important}
 
 /* Home hero: no card, no opaque panel. Copy floats directly over the artwork. */
 #homeView .home-welcome{
@@ -50,7 +49,7 @@ body{position:relative;isolation:isolate;background-color:#10251f!important}
   background:rgba(9,20,20,.62)!important;border-color:rgba(226,239,224,.14)!important;
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)
 }
-.feature-card,.playlist-intro,.watch-session,.player-card,.room-directory-section,.chat-box,.dm-panel,.profile-panel,.admin-console-intro{
+ #homeView .feature-card, #homeView .playlist-intro, #homeView .watch-session, #homeView .player-card, #homeView .room-directory-section, #homeView .chat-box, #homeView .dm-panel, #homeView .profile-panel, #homeView .admin-console-intro{
   background-color:rgba(10,22,22,.78)!important;border-color:rgba(225,239,228,.13)!important;
 }
 @media(max-width:720px){
