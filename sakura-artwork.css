@@ -1,16 +1,17 @@
 /* Full-screen original garden artwork; transparent home hero. */
-body.sakura-home-active{
-  position:relative;isolation:isolate;background:transparent!important;
-}
+/* The artwork is moved into #homeView by setupAppScreens().
+   This keeps it inside Home's own paint/stacking context. */
 #sakuraArtworkBackdrop{
   display:none;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
   background:radial-gradient(ellipse at 50% 45%,#284f42 0%,#10251f 72%,#0a1916 100%);
 }
-body.sakura-home-active #sakuraArtworkBackdrop{display:block}
-/* Keep the fixed garden above the page canvas, but below every app surface. */
-body.sakura-home-active > :not(#sakuraArtworkBackdrop){
-  position:relative;z-index:1;
+#sakuraArtworkBackdrop.sakura-home-background{display:block}
+#homeView{
+  position:relative;isolation:isolate;min-height:calc(100vh - 180px);
+  background:transparent!important;
 }
+#homeView > #sakuraArtworkBackdrop{display:block}
+#homeView > :not(#sakuraArtworkBackdrop){position:relative;z-index:1}
 #sakuraArtworkBackdrop .sakura-art-image{
   position:absolute;inset:0;display:block;width:100%;height:100%;
   object-fit:cover;object-position:center center;
