@@ -13,7 +13,7 @@
   const baseCtx = base.getContext("2d", { alpha: false });
   const palette = ["#f8cde1", "#f5b9d5", "#ed9fc6", "#ffe0ec", "#d98db9", "#f6d5e2", "#e8a9cd"];
   let width = 0, height = 0, dpr = 1, raf = 0, lastFrame = 0, elapsed = 0;
-  let petals = [], stars = [], lanterns = [], clouds = [];
+  let petals = [], stars = [], lanterns = [], clouds = [], bloomSprites = [];
   let pointerX = 0, pointerY = 0, targetX = 0, targetY = 0;
   let running = false, disposed = false;
   const rand = (seed) => {
@@ -307,7 +307,42 @@
     const count=mobile?23:43;
     petals=[];
     for(let i=0;i<count;i++){
-      petals.push({x:random()*width,y:random()*height,vx:(random()-.5)*.30,vy:.20+random()*.48,size:(1.5+random()*3.6)*(mobile?.9:1),rot:random()*TAU,spin:(random()-.5)*.025,sway:random()*TAU,depth:.3+random()*.7,alpha:.36+random()*.5});
+      petals.push({x:random()*width,y:random()*height,vx:(random()-.5)*.30,vy:.20+random()*.48,size:(1.5+random()*3.6)*(mobile?.9:1),rot:random()*TAU,spin:(random()-.5)*.0010,sway:random()*TAU,depth:.3+random()*.7,alpha:.36+random()*.5});
+    }
+  }
+
+
+  function initBloomSprites() {
+    const random = rand(7301);
+    bloomSprites = [];
+    const anchors = [
+      [.045,.17,1],[.14,.07,.88],[.25,.16,.78],[.34,.25,.62],[.075,.36,.68],[.94,.17,1],[.86,.07,.88],[.75,.16,.78],[.66,.25,.62],[.925,.36,.68]
+    ];
+    for (const anchor of anchors) {
+      const sprite = document.createElement("canvas");
+      sprite.width = 88; sprite.height = 62;
+      const sg = sprite.getContext("2d");
+      for (let i=0;i<19;i++) {
+        const x=10+random()*68, y=8+random()*46;
+        const size=1.8+random()*2.8;
+        drawBlossom(sg,x,y,size,palette[Math.floor(random()*palette.length)],.68+random()*.28);
+      }
+      bloomSprites.push({
+        image:sprite,x:width*anchor[0],y:height*anchor[1],
+        scale:anchor[2]*Math.max(.72,Math.min(1.15,height/838)),
+        phase:random()*TAU,amplitude:.009+random()*.012
+      });
+    }
+  }
+
+  function drawBloomSway(g,t) {
+    for (const bloom of bloomSprites) {
+      g.save();
+      g.translate(bloom.x,bloom.y);
+      g.rotate(Math.sin(t*.00048+bloom.phase)*bloom.amplitude);
+      g.globalAlpha=.68;
+      g.drawImage(bloom.image,-44*bloom.scale,-31*bloom.scale,88*bloom.scale,62*bloom.scale);
+      g.restore();
     }
   }
 
@@ -381,13 +416,14 @@
     ctx.drawImage(base,0,0,base.width,base.height,0,0,width,height);
     ctx.save();ctx.translate(pointerX,pointerY);
     drawMovingClouds(ctx,t);
+    drawBloomSway(ctx,t);
     drawWater(ctx,t);
     drawLanternGlows(ctx,t);
     for(const p of petals){
       p.sway+=dt*.001;
       p.x+=p.vx+Math.sin(p.sway)*.22*p.depth;
-      p.y+=p.vy*dt*.55;
-      p.rot+=p.spin*dt*.7;
+      p.y+=p.vy*dt*.045;
+      p.rot+=p.spin*dt;
       if(p.y>height+20){p.y=-20;p.x=Math.random()*width;}
       if(p.x<-25)p.x=width+20;if(p.x>width+25)p.x=-20;
       drawPetal(ctx,p);
@@ -430,6 +466,7 @@
     baseCtx.setTransform(dpr,0,0,dpr,0,0);
     drawStatic(baseCtx,width,height);
     initPetals();
+    initBloomSprites();
     if(reducedMotion.matches)renderStaticFrame();
     else if(running){lastFrame=0;}
   }
