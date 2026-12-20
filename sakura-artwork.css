@@ -62,7 +62,7 @@ body{position:relative;isolation:isolate;background-color:#10251f!important}
     transform:translate(-50%,-50%) rotate(90deg);
     transform-origin:center center;
   }
-  #sakuraArtworkBackdrop .sakura-art-image{object-fit:contain;object-position:center center}
+  #sakuraArtworkBackdrop .sakura-art-image{object-fit:cover;object-position:center center}
   #sakuraArtworkBackdrop:after{background:linear-gradient(180deg,rgba(6,16,16,.12),rgba(6,16,16,.02) 46%,rgba(5,15,15,.24))}
   #homeView .home-welcome{padding:16px 0 18px!important;row-gap:13px!important}
   #homeView .home-welcome-copy h2{font-size:clamp(31px,8vw,39px)!important}
@@ -70,3 +70,5 @@ body{position:relative;isolation:isolate;background-color:#10251f!important}
   .gate-card{backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px)}
 }
 @media(prefers-reduced-motion:reduce){#sakuraArtworkEffects{animation:none!important}}
+/* Keep the Home screen focused on the garden and primary room actions. */
+#homeView .home-current-room{display:none!important}
