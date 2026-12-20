@@ -54,6 +54,14 @@ body{position:relative;isolation:isolate;background-color:#10251f!important}
   background-color:rgba(10,22,22,.78)!important;border-color:rgba(225,239,228,.13)!important;
 }
 @media(max-width:720px){
+  /* The supplied canvas was drawn sideways; rotate the complete artwork into portrait. */
+  #sakuraArtworkBackdrop .sakura-art-image,
+  #sakuraArtworkEffects{
+    left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+    width:100vh!important;height:100vw!important;
+    transform:translate(-50%,-50%) rotate(90deg);
+    transform-origin:center center;
+  }
   #sakuraArtworkBackdrop .sakura-art-image{object-fit:contain;object-position:center center}
   #sakuraArtworkBackdrop:after{background:linear-gradient(180deg,rgba(6,16,16,.12),rgba(6,16,16,.02) 46%,rgba(5,15,15,.24))}
   #homeView .home-welcome{padding:16px 0 18px!important;row-gap:13px!important}
