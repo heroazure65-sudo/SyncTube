@@ -20,3 +20,44 @@ body{position:relative;isolation:isolate;background-color:transparent!important}
 @media(prefers-reduced-motion:reduce){
   #sakuraGardenCanvas{animation:none!important}
 }
+
+/* Composition correction: let the garden remain visible behind the home hero. */
+#homeView .home-welcome{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:"copy" "actions"!important;
+  align-items:start!important;
+  row-gap:18px!important;
+  min-height:0!important;
+  padding:clamp(18px,3vw,30px)!important;
+  background:linear-gradient(100deg,rgba(9,15,29,.78) 0%,rgba(9,15,29,.56) 58%,rgba(9,15,29,.30) 100%)!important;
+  border-color:rgba(225,215,244,.18)!important;
+  box-shadow:0 16px 55px rgba(3,8,18,.18)!important;
+}
+#homeView .home-welcome::before{display:none!important}
+#homeView .home-welcome-copy{
+  max-width:650px!important;
+  background:none!important;
+  border:0!important;
+  border-radius:0!important;
+  padding:0!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#homeView .home-welcome-copy h2{max-width:640px!important}
+#homeView .home-welcome-copy p{max-width:460px!important}
+#homeView .home-actions{margin-top:2px!important}
+#homeView .home-current-room{
+  background:rgba(10,18,31,.60)!important;
+  backdrop-filter:blur(9px)!important;
+  -webkit-backdrop-filter:blur(9px)!important;
+}
+@media(max-width:720px){
+  #homeView .home-welcome{
+    padding:20px 18px!important;
+    row-gap:16px!important;
+    background:linear-gradient(110deg,rgba(9,15,29,.76),rgba(9,15,29,.48))!important;
+  }
+  #homeView .home-welcome-copy h2{font-size:clamp(31px,8vw,39px)!important}
+  #homeView .home-welcome-copy p{max-width:290px!important}
+}
