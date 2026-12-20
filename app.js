@@ -227,6 +227,12 @@ function setupAppScreens() {
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
   const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
+  // Keep the artwork inside Home's own stacking context; the app shell paints above body-level backgrounds.
+  const sakuraBackdrop = $("#sakuraArtworkBackdrop");
+  if (sakuraBackdrop) {
+    sakuraBackdrop.classList.add("sakura-home-background");
+    home.prepend(sakuraBackdrop);
+  }
   const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
@@ -473,8 +479,6 @@ function navigateAppView(view) {
   const requested = aliases[view] || view;
   const allowed = ["home","watch","chat","members","profile","admin"];
   const next = allowed.includes(requested) && (requested !== "admin" || isOwner) ? requested : "home";
-  // Toggle the garden directly from app navigation; avoid CSS :has() support differences on older Android browsers.
-  document.body.classList.toggle("sakura-home-active", next === "home");
   document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
     const active = panel.dataset.appViewPanel === next;
     panel.hidden = !active;
