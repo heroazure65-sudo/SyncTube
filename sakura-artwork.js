@@ -123,9 +123,10 @@
     raf=requestAnimationFrame(frame);
   }
   function start(){
-    if(running||document.hidden)return;running=true;
-    if(reduced.matches){draw(0);return;}
-    last=0;raf=requestAnimationFrame(frame);
+    if(document.hidden)return;
+    if(reduced.matches){stop();draw(0);return;}
+    if(running)return;
+    running=true;last=0;raf=requestAnimationFrame(frame);
   }
   function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
   fit();image.addEventListener("load",fit,{once:true});
