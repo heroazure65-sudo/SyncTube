@@ -473,6 +473,8 @@ function navigateAppView(view) {
   const requested = aliases[view] || view;
   const allowed = ["home","watch","chat","members","profile","admin"];
   const next = allowed.includes(requested) && (requested !== "admin" || isOwner) ? requested : "home";
+  // Toggle the garden directly from app navigation; avoid CSS :has() support differences on older Android browsers.
+  document.body.classList.toggle("sakura-home-active", next === "home");
   document.querySelectorAll("[data-app-view-panel]").forEach((panel) => {
     const active = panel.dataset.appViewPanel === next;
     panel.hidden = !active;
