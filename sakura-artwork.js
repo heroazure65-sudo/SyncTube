@@ -18,9 +18,9 @@
     dpr=Math.min(devicePixelRatio||1,mobile?1.12:1.4);
     canvas.width=Math.round((mobile?vh:vw)*dpr); canvas.height=Math.round((mobile?vw:vh)*dpr);
     canvas.style.width=(mobile?vh:vw)+"px"; canvas.style.height=(mobile?vw:vh)+"px";
-    scale=mobile?Math.min(vh/W,vw/H):Math.max(vw/W,vh/H);
+    scale=Math.max((mobile?vh:vw)/W,(mobile?vw:vh)/H);
     ox=((mobile?vh:vw)-W*scale)/2; oy=((mobile?vw:vh)-H*scale)/2;
-    image.dataset.fit=mobile?"contain":"cover";
+    image.dataset.fit="cover";
     seedFlies(mobile?10:18);
   }
   function seedFlies(n){
