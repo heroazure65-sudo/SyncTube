@@ -10,6 +10,8 @@
   position:relative;isolation:isolate;min-height:calc(100vh - 180px);
   background:transparent!important;
 }
+#homeView > .view-heading h1{display:none!important}
+#homeView > .view-heading{margin-bottom:12px!important}
 #homeView > #sakuraArtworkBackdrop{display:block}
 #homeView > :not(#sakuraArtworkBackdrop){position:relative;z-index:1}
 #sakuraArtworkBackdrop .sakura-art-image{
