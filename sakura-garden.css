@@ -1,0 +1,22 @@
+/* Full-screen hand-drawn garden background: lightweight 2D canvas. */
+html,body{background:transparent!important}
+body{position:relative;isolation:isolate;background-color:transparent!important}
+#sakuraGardenBackdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#111d34}
+#sakuraGardenCanvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+#sakuraGardenBackdrop:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(7,13,27,.02),rgba(7,13,27,.08) 56%,rgba(5,11,21,.27))}
+.gate-screen{background:rgba(7,13,25,.22)!important}
+.gate-card{background:rgba(17,24,39,.82)!important;border-color:rgba(226,215,239,.14)!important;backdrop-filter:blur(17px);-webkit-backdrop-filter:blur(17px)}
+.sidebar{background:rgba(13,20,34,.83)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.main-area,.workspace,.discover-column{background:transparent!important}
+.topbar{background:rgba(12,19,32,.76)!important;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
+.feature-card,.home-current-room,.playlist-intro,.watch-session,.player-card,.room-directory-section,.chat-box,.dm-panel,.profile-panel,.admin-console-intro{background-color:rgba(18,25,40,.76)!important;border-color:rgba(226,215,239,.12)!important;backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
+.home-welcome-copy{background:rgba(16,23,38,.58);border:1px solid rgba(226,215,239,.10);border-radius:18px;padding:18px 20px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+@media(max-width:720px){
+  .gate-screen{padding:14px;background:rgba(7,13,25,.30)!important}
+  .gate-card{backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)}
+  .sidebar{background:rgba(13,20,34,.92)!important}
+  .home-welcome-copy{padding:15px 16px}
+}
+@media(prefers-reduced-motion:reduce){
+  #sakuraGardenCanvas{animation:none!important}
+}
