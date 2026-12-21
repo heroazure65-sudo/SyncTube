@@ -81,3 +81,23 @@
 @media(prefers-reduced-motion:reduce){#sakuraArtworkEffects{animation:none!important}}
 /* Keep the Home screen focused on the garden and primary room actions. */
 #homeView .home-current-room{display:none!important}
+
+
+/* Full-resolution artwork framing: size the image to the Home view, not the browser viewport. */
+#sakuraArtworkBackdrop{position:absolute!important;inset:0!important;container-type:size}
+#sakuraArtworkBackdrop:before{
+  content:"";position:absolute;z-index:0;pointer-events:none;left:50%;top:50%;width:100%;height:100%;
+  background-image:url("./assets/sakura-user-art.webp");background-repeat:no-repeat;background-position:center;background-size:cover;
+  filter:blur(18px) brightness(.52);transform:translate(-50%,-50%) scale(1.06);
+}
+#sakuraArtworkBackdrop .sakura-art-image{z-index:1}
+#sakuraArtworkEffects{z-index:2}
+#sakuraArtworkBackdrop:after{z-index:3}
+@media(max-width:720px){
+  #sakuraArtworkBackdrop:before,#sakuraArtworkBackdrop .sakura-art-image,#sakuraArtworkEffects{
+    position:absolute!important;inset:auto!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+    width:100cqh!important;height:100cqw!important;transform:translate(-50%,-50%) rotate(90deg)!important;transform-origin:center center!important;
+  }
+  #sakuraArtworkBackdrop:before{transform:translate(-50%,-50%) rotate(90deg) scale(1.13)!important;filter:blur(18px) brightness(.52)}
+  #sakuraArtworkBackdrop .sakura-art-image{object-fit:contain!important;object-position:center center!important}
+}
