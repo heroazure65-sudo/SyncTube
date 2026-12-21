@@ -594,6 +594,120 @@ if (configReady) {
   $("#googleSignInBtn").disabled = true;
 }
 
+// Cloudflare Turnstile: client widget + same-origin Vercel Siteverify endpoint.
+// The public sitekey is intentionally empty until a real preview widget is configured.
+// The private secret is never placed in browser code.
+const TURNSTILE_SITE_KEY = String(window.SYNCTUBE_TURNSTILE_SITE_KEY || "").trim();
+let authTurnstileWidgetId = null;
+let authTurnstileToken = "";
+let authTurnstileLoadPromise = null;
+
+function resetAuthTurnstile() {
+  authTurnstileToken = "";
+  if (window.turnstile && authTurnstileWidgetId !== null) {
+    try { window.turnstile.reset(authTurnstileWidgetId); } catch {}
+  }
+  const hint = $("#turnstileAuthHint");
+  if (hint) hint.textContent = "Complete the security check to continue.";
+}
+
+async function initialiseAuthTurnstile() {
+  const wrap = $("#turnstileAuthWrap");
+  if (!TURNSTILE_SITE_KEY || !wrap) {
+    wrap?.classList.add("hidden");
+    return false;
+  }
+  wrap.classList.remove("hidden");
+
+  if (!window.turnstile) {
+    if (!authTurnstileLoadPromise) {
+      authTurnstileLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("The security check could not load. Check your connection and try again."));
+        document.head.append(script);
+      });
+    }
+    try { await authTurnstileLoadPromise; }
+    catch (error) {
+      const hint = $("#turnstileAuthHint");
+      if (hint) hint.textContent = error.message;
+      throw error;
+    }
+  }
+
+  if (authTurnstileWidgetId === null) {
+    authTurnstileWidgetId = window.turnstile.render("#turnstileAuthWidget", {
+      sitekey: TURNSTILE_SITE_KEY,
+      theme: "dark",
+      action: "synctube_auth",
+      callback: (token) => {
+        authTurnstileToken = token;
+        const hint = $("#turnstileAuthHint");
+        if (hint) hint.textContent = "Security check complete.";
+      },
+      "expired-callback": () => {
+        authTurnstileToken = "";
+        const hint = $("#turnstileAuthHint");
+        if (hint) hint.textContent = "Security check expired. Please complete it again.";
+      },
+      "error-callback": () => {
+        authTurnstileToken = "";
+        const hint = $("#turnstileAuthHint");
+        if (hint) hint.textContent = "The security check had a problem. Please retry.";
+      }
+    });
+  }
+  return true;
+}
+
+async function verifyAuthTurnstile() {
+  // Safe rollout: existing sign-in remains available until the preview sitekey
+  // and Vercel-only secret are configured. Once enabled, failures are fail-closed.
+  if (!TURNSTILE_SITE_KEY) return true;
+
+  try {
+    await initialiseAuthTurnstile();
+    if (!authTurnstileToken) {
+      setMessage("#authMessage", "Complete the security check before continuing.", "error");
+      return false;
+    }
+
+    const token = authTurnstileToken;
+    authTurnstileToken = "";
+    const response = await fetch("/api/turnstile/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+      body: JSON.stringify({ token })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.success !== true) {
+      const message = response.status === 503
+        ? "The security check is not configured yet. Please try again later."
+        : "Security verification failed. Please complete the check again.";
+      setMessage("#authMessage", message, "error");
+      resetAuthTurnstile();
+      return false;
+    }
+    resetAuthTurnstile();
+    return true;
+  } catch (error) {
+    console.warn("[SyncTube] Turnstile verification failed.", error);
+    setMessage("#authMessage", "The security check could not be verified. Please retry.", "error");
+    resetAuthTurnstile();
+    return false;
+  }
+}
+
+if (TURNSTILE_SITE_KEY) {
+  initialiseAuthTurnstile().catch((error) => console.warn("[SyncTube] Turnstile did not initialise.", error));
+}
+
 // Authentication / invite-only membership gate.
 function updateAuthMode(mode) {
   authMode = mode;
@@ -618,6 +732,7 @@ bind("#authForm", "submit", async (event) => {
   const button = $("#authSubmit");
   setBusy(button, true);
   try {
+    if (!(await verifyAuthTurnstile())) return;
     if (authMode === "signin") {
       await signInWithEmailAndPassword(auth, email, password);
     } else {
@@ -649,6 +764,7 @@ bind("#googleSignInBtn", "click", async () => {
   const button = $("#googleSignInBtn");
   setBusy(button, true, "Connecting to Google…");
   try {
+    if (!(await verifyAuthTurnstile())) return;
     await signInWithPopup(auth, googleProvider);
   } catch (error) {
     const friendly = ({
