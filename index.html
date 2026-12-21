@@ -1,24 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="origin">
-  <meta name="theme-color" content="#111412">
+  <meta name="theme-color" content="#101116">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="SyncTube — private, synchronized YouTube watch rooms with shared playlists and room chat.">
   <title>SyncTube — Watch together</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./assets/app-icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./motion-sounds.css">
   <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./product-ui.css">
+  <link rel="stylesheet" href="./sakura-artwork.css">
+  <link rel="stylesheet" href="./turnstile.css">
 </head>
 <body data-gate="auth">
+  <div id="sakuraArtworkBackdrop" aria-hidden="true"><img class="sakura-art-image" src="./assets/sakura-user-art.webp" alt=""><canvas id="sakuraArtworkEffects"></canvas></div>
   
 
   <section id="authGate" class="gate-screen">
@@ -40,6 +40,10 @@
         <label id="displayNameField" class="field-wrap hidden">Display name<input id="displayNameInput" type="text" maxlength="32" autocomplete="nickname" placeholder="What should friends call you?"></label>
         <label class="field-wrap">Email address<input id="emailInput" type="email" autocomplete="email" required placeholder="you@example.com"></label>
         <label class="field-wrap">Password<input id="passwordInput" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"></label>
+        <div id="turnstileAuthWrap" class="turnstile-wrap hidden">
+          <div id="turnstileAuthWidget"></div>
+          <p id="turnstileAuthHint" class="turnstile-hint" role="status">Complete the security check to continue.</p>
+        </div>
         <button class="btn btn-primary btn-wide" id="authSubmit" type="submit">Sign in <span aria-hidden="true">↗</span></button>
       </form>
       <div class="auth-divider"><span></span><small>Or continue with</small><span></span></div>
@@ -76,13 +80,9 @@
       <div class="side-label">WORKSPACE</div>
       <nav class="side-nav app-primary-nav" aria-label="Main navigation">
         <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon">⌂</span> Home</button>
-        <button class="nav-item" type="button" data-app-view="explore"><span class="nav-icon">⌕</span> Explore</button>
-        <button class="nav-item" type="button" data-app-view="rooms"><span class="nav-icon">▣</span> My rooms</button>
-        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▶</span> Watch</button>
-        <button class="nav-item" type="button" data-app-view="library"><span class="nav-icon">♫</span> Library & queue</button>
-        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Room chat</button>
-        <button class="nav-item" type="button" data-app-view="members"><span class="nav-icon">♙</span> Members</button>
-        <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile & settings</button>
+        <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▤</span> Rooms</button>
+        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Messages</button>
+        <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile</button>
       </nav>
       <div class="side-divider"></div>
       <div class="side-label">WATCH PARTY</div>
@@ -113,7 +113,7 @@
       <div class="workspace">
         <section class="discover-column">
           <div class="welcome-row playlist-welcome">
-            <div><h1>Watch videos together, <span>in sync.</span></h1><p>Create a room, add a YouTube video or playlist, and watch together with synchronized playback and room chat.</p></div>
+            <div><h1>Watch videos together, <span>in sync.</span></h1><p>Create a room, add a YouTube video or playlist, and watch together with synchronized playback, live room chat and a shared queue.</p></div>
           </div>
           <section class="playlist-intro" aria-labelledby="playlistImportTitle">
             <div class="import-copy"><h2 id="playlistImportTitle">Add a playlist</h2><p>The room host can load a YouTube playlist or build a queue from individual videos. Everyone in the room follows the same playback.</p></div>
@@ -128,22 +128,21 @@
             </form>
           </details>
           <section id="queuePanel" class="queue-panel" aria-labelledby="queueTitle">
-            <div class="results-head"><div><h2 id="queueTitle">Episodes</h2><p>Continue the shared playlist. The room host chooses the next episode for everyone.</p></div><span id="queueCount" class="result-count">0 items</span></div>
+            <div class="results-head"><div><h2 id="queueTitle">Queue</h2><p>Videos added by the host appear here in playback order. Everyone in the room follows the same queue.</p></div><span id="queueCount" class="result-count">0 items</span></div>
             <div id="playlistItems" class="playlist-items" aria-live="polite">
               <div class="queue-empty"><span class="queue-empty-mark">♫</span><strong>No shared playlist yet</strong><p>Create or join a room. The host can load a playlist or add videos to the room.</p></div>
             </div>
           </section>
-          <footer class="content-footer"><span>Playback is provided by YouTube's official embedded player.</span><span>SyncTube does not host or re-stream video.</span><span class="ai-credit" title="AI assistance credit"><span class="ai-credit-mark" aria-hidden="true">✳</span><span>Built with help from <strong>ChatGPT</strong></span></span></footer>
+          <footer class="content-footer"><span>Playback uses YouTube’s official embedded player.</span><span>SyncTube does not host or re-stream video.</span></footer>
         </section>
         <aside class="watch-column">
           <section class="player-card" id="playerCard">
             <div class="player-card-head">
-              <button id="playerBackBtn" class="player-back-btn" type="button" aria-label="Back to rooms" title="Back">‹</button>
               <div class="player-card-title"><span class="eyebrow">SYNC TUBE · WATCH PARTY</span><strong>Now watching</strong></div>
               <div class="player-head-actions">
                 <span id="playerSyncBadge" class="player-sync-badge" data-sync-state="waiting">WAITING</span>
                 <span id="playerStateBadge" class="state-badge"><span></span> READY</span>
-                <button id="playerSettingsBtn" class="player-tool-btn" type="button" aria-label="Player settings" title="Player settings">⚙</button>
+                <button id="playerPlaybackSettingsBtn" class="player-tool-btn player-playback-settings-btn" type="button" aria-label="Playback settings" title="Playback settings">⚙</button>
                 <button id="playerFullscreenBtn" class="player-tool-btn" type="button" aria-label="Fullscreen player" title="Fullscreen">⛶</button>
               </div>
             </div>
@@ -160,7 +159,6 @@
                   <span class="plyr-time-current" id="currentTimeLabel">0:00</span>
                   <input id="playbackSeek" class="plyr__progress__input" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek shared video">
                   <span class="plyr-time-duration" id="durationTimeLabel">0:00</span>
-                  <button id="playerSettingsBtnInline" class="plyr__control" type="button" aria-label="Player settings" title="Player settings">⚙</button>
                 </div>
               </div>
             </div>
@@ -172,12 +170,6 @@
               </div>
               <button id="openOnYoutubeBtn" class="icon-btn youtube-open" title="Open original video" aria-label="Open the original video" disabled>↗</button>
             </div>
-            <div class="watch-actions" aria-label="Video actions">
-              <button id="shareCurrentVideoBtn" class="watch-action-btn" type="button"><span>↗</span><strong>Share</strong></button>
-              <button id="rateCurrentVideoBtn" class="watch-action-btn" type="button"><span>☆</span><strong>Rate</strong></button>
-              <button id="watchQueueBtn" class="watch-action-btn" type="button"><span>☷</span><strong>Episodes</strong></button>
-              <button id="watchRoomBtn" class="watch-action-btn" type="button"><span>◉</span><strong>Room</strong></button>
-            </div>
             <div id="hostNotice" class="host-notice hidden">You are watching the room's shared playlist. Only the host can load videos, change the queue, or control playback.</div>
             <div id="playbackSyncNotice" class="playback-sync-notice hidden" role="status"></div>
           </section>
@@ -186,6 +178,7 @@
             <div class="room-card-head"><div><span class="eyebrow">YOUR WATCH PARTY</span><h2 id="roomTitle">No room active</h2></div><span id="roomStatus" class="room-status"><i></i> OFFLINE</span></div>
             <div class="room-empty" id="roomEmpty"><p>Create a room or browse public watch parties. Private rooms appear here after an owner invites your approved account.</p><div class="room-empty-actions"><button id="roomJoinInline" class="btn btn-outline btn-small" type="button">Browse rooms</button></div></div>
             <div id="roomActive" class="hidden">
+              <div class="room-session-actions"><span class="room-session-label">ROOM SESSION</span><button id="leaveRoomBtn" class="leave-room-button leave-room-prominent" type="button"><span class="leave-room-icon" aria-hidden="true">↗</span><span>Leave room</span></button></div>
               <div class="room-code-row"><div><span class="eyebrow">ROOM ACCESS</span><strong id="roomVisibilityLabel">PUBLIC ROOM</strong></div><span class="room-access-hint">No room codes needed</span></div>
               <div class="room-metrics"><div><strong id="onlineCount">1</strong><span>online now</span></div><div><strong id="memberCount">1</strong><span>room members</span></div><div><strong id="roomRoleValue">—</strong><span>your role</span></div></div>
               <section id="roomAccessCard" class="room-access-card hidden">
@@ -202,7 +195,7 @@
                 <div id="chatMessages" class="chat-messages"><div class="chat-placeholder">Say hello to the room.</div></div>
                 <form id="chatForm" class="chat-form"><input id="chatInput" type="text" maxlength="240" placeholder="Message the room…" autocomplete="off" aria-label="Message the room"><button type="submit" aria-label="Send message">↑</button></form>
               </div>
-              <div class="room-foot"><button id="leaveRoomBtn" class="text-button">Leave room</button><span id="roomFootPrivacy">Room access is active</span></div>
+              <div class="room-foot room-session-footer"><span id="roomFootPrivacy">Room access is active</span></div>
             </div>
           </section>
 
@@ -215,12 +208,12 @@
     </main>
   </div>
 
-  <nav class="mobile-bottom-nav" aria-label="Main navigation">
-    <button class="bottom-nav-item active" type="button" data-app-view="home"><span>⌂</span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="explore"><span>⌕</span><small>New rooms</small></button>
-    <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create a room">＋</button>
-    <button class="bottom-nav-item" type="button" data-app-view="rooms"><span>▣</span><small>My rooms</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="more"><span>•••</span><small>More</small></button>
+  <nav class="mobile-bottom-nav social-bottom-nav" aria-label="Main navigation">
+    <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg></span><small>Home</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Rooms"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16M4 12h16M4 16.5h16"/></svg></span><small>Rooms</small></button>
+    <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create room" title="Create room">＋</button>
+    <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Messages"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg></span><small>Messages</small></button>
+    <button class="bottom-nav-item social-profile-nav" type="button" data-app-view="profile" aria-label="Profile"><span class="nav-profile-avatar" id="bottomProfileAvatar">S</span><small>Profile</small></button>
   </nav>
 
   <div id="playerSettingsSheet" class="settings-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="playerSettingsTitle">
@@ -275,7 +268,6 @@
       <div class="settings-sheet-head"><h2 id="accountSheetTitle">Your account</h2><button id="closeAccountSheetBtn" class="sheet-close" type="button" aria-label="Close account">×</button></div>
       <div class="account-identity"><div class="account-avatar" aria-hidden="true">●</div><div><strong id="accountDisplayName">Member</strong><small id="accountEmail">Signed-in account</small></div></div>
       <div class="settings-row"><span><strong>Membership</strong><small>Access level for this SyncTube account.</small></span><span id="accountRole" class="settings-value">Member</span></div>
-      <div class="settings-row account-uid-row"><span><strong>Firebase UID</strong><small id="accountUid" class="account-uid">Unavailable</small></span><button id="accountCopyUidBtn" class="btn btn-outline btn-small" type="button">Copy</button></div>
       <button id="accountSignOutBtn" class="settings-youtube-btn" type="button">Sign out</button>
     </section>
   </div>
@@ -322,7 +314,9 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="./turnstile-config.js"></script>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./motion-sounds.js"></script>
+  <script defer src="./sakura-artwork.js"></script>
 </body>
 </html>
