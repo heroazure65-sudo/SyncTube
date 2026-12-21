@@ -222,7 +222,6 @@ function setupAppScreens() {
   const importCard = discover.querySelector(".playlist-import-card");
   const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
   const footer = discover.querySelector(".content-footer");
-  const sakuraStage = $("#sakuraStage");
   const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
@@ -295,7 +294,7 @@ function setupAppScreens() {
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
-  homeHero.append(homeHeroCopy, ...(sakuraStage ? [sakuraStage] : []), homeActions);
+  homeHero.append(homeHeroCopy, homeActions);
 
   const homeCurrentRoom = document.createElement("section");
   homeCurrentRoom.className = "home-current-room";
