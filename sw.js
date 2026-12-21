@@ -1,4 +1,4 @@
-const CACHE_NAME = "synctube-shell-v45";
+const CACHE_NAME = "synctube-shell-v46";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -6,6 +6,8 @@ const APP_FILES = [
   "./product-ui.css",
   "./sakura-artwork.js",
   "./sakura-artwork.css",
+  "./turnstile.css",
+  "./turnstile-config.js",
   "./assets/sakura-user-art.webp",
   "./motion-sounds.js",
   "./app.js",
@@ -43,7 +45,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isCriticalModule = /\/(app\.js|firebase-config\.js)$/.test(url.pathname);
-  const isAppShellAsset = /\/(index\.html|styles\.css|product-ui\.css|sakura-artwork\.js|sakura-artwork\.css|sakura-user-art\.webp|motion-sounds\.js)$/.test(url.pathname);
+  const isAppShellAsset = /\/(index\.html|styles\.css|product-ui\.css|sakura-artwork\.js|sakura-artwork\.css|sakura-user-art\.webp|turnstile\.css|turnstile-config\.js|motion-sounds\.js)$/.test(url.pathname);
 
   if (request.mode === "navigate") {
     event.respondWith(
