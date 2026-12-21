@@ -13,16 +13,14 @@
   const rand=(a,b)=>a+Math.random()*(b-a);
 
   function fit(){
-    const bounds=canvas.parentElement?.getBoundingClientRect();
-    vw=Math.max(320,bounds?.width||innerWidth); vh=Math.max(320,bounds?.height||innerHeight);
+    vw=Math.max(320,innerWidth); vh=Math.max(320,innerHeight);
     const mobile=coarse.matches||vw<720;
     dpr=Math.min(devicePixelRatio||1,mobile?1.12:1.4);
-    const targetW=mobile?vh:vw, targetH=mobile?vw:vh;
-    canvas.width=Math.round(targetW*dpr); canvas.height=Math.round(targetH*dpr);
-    canvas.style.width=targetW+"px"; canvas.style.height=targetH+"px";
-    scale=mobile?Math.min(targetW/W,targetH/H):Math.max(targetW/W,targetH/H);
-    ox=(targetW-W*scale)/2; oy=(targetH-H*scale)/2;
-    image.dataset.fit=mobile?"contain":"cover";
+    canvas.width=Math.round((mobile?vh:vw)*dpr); canvas.height=Math.round((mobile?vw:vh)*dpr);
+    canvas.style.width=(mobile?vh:vw)+"px"; canvas.style.height=(mobile?vw:vh)+"px";
+    scale=Math.max((mobile?vh:vw)/W,(mobile?vw:vh)/H);
+    ox=((mobile?vh:vw)-W*scale)/2; oy=((mobile?vw:vh)-H*scale)/2;
+    image.dataset.fit="cover";
     seedFlies(mobile?10:18);
   }
   function seedFlies(n){
@@ -132,10 +130,6 @@
   }
   function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
   fit();image.addEventListener("load",fit,{once:true});
-  if(typeof ResizeObserver!=="undefined"&&canvas.parentElement){
-    const artworkResizeObserver=new ResizeObserver(()=>{fit();if(reduced.matches)draw(0);else last=0;});
-    artworkResizeObserver.observe(canvas.parentElement);
-  }
   addEventListener("resize",()=>{fit();if(reduced.matches)draw(0);else last=0;},{passive:true});
   document.addEventListener("visibilitychange",()=>document.hidden?stop():start());
   reduced.addEventListener?.("change",()=>{if(reduced.matches){stop();draw(0);}else start();});
