@@ -15,6 +15,7 @@
 
   function sceneState(active) {
     backdrop?.classList.toggle("sakura-3d-active", active);
+    frame?.classList.toggle("sakura-3d-active", active);
   }
   function post(active) {
     if (!frame?.contentWindow || lastActive === active) return;
