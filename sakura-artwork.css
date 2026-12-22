@@ -115,3 +115,33 @@
   }
   body[data-gate="app"]:has(#homeView:not([hidden])) .workspace{padding-top:58px}
 }
+
+
+/* Final Home scene composition: the 3D scene replaces (not blends with) the
+   legacy still image, while the Home copy and actions remain above the scene. */
+#homeView > #sakuraArtworkBackdrop.sakura-3d-active{
+  visibility:hidden!important;
+  opacity:0!important;
+}
+#homeView > #sakuraLakeScene.sakura-3d-active{
+  z-index:1!important;
+}
+#homeView > .view-heading,
+#homeView > .home-welcome,
+#homeView > .home-current-room{
+  position:relative!important;
+  z-index:5!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+#homeView > .home-welcome{
+  display:grid!important;
+  min-height:clamp(300px,43vh,430px)!important;
+}
+#homeView .home-welcome-copy,
+#homeView .home-welcome-actions{
+  position:relative!important;
+  z-index:6!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
