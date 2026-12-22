@@ -1,6 +1,5 @@
-const CACHE_NAME = "synctube-shell-v48";
+const CACHE_NAME = "synctube-shell-v49";
 const APP_FILES = [
-  "./",
   "./index.html",
   "./styles.css",
   "./product-ui.css",
@@ -49,11 +48,11 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(new Request(request, { cache: "no-store" }))
+      fetch(new Request(request, { cache: "no-cache" }))
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy)).catch(() => {});
           }
           return response;
         })
@@ -64,11 +63,11 @@ self.addEventListener("fetch", (event) => {
 
   if (isCriticalModule || isAppShellAsset) {
     event.respondWith(
-      fetch(new Request(request, { cache: "no-store" }))
+      fetch(new Request(request, { cache: "no-cache" }))
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
           }
           return response;
         })
