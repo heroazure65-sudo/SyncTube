@@ -19,6 +19,7 @@
 </head>
 <body data-gate="auth">
   <div id="sakuraArtworkBackdrop" aria-hidden="true"><img class="sakura-art-image" src="./assets/sakura-user-art.webp" alt=""><canvas id="sakuraArtworkEffects"></canvas></div>
+  <iframe id="sakuraLakeScene" class="sakura-lake-scene" title="Moonlit Sakura Lake 3D background" aria-hidden="true" tabindex="-1" loading="eager" referrerpolicy="no-referrer" sandbox="allow-scripts"></iframe>
   
 
   <section id="authGate" class="gate-screen">
@@ -318,5 +319,6 @@
   <script type="module" src="./app.js"></script>
   <script defer src="./motion-sounds.js"></script>
   <script defer src="./sakura-artwork.js"></script>
+  <script defer src="./sakura-scene-controller.js"></script>
 </body>
 </html>
