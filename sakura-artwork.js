@@ -23,7 +23,7 @@
     scale=Math.max(displayWidth/W,displayHeight/H);
     ox=(displayWidth-W*scale)/2; oy=(displayHeight-H*scale)/2;
     image.dataset.fit="cover";
-    seedFlies(mobile?10:18);
+    seedFlies(lowPower?10:18);
   }
   function seedFlies(n){
     const zones=[[.10,.22,.08,.20],[.22,.40,.08,.18],[.31,.76,.07,.11],[.86,.70,.07,.12],[.94,.84,.04,.07],[.76,.84,.06,.06],[.43,.08,.06,.05],[.29,.91,.05,.04]];
