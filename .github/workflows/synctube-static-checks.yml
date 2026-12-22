@@ -3,11 +3,13 @@ name: SyncTube static checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "fix/audit-repairs-2026-12-22"]
     paths:
       - "index.html"
       - "app.js"
       - "sakura-artwork.js"
+      - "sakura-scene-controller.js"
+      - "assets/sakura-lake-3d.html.gz"
       - "motion-sounds.js"
       - "styles.css"
       - "firebase-config.js"
@@ -53,8 +55,21 @@ jobs:
         run: |
           node --check app.js
           node --check sakura-artwork.js
+          node --check sakura-scene-controller.js
           node --check motion-sounds.js
           node --check sw.js
+      - name: Check bundled 3D scene script syntax
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+          const zlib = require("node:zlib");
+          const html = zlib.gunzipSync(fs.readFileSync("assets/sakura-lake-3d.html.gz")).toString("utf8");
+          const scripts = [...html.matchAll(/<script>\s*([\s\S]*?)\s*<\/script>/gi)];
+          if (scripts.length !== 1) throw new Error("Expected one inline scene script, found " + scripts.length);
+          new vm.Script(scripts[0][1], { filename: "sakura-lake-3d.html inline script" });
+          console.log("3D scene inline JavaScript syntax passed.");
+          NODE
       - name: Check HTML IDs are unique
         run: |
           python3 - <<'PY'
