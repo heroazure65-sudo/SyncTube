@@ -219,7 +219,7 @@ async function importIncomingShare() {
     if (resource.kind === "playlist") imported = await setSharedPlaylist(resource);
     else if (resource.kind === "instagram") imported = await setSharedInstagram(resource);
     else imported = await appendVideoToSharedQueue(resource.videoId);
-    if (imported) clearPendingIncomingShare();
+    if (imported && pendingIncomingShare === resource) clearPendingIncomingShare();
     return Boolean(imported);
   } finally {
     incomingShareImportBusy = false;
