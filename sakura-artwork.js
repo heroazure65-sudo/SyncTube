@@ -14,12 +14,14 @@
 
   function fit(){
     vw=Math.max(320,innerWidth); vh=Math.max(320,innerHeight);
-    const mobile=coarse.matches||vw<720;
-    dpr=Math.min(devicePixelRatio||1,mobile?1.12:1.4);
-    canvas.width=Math.round((mobile?vh:vw)*dpr); canvas.height=Math.round((mobile?vw:vh)*dpr);
-    canvas.style.width=(mobile?vh:vw)+"px"; canvas.style.height=(mobile?vw:vh)+"px";
-    scale=Math.max((mobile?vh:vw)/W,(mobile?vw:vh)/H);
-    ox=((mobile?vh:vw)-W*scale)/2; oy=((mobile?vw:vh)-H*scale)/2;
+    const portrait=vw<=720&&vh>vw;
+    const lowPower=coarse.matches||vw<720;
+    const displayWidth=portrait?vh:vw, displayHeight=portrait?vw:vh;
+    dpr=Math.min(devicePixelRatio||1,lowPower?1.12:1.4);
+    canvas.width=Math.round(displayWidth*dpr); canvas.height=Math.round(displayHeight*dpr);
+    canvas.style.width=displayWidth+"px"; canvas.style.height=displayHeight+"px";
+    scale=Math.max(displayWidth/W,displayHeight/H);
+    ox=(displayWidth-W*scale)/2; oy=(displayHeight-H*scale)/2;
     image.dataset.fit="cover";
     seedFlies(mobile?10:18);
   }
@@ -112,6 +114,8 @@
     for(const f of flies){
       f.x+=f.dx*.02+Math.sin(t*.0007+f.phase)*.002;
       f.y+=Math.sin(t*.00065+f.phase*1.4)*.004;
+      if(f.x < -24) f.x=W+24; else if(f.x > W+24) f.x=-24;
+      if(f.y < -24) f.y=H+24; else if(f.y > H+24) f.y=-24;
       firefly(ctx,f,t);
     }
   }
@@ -133,5 +137,7 @@
   addEventListener("resize",()=>{fit();if(reduced.matches)draw(0);else last=0;},{passive:true});
   document.addEventListener("visibilitychange",()=>document.hidden?stop():start());
   reduced.addEventListener?.("change",()=>{if(reduced.matches){stop();draw(0);}else start();});
-  addEventListener("pagehide",stop,{once:true});start();
+  addEventListener("pagehide",stop);
+  addEventListener("pageshow",()=>{fit();if(reduced.matches)draw(0);else start();});
+  start();
 })();
