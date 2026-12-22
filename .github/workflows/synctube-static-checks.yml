@@ -9,7 +9,7 @@ on:
       - "app.js"
       - "sakura-artwork.js"
       - "sakura-scene-controller.js"
-      - "assets/sakura-lake-3d.html.gz"
+      - "assets/sakura-lake-3d-part-*.b64"
       - "motion-sounds.js"
       - "styles.css"
       - "firebase-config.js"
@@ -64,7 +64,12 @@ jobs:
           const fs = require("node:fs");
           const vm = require("node:vm");
           const zlib = require("node:zlib");
-          const html = zlib.gunzipSync(fs.readFileSync("assets/sakura-lake-3d.html.gz")).toString("utf8");
+          const encoded = Array.from({length: 7}, (_, i) => {
+            const path = `assets/sakura-lake-3d-part-${String(i + 1).padStart(2, "0")}.b64`;
+            return fs.readFileSync(path, "utf8").trim();
+          }).join("");
+          if (encoded.length !== 52928) throw new Error("3D scene asset length mismatch: " + encoded.length);
+          const html = zlib.gunzipSync(Buffer.from(encoded, "base64")).toString("utf8");
           const scripts = [...html.matchAll(/<script>\s*([\s\S]*?)\s*<\/script>/gi)];
           if (scripts.length !== 1) throw new Error("Expected one inline scene script, found " + scripts.length);
           new vm.Script(scripts[0][1], { filename: "sakura-lake-3d.html inline script" });
