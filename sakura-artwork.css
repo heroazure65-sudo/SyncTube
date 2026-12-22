@@ -87,3 +87,31 @@
 
 /* Sandboxed 3D Sakura scene layered over the static artwork fallback. */
 #sakuraLakeScene{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;z-index:2;pointer-events:none;background:transparent}
+
+
+/* Sakura 3D scene: keep it strictly inside Home, behind app controls.
+   Pointer events are enabled only on the scene surface so its native touch
+   gestures/HUD remain usable; foreground SyncTube controls stay above it. */
+#homeView{position:relative;isolation:isolate;overflow:hidden}
+#homeView > #sakuraArtworkBackdrop{z-index:0}
+#homeView > #sakuraLakeScene{
+  position:absolute;inset:0;display:none;width:100%;height:100%;
+  border:0;z-index:1;pointer-events:none;touch-action:none;
+  background:transparent;image-rendering:auto;
+}
+#homeView > #sakuraLakeScene.sakura-3d-active{
+  display:block;pointer-events:auto;
+}
+#homeView > :not(#sakuraArtworkBackdrop):not(#sakuraLakeScene){
+  position:relative;z-index:2;
+}
+#sakuraLakeScene{display:none!important}
+#homeView > #sakuraLakeScene.sakura-3d-active{display:block!important}
+@media(max-width:760px){
+  body[data-gate="app"]:has(#homeView:not([hidden])) .social-mobile-header{
+    position:absolute;top:0;left:0;right:0;min-height:48px;
+    background:linear-gradient(180deg,rgba(5,13,12,.52),rgba(5,13,12,0))!important;
+    border:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  }
+  body[data-gate="app"]:has(#homeView:not([hidden])) .workspace{padding-top:58px}
+}
