@@ -7,6 +7,8 @@ on:
     paths:
       - "index.html"
       - "app.js"
+      - "sakura-artwork.js"
+      - "motion-sounds.js"
       - "styles.css"
       - "firebase-config.js"
       - "database.rules.json"
@@ -20,6 +22,8 @@ on:
     paths:
       - "index.html"
       - "app.js"
+      - "sakura-artwork.js"
+      - "motion-sounds.js"
       - "styles.css"
       - "firebase-config.js"
       - "database.rules.json"
@@ -48,6 +52,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check sakura-artwork.js
+          node --check motion-sounds.js
           node --check sw.js
       - name: Check HTML IDs are unique
         run: |
@@ -108,10 +114,10 @@ jobs:
           print(f"Validated {len(checks)} room-access rule invariants.")
           PY
       - name: Set up Java for the Realtime Database emulator
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - name: Install Firebase emulator test tools
         run: npm install --no-save --legacy-peer-deps firebase-tools firebase @firebase/rules-unit-testing
       - name: Run Realtime Database security rules tests
