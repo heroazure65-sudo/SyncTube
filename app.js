@@ -50,8 +50,8 @@ let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = nu
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
 let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
-let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
-let roomActionBusy = false, lastChatSentAt = 0, lastDmSentAt = 0;
+let ownerOfflineTimer = null, ownerOfflineCountdownInterval = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
+let roomActionBusy = false, leaveRoomInFlight = null, lastChatSentAt = 0, lastDmSentAt = 0;
 let activeDmUid = null, dmUnsub = null;
 let settingsReturnFocus = null, accountReturnFocus = null;
 let toastTimer = null, authMode = "signin";
@@ -75,6 +75,16 @@ function initials(value) {
   return name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
 }
 function boundedText(value, maxLength, fallback) { return String(value ?? "").trim().slice(0, maxLength) || fallback; }
+function normalizeDisplayName(value, maxLength = 32) {
+  return String(value ?? "").trim().replace(/\s+/g, " ").slice(0, maxLength);
+}
+function safeAvatarUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    return url.href;
+  } catch { return ""; }
+}
 function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
   // visibility boundary so stale app markup can never sit below login.
@@ -153,19 +163,49 @@ function extractInstagramUrl(value) {
   const match = text.match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+\/?(?:\?[^\s<>"']*)?/i);
   return match ? match[0].replace(/[),.;!?]+$/, "") : "";
 }
+function persistPendingIncomingShare(resource) {
+  pendingIncomingShare = resource;
+  try { sessionStorage.setItem("synctube-pending-incoming-share", JSON.stringify(resource)); } catch {}
+}
+function restorePendingIncomingShare() {
+  if (pendingIncomingShare) return pendingIncomingShare;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem("synctube-pending-incoming-share") || "null");
+    if (stored?.kind === "video") {
+      const videoId = safeVideoId(stored.videoId);
+      if (videoId) pendingIncomingShare = { kind: "video", videoId };
+    } else if (stored?.kind === "playlist") {
+      const playlistId = safePlaylistId(stored.playlistId);
+      if (playlistId) pendingIncomingShare = { kind: "playlist", playlistId };
+    } else if (stored?.kind === "instagram") {
+      pendingIncomingShare = parseInstagramLink(stored.instagramUrl);
+    }
+  } catch {}
+  return pendingIncomingShare;
+}
+function clearPendingIncomingShare() {
+  pendingIncomingShare = null;
+  try { sessionStorage.removeItem("synctube-pending-incoming-share"); } catch {}
+}
 function processIncomingShare() {
   const params = new URLSearchParams(window.location.search);
   const rawShare = params.get("url") || params.get("text") || params.get("title") || "";
   const sharedLink = extractYouTubeUrl(rawShare) || extractInstagramUrl(rawShare) || (parseSharedMediaLink(rawShare) ? rawShare : "");
-  if (!sharedLink) return;
-  // Remove the share payload from the address bar immediately to prevent re-import on refresh.
-  window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.hash}`);
-  const resource = parseSharedMediaLink(sharedLink);
-  if (!resource) return toast("The shared link was not a supported YouTube or Instagram link");
-  pendingIncomingShare = resource;
+  if (sharedLink) {
+    const resource = parseSharedMediaLink(sharedLink);
+    window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.hash}`);
+    if (!resource) return toast("The shared link was not a supported YouTube or Instagram link");
+    persistPendingIncomingShare(resource);
+  } else {
+    restorePendingIncomingShare();
+  }
+  if (!pendingIncomingShare) return;
+  const resource = pendingIncomingShare;
   if (activeRoomCode && roomIsHost()) importIncomingShare();
-  else if (!activeRoomCode) toast("YouTube link received. Create or join a room; the host can add it to the shared playlist.");
-  else toast("Only the room host can add videos to the shared playlist.");
+  else if (!activeRoomCode) {
+    const kind = resource.kind === "instagram" ? "Instagram post" : resource.kind === "playlist" ? "YouTube playlist" : "YouTube video";
+    toast(`${kind} received. Create or join a room; the host can add it to the shared playlist.`);
+  } else toast("Only the room host can add videos to the shared playlist.");
 }
 
 function importIncomingShare() {
@@ -173,7 +213,7 @@ function importIncomingShare() {
   if (!activeRoomCode) return toast("Create or join a room before loading shared content.");
   if (!roomIsHost()) return toast("Only the room host can add videos to the shared playlist.");
   const resource = pendingIncomingShare;
-  pendingIncomingShare = null;
+  clearPendingIncomingShare();
   if (resource.kind === "playlist") {
     setSharedPlaylist(resource);
     toast("YouTube playlist received and shared with the room");
@@ -219,7 +259,7 @@ function setupAppScreens() {
     desktopTopbarRight.insertBefore(desktopSettingsButton, $("#topAvatar"));
   }
   const welcome = discover.querySelector(".welcome-row");
-  const importCard = discover.querySelector(".playlist-import-card");
+  const importCard = discover.querySelector(".playlist-intro");
   const bulkBuilder = $("#bulkQueueBuilder"), queuePanel = $("#queuePanel");
   const footer = discover.querySelector(".content-footer");
   const sakuraStage = $("#sakuraStage");
@@ -440,7 +480,7 @@ function setupAppScreens() {
   bind("#profileNameForm", "submit", async (event) => {
     event.preventDefault();
     if (!currentUser || !activeMember()) return setMessage("#profileNameMessage", "Sign in with an approved account to change your name.", "error");
-    const displayName = $("#profileNameInput").value.trim().replace(/\\s+/g, " ").slice(0, 32);
+    const displayName = normalizeDisplayName($("#profileNameInput").value);
     if (displayName.length < 2) return setMessage("#profileNameMessage", "Use at least 2 characters.", "error");
     const button = $("#saveDisplayNameBtn");
     setBusy(button, true, "Saving…");
@@ -736,7 +776,11 @@ bind("#authForm", "submit", async (event) => {
     if (authMode === "signin") {
       await signInWithEmailAndPassword(auth, email, password);
     } else {
-      const displayName = $("#displayNameInput").value.trim() || email.split("@")[0];
+      const displayName = normalizeDisplayName($("#displayNameInput").value || email.split("@")[0]);
+      if (displayName.length < 2) {
+        setMessage("#authMessage", "Use a display name between 2 and 32 characters.", "error");
+        return;
+      }
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(credential.user, { displayName });
       await sendEmailVerification(credential.user);
@@ -802,7 +846,11 @@ bind("#pendingProfileForm", "submit", async (event) => {
 bind("#pendingSignOut", "click", () => auth && signOut(auth));
 async function handleSignOut() {
   if (!auth) return;
-  if (activeRoomCode) await leaveRoom(false);
+  try {
+    if (activeRoomCode) await leaveRoom(false);
+  } catch (error) {
+    console.warn("Room cleanup failed during sign-out; disconnect cleanup will handle presence.", error);
+  }
   await signOut(auth);
 }
 bind("#topSignOutBtn", "click", handleSignOut);
@@ -914,12 +962,12 @@ async function openApp() {
   $("#sidebarRole").textContent = isOwner ? "ROOM OWNER" : "MEMBER";
   $("#sidebarAvatar").textContent = initials(name);
   $("#topAvatar").textContent = initials(name);
-  const avatarUrl = currentUser?.photoURL || "";
+  const avatarUrl = safeAvatarUrl(currentUser?.photoURL || "");
   ["profileAvatar","sidebarAvatar","topAvatar","homeStoryAvatar","bottomProfileAvatar"].forEach((id) => {
     const node = document.getElementById(id);
     if (!node) return;
     node.textContent = initials(name);
-    node.style.backgroundImage = avatarUrl ? `url("${avatarUrl.replace(/["\\\\]/g, "")}")` : "";
+    node.style.backgroundImage = avatarUrl ? `url(${JSON.stringify(avatarUrl)})` : "";
     node.classList.toggle("has-photo", Boolean(avatarUrl));
   });
   $("#ownerPanel").classList.toggle("hidden", !isOwner);
@@ -1144,6 +1192,7 @@ function roomDirectoryEntry(roomId, meta) {
 }
 function clearOwnerOfflineTimer(hideDialog = true) {
   if (ownerOfflineTimer) { clearTimeout(ownerOfflineTimer); ownerOfflineTimer = null; }
+  if (ownerOfflineCountdownInterval) { clearInterval(ownerOfflineCountdownInterval); ownerOfflineCountdownInterval = null; }
   ownerOfflineRoomCode = null;
   ownerOfflineStartAt = 0;
   if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
@@ -1195,6 +1244,15 @@ function startOwnerOfflineCountdown(roomCode) {
     link.classList.add("hidden"); noMedia.classList.remove("hidden");
   }
   seconds.textContent = String(Math.ceil(delay / 1000));
+  if (!ownerOfflineCountdownInterval) {
+    ownerOfflineCountdownInterval = window.setInterval(() => {
+      const startedAt = Number(roomMeta?.ownerOfflineAt);
+      const secondsNode = $("#ownerLeftSeconds");
+      if (!ownerOfflineRoomCode || ownerOfflineRoomCode !== activeRoomCode || !startedAt || !secondsNode) return;
+      const remaining = Math.max(0, 10000 - ((Date.now() + serverTimeOffset) - startedAt));
+      secondsNode.textContent = String(Math.ceil(remaining / 1000));
+    }, 1000);
+  }
   status.textContent = "The owner is offline. This room will close automatically after the 10-second reconnect window.";
   $("#ownerLeftModal").classList.remove("hidden");
 
@@ -1297,7 +1355,7 @@ function updateHostControls() {
 }
 function requestSharedPlayback(resource) {
   if (!activeRoomCode) {
-    pendingIncomingShare = resource;
+    persistPendingIncomingShare(resource);
     toast("Create or join a room before loading a playlist.");
     navigateAppView("explore");
     return;
@@ -1317,7 +1375,7 @@ bind("#playlistForm", "submit", (event) => {
   if (!resource) return toast("That link isn't supported. Paste a YouTube video/playlist or a public Instagram Reel/post URL.");
   $("#playlistInput").value = "";
   requestSharedPlayback(resource);
-  toast(resource.kind === "playlist" ? "Loading the shared playlist" : "Loading shared video");
+  toast(resource.kind === "playlist" ? "Loading the shared playlist" : resource.kind === "instagram" ? "Loading the shared Instagram post" : "Loading shared video");
 });
 bind("#bulkQueueForm", "submit", (event) => {
   event.preventDefault();
@@ -1549,7 +1607,7 @@ function setSharedInstagram(resource) {
     instagramUrl: parsed.instagramUrl,
     videoId: "", videoTitle: "Instagram video", channelTitle: "Instagram · Public post",
     playlistId: "", queueIds: "", playlistIndex: 0,
-    state: "embedded", positionSec: 0, updatedAt: Date.now(), updatedBy: currentUser.uid
+    state: "embedded", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid
   };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
@@ -1723,7 +1781,7 @@ bind("#playbackSeek", "change", (event) => {
   window.setTimeout(() => publishPlayback(safePlayerState() === window.YT.PlayerState.PLAYING ? "playing" : "paused", position), 250);
   syncHostPlaybackControls();
 });
-setInterval(syncHostPlaybackControls, 1000);
+setInterval(() => { if (!document.hidden) syncHostPlaybackControls(); }, 1000);
 function onPlayerError(event) {
   const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open SyncTube directly in Chrome (not inside another app), then reload. If it still fails, send the error code to the host." };
   toast(messages[event.data] || `YouTube player error (${event.data}).`);
@@ -1735,7 +1793,7 @@ function setSharedVideo(video) {
   if (!id) return toast("That video ID is not valid");
   hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0;
-  const payload = { provider: "youtube", videoId: id, videoTitle: boundedText(video.title, 150, "Shared room video"), channelTitle: boundedText(video.channel, 100, "YouTube"), playlistId: "", queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: Date.now(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: id, videoTitle: boundedText(video.title, 150, "Shared room video"), channelTitle: boundedText(video.channel, 100, "YouTube"), playlistId: "", queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     currentVideoId = id;
@@ -1750,7 +1808,7 @@ function setSharedPlaylist(playlist) {
   if (!id) return toast("That YouTube playlist link is not valid");
   hideInstagramEmbed();
   currentPlaylistId = id; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
-  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: Date.now(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading playlist items from YouTube" });
@@ -1768,7 +1826,7 @@ function setSharedQueue(queue) {
   const playbackState = queue.state === "paused" ? "paused" : "playing";
   hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = ids; currentPlaylistIndex = playlistIndex; currentVideoId = "";
-  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(queue.title, 150, "Shared custom queue"), channelTitle: "SyncTube playlist", playlistId: "", queueIds: ids.join(","), playlistIndex, state: playbackState, positionSec, updatedAt: Date.now(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(queue.title, 150, "Shared custom queue"), channelTitle: "SyncTube playlist", playlistId: "", queueIds: ids.join(","), playlistIndex, state: playbackState, positionSec, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: queue.title || "Shared custom queue", channel: `${ids.length} videos · shared queue` });
@@ -1786,7 +1844,10 @@ function appendVideoToSharedQueue(videoId) {
   if (!id) return toast("That YouTube video link is not valid");
   let ids = currentQueueIds.slice();
   if (currentPlaylistId && playerReady && ytPlayer) {
-    try { ids = (ytPlayer.getPlaylist?.() || []).map(safeVideoId).filter(Boolean).slice(0, 100); } catch { ids = []; }
+    try {
+      ids = (ytPlayer.getPlaylist?.() || []).map(safeVideoId).filter(Boolean);
+      if (ids.length > 100) return toast("This YouTube playlist has more than 100 videos. SyncTube cannot convert it to a custom queue without dropping items.");
+    } catch { ids = []; }
   }
   if (!ids.length && currentVideoId) ids = [currentVideoId];
   if (ids.includes(id)) return toast("That video is already in the shared queue");
@@ -1801,7 +1862,7 @@ async function publishPlayback(state, positionSec) {
   if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return false;
   if (Date.now() - lastPublishAt < 450 && state === "playing") return false;
   lastPublishAt = Date.now();
-  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: Date.now(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
   setPlaybackSyncStatus("syncing");
   try {
     await set(ref(db, `rooms/${activeRoomCode}/playback`), payload);
@@ -1856,7 +1917,8 @@ function applyRemotePlayback(playback) {
   const currentState = safePlayerState();
   const drift = Math.abs(safeCurrentTime() - expected);
   if (isQueue) {
-    const index = Math.max(0, Math.floor(Number(playback.playlistIndex || 0)));
+    const requestedIndex = Math.max(0, Math.floor(Number(playback.playlistIndex || 0)));
+    const index = remoteQueueIds.length ? Math.min(remoteQueueIds.length - 1, requestedIndex) : requestedIndex;
     const nextQueue = nativePlaylistId ? [] : remoteQueueIds;
     const nextSignature = nativePlaylistId ? `youtube:${nativePlaylistId}` : `custom:${remoteQueueIds.join(",")}`;
     const currentSignature = currentPlaylistId ? `youtube:${currentPlaylistId}` : currentQueueIds.length ? `custom:${currentQueueIds.join(",")}` : "";
@@ -1889,11 +1951,10 @@ function applyRemotePlayback(playback) {
   if (drift > 2.4) ytPlayer.seekTo(expected, true);
   if (playback.state === "playing" && currentState !== window.YT.PlayerState.PLAYING) ytPlayer.playVideo();
   if (playback.state !== "playing" && currentState === window.YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
-  if (playback.state === "ended" && currentState !== window.YT.PlayerState.ENDED) ytPlayer.seekTo(expected, true);
   updateMemberStartOverlay();
 }
 setInterval(() => {
-  if (!activeRoomCode || !hasPlaylistPlayback(sharedPlayback) || !playerReady || sharedPlayback?.provider === "instagram") return;
+  if (document.hidden || !activeRoomCode || !hasPlaylistPlayback(sharedPlayback) || !playerReady || sharedPlayback?.provider === "instagram") return;
   const serverNow = Date.now() + serverTimeOffset;
   const expected = Math.max(0, Number(sharedPlayback.positionSec || 0) + (sharedPlayback.state === "playing" ? Math.max(0, serverNow - Number(sharedPlayback.updatedAt || serverNow)) / 1000 : 0));
   const actual = safeCurrentTime();
@@ -1957,6 +2018,7 @@ function cleanupRoomListeners() {
 }
 function resetRoomUi() {
   clearOwnerOfflineTimer();
+  if (document.body.classList.contains("player-fullscreen-active") || fullscreenChatPlaceholder) leaveCustomPlayerFullscreen();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
@@ -2070,33 +2132,52 @@ async function enterRoom(code) {
   }, (error) => handleRoomListenerError(code, error)));
 
   // Wait for the first playback snapshot before applying room state.
-  await new Promise((resolve, reject) => {
-    let initialSnapshot = true;
-    let timeoutId = window.setTimeout(() => {
-      unsubscribe();
-      reject(new Error("Timed out while loading room playback. Check your connection and retry."));
-    }, 15000);
-    const unsubscribe = onValue(ref(db, `${base}/playback`), (snap) => {
-      sharedPlayback = snap.val() || null;
-      if (hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
-      else if (playerReady) {
-        showPlayerEmpty(true);
-        $("#playingTitle").textContent = "Waiting for the host";
-        $("#playingChannel").textContent = "The host has not started a video yet";
-        $("#playingModeLabel").textContent = "SHARED ROOM PLAYBACK";
-        showQueueMessage("No shared playlist yet", roomIsHost() ? "Load a YouTube playlist or add videos to the room." : "The host has not added a playlist yet.");
-      }
-      if (initialSnapshot) {
-        initialSnapshot = false;
+  try {
+    await new Promise((resolve, reject) => {
+      let initialSnapshot = true;
+      let settled = false;
+      let unsubscribe = null;
+      let timeoutId = null;
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
         window.clearTimeout(timeoutId);
-        resolve();
-      }
-    }, (error) => {
-      window.clearTimeout(timeoutId);
-      reject(error);
+        if (unsubscribe) {
+          unsubscribe();
+          const index = roomUnsubs.indexOf(unsubscribe);
+          if (index >= 0) roomUnsubs.splice(index, 1);
+        }
+        reject(error);
+      };
+      timeoutId = window.setTimeout(() => fail(new Error("Timed out while loading room playback. Check your connection and retry.")), 15000);
+      unsubscribe = onValue(ref(db, `${base}/playback`), (snap) => {
+        sharedPlayback = snap.val() || null;
+        if (hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
+        else if (playerReady) {
+          showPlayerEmpty(true);
+          $("#playingTitle").textContent = "Waiting for the host";
+          $("#playingChannel").textContent = "The host has not started a video yet";
+          $("#playingModeLabel").textContent = "SHARED ROOM PLAYBACK";
+          showQueueMessage("No shared playlist yet", roomIsHost() ? "Load a YouTube playlist or add videos to the room." : "The host has not added a playlist yet.");
+        }
+        if (initialSnapshot) {
+          initialSnapshot = false;
+          settled = true;
+          window.clearTimeout(timeoutId);
+          resolve();
+        }
+      }, (error) => {
+        if (!settled) fail(error);
+        else handleRoomListenerError(code, error);
+      });
+      roomUnsubs.push(unsubscribe);
     });
-    roomUnsubs.push(unsubscribe);
-  });
+  } catch (error) {
+    cleanupRoomListeners();
+    await removePresenceSession(code);
+    if (activeRoomCode === code) resetRoomUi();
+    throw error;
+  }
 
   roomUnsubs.push(onValue(ref(db, `${base}/participants`), (snap) => {
     renderParticipants(snap.val() || {});
@@ -2206,7 +2287,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
       playlistIndex: 0,
       state: "paused",
       positionSec: 0,
-      updatedAt: Date.now(),
+      updatedAt: serverTimestamp(),
       updatedBy: currentUser.uid
     });
     playbackCreated = true;
@@ -2291,6 +2372,14 @@ function hasAnyOnlinePresence(presence) {
 }
 
 async function leaveRoom(showToast = true) {
+  if (!activeRoomCode) return;
+  if (leaveRoomInFlight) return leaveRoomInFlight;
+  const pendingLeave = performLeaveRoom(showToast);
+  leaveRoomInFlight = pendingLeave;
+  try { await pendingLeave; }
+  finally { if (leaveRoomInFlight === pendingLeave) leaveRoomInFlight = null; }
+}
+async function performLeaveRoom(showToast = true) {
   if (!activeRoomCode) return;
   const oldCode = activeRoomCode;
   const oldRoomMeta = roomMeta;
@@ -2953,7 +3042,6 @@ window.addEventListener("resize", () => {
   if (document.body.classList.contains("player-fullscreen-active")) revealFullscreenControls();
   resizeYouTubePlayer();
 }, { passive: true });
-window.addEventListener("resize", resizeYouTubePlayer, { passive: true });
 bind("#closeAccountSheetBtn", "click", closeAccountSheet);
 bind("#accountSheet", "click", (event) => { if (event.target === $("#accountSheet")) closeAccountSheet(); });
 bind("#accountSignOutBtn", "click", async () => { closeAccountSheet(); await handleSignOut(); });
@@ -3012,10 +3100,13 @@ async function listenOwnerMembers() {
         button.addEventListener("click", async () => {
           button.disabled=true;
           try {
+            const updates = {
+              [`approvalRequests/${uid}`]: {status, reviewedAt:serverTimestamp(), reviewedBy:currentUser.uid}
+            };
             if (status === "approved") {
-              await set(ref(db, `members/${uid}`), {active:true,role:"member",displayName:boundedText(request.displayName,32,"Member"),addedBy:currentUser.uid,createdAt:serverTimestamp()});
+              updates[`members/${uid}`] = {active:true,role:"member",displayName:boundedText(request.displayName,32,"Member"),addedBy:currentUser.uid,createdAt:serverTimestamp()};
             }
-            await update(ref(db, `approvalRequests/${uid}`), {status, reviewedAt:serverTimestamp(), reviewedBy:currentUser.uid});
+            await update(ref(db), updates);
             toast(status==="approved"?"Account approved.":"Request declined.");
           } catch(error) { setMessage("#ownerMessage", `Could not update request: ${error.message}`, "error"); button.disabled=false; }
         });
@@ -3071,7 +3162,7 @@ window.addEventListener("appinstalled", () => {
 });
 
 // Initial UI state and basic keyboard conveniences.
-showGate(configReady ? "auth" : "auth");
+showGate("auth");
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => { /* share-to-app requires an installable PWA; app remains usable without SW */ });
 }
