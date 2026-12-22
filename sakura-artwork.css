@@ -62,8 +62,8 @@
  #homeView .feature-card, #homeView .playlist-intro, #homeView .watch-session, #homeView .player-card, #homeView .room-directory-section, #homeView .chat-box, #homeView .dm-panel, #homeView .profile-panel, #homeView .admin-console-intro{
   background-color:rgba(10,22,22,.78)!important;border-color:rgba(225,239,228,.13)!important;
 }
-@media(max-width:720px){
-  /* The supplied canvas was drawn sideways; rotate the complete artwork into portrait. */
+@media(max-width:720px) and (orientation: portrait){
+  /* The supplied canvas was drawn sideways; rotate only on narrow portrait screens. */
   #sakuraArtworkBackdrop .sakura-art-image,
   #sakuraArtworkEffects{
     left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
