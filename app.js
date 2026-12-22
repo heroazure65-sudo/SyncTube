@@ -26,7 +26,7 @@ const requiredFirebaseValues = [firebaseConfig.apiKey, firebaseConfig.authDomain
 const configReady = requiredFirebaseValues.every((value) => typeof value === "string" && value && !value.includes("YOUR_"));
 let app = null, auth = null, db = null, currentUser = null, memberProfile = null;
 let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = null;
-let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
+let pendingIncomingShare = null, incomingShareImportBusy = false, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 const PLAYER_PREFS_KEY = "synctube-player-preferences";
 let localPlayerPrefs = { speed: 1, volume: 100, muted: false, captionSize: 0 };
@@ -208,19 +208,22 @@ function processIncomingShare() {
   } else toast("Only the room host can add videos to the shared playlist.");
 }
 
-function importIncomingShare() {
-  if (!pendingIncomingShare) return;
-  if (!activeRoomCode) return toast("Create or join a room before loading shared content.");
-  if (!roomIsHost()) return toast("Only the room host can add videos to the shared playlist.");
+async function importIncomingShare() {
+  if (!pendingIncomingShare || incomingShareImportBusy) return false;
+  if (!activeRoomCode) { toast("Create or join a room before loading shared content."); return false; }
+  if (!roomIsHost()) { toast("Only the room host can add videos to the shared playlist."); return false; }
   const resource = pendingIncomingShare;
-  clearPendingIncomingShare();
-  if (resource.kind === "playlist") {
-    setSharedPlaylist(resource);
-    toast("YouTube playlist received and shared with the room");
-    return;
+  incomingShareImportBusy = true;
+  try {
+    let imported = false;
+    if (resource.kind === "playlist") imported = await setSharedPlaylist(resource);
+    else if (resource.kind === "instagram") imported = await setSharedInstagram(resource);
+    else imported = await appendVideoToSharedQueue(resource.videoId);
+    if (imported) clearPendingIncomingShare();
+    return Boolean(imported);
+  } finally {
+    incomingShareImportBusy = false;
   }
-  if (resource.kind === "instagram") return setSharedInstagram(resource);
-  appendVideoToSharedQueue(resource.videoId);
 }
 
 
@@ -1598,9 +1601,9 @@ function renderInstagramEmbed(instagramUrl, title = "Instagram video") {
   }
 }
 function setSharedInstagram(resource) {
-  if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can load content into the shared room.");
+  if (!activeRoomCode || !roomIsHost()) { toast("Only the room host can load content into the shared room."); return false; }
   const parsed = parseInstagramLink(resource.instagramUrl);
-  if (!parsed) return toast("Paste a public Instagram Reel or post link.");
+  if (!parsed) { toast("Paste a public Instagram Reel or post link."); return false; }
   currentPlaylistId = ""; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
   const payload = {
     provider: "instagram",
@@ -1609,13 +1612,14 @@ function setSharedInstagram(resource) {
     playlistId: "", queueIds: "", playlistIndex: 0,
     state: "embedded", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid
   };
-  set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
+  return set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     renderInstagramEmbed(parsed.instagramUrl, payload.videoTitle);
     showQueueMessage("Instagram video shared", "The public Instagram post is embedded above. Instagram controls playback; SyncTube synchronizes the shared link, not the play/pause position.");
     $("#queueCount").textContent = "1 post";
     toast("Instagram post shared with the room");
-  }).catch((error) => toast(`Could not share the Instagram link: ${error.message}`));
+    return true;
+  }).catch((error) => { toast(`Could not share the Instagram link: ${error.message}`); return false; });
 }
 
 function setPlayerState(state) {
@@ -1803,31 +1807,32 @@ function setSharedVideo(video) {
   }).catch((error) => toast(`Could not update the room: ${error.message}`));
 }
 function setSharedPlaylist(playlist) {
-  if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
+  if (!activeRoomCode || !roomIsHost()) { toast("Only the room host can change shared playback"); return false; }
   const id = safePlaylistId(playlist.playlistId);
-  if (!id) return toast("That YouTube playlist link is not valid");
+  if (!id) { toast("That YouTube playlist link is not valid"); return false; }
   hideInstagramEmbed();
   currentPlaylistId = id; currentQueueIds = []; currentPlaylistIndex = 0; currentVideoId = "";
   const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(playlist.title, 150, "Shared YouTube playlist"), channelTitle: "YouTube playlist", playlistId: id, queueIds: "", playlistIndex: 0, state: "playing", positionSec: 0, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
-  set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
+  return set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: playlist.title || "Shared YouTube playlist", channel: "Loading playlist items from YouTube" });
     if (playerReady && ytPlayer) ytPlayer.loadPlaylist({ listType: "playlist", list: id, index: 0 });
     window.setTimeout(renderPlaylistQueue, 1200);
     toast("Playlist shared with the room");
-  }).catch((error) => toast(`Could not share playlist: ${error.message}`));
+    return true;
+  }).catch((error) => { toast(`Could not share playlist: ${error.message}`); return false; });
 }
 function setSharedQueue(queue) {
-  if (!activeRoomCode || !roomIsHost()) return toast("Only the room host can change shared playback");
+  if (!activeRoomCode || !roomIsHost()) { toast("Only the room host can change shared playback"); return false; }
   const ids = splitSafeQueue(queue.videoIds);
-  if (!ids.length) return toast("This custom queue has no valid video IDs");
+  if (!ids.length) { toast("This custom queue has no valid video IDs"); return false; }
   const playlistIndex = Math.min(ids.length - 1, Math.max(0, Math.floor(Number(queue.playlistIndex) || 0)));
   const positionSec = Math.max(0, Number(queue.positionSec) || 0);
   const playbackState = queue.state === "paused" ? "paused" : "playing";
   hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = ids; currentPlaylistIndex = playlistIndex; currentVideoId = "";
   const payload = { provider: "youtube", videoId: "", videoTitle: boundedText(queue.title, 150, "Shared custom queue"), channelTitle: "SyncTube playlist", playlistId: "", queueIds: ids.join(","), playlistIndex, state: playbackState, positionSec, updatedAt: serverTimestamp(), updatedBy: currentUser.uid };
-  set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
+  return set(ref(db, `rooms/${activeRoomCode}/playback`), payload).then(() => {
     sharedPlayback = { ...payload, updatedAt: Date.now() + serverTimeOffset };
     updateNowPlaying({ title: queue.title || "Shared custom queue", channel: `${ids.length} videos · shared queue` });
     if (playerReady && ytPlayer) {
@@ -1836,27 +1841,29 @@ function setSharedQueue(queue) {
     }
     window.setTimeout(renderPlaylistQueue, 1200);
     toast("Custom queue shared with the room");
-  }).catch((error) => toast(`Could not share queue: ${error.message}`));
+    return true;
+  }).catch((error) => { toast(`Could not share queue: ${error.message}`); return false; });
 }
 function appendVideoToSharedQueue(videoId) {
-  if (!roomIsHost()) return toast("Only the room host can add videos to the shared queue");
+  if (!roomIsHost()) { toast("Only the room host can add videos to the shared queue"); return false; }
   const id = safeVideoId(videoId);
-  if (!id) return toast("That YouTube video link is not valid");
+  if (!id) { toast("That YouTube video link is not valid"); return false; }
   let ids = currentQueueIds.slice();
   if (currentPlaylistId && playerReady && ytPlayer) {
     try {
       ids = (ytPlayer.getPlaylist?.() || []).map(safeVideoId).filter(Boolean);
-      if (ids.length > 100) return toast("This YouTube playlist has more than 100 videos. SyncTube cannot convert it to a custom queue without dropping items.");
+      if (ids.length > 100) { toast("This YouTube playlist has more than 100 videos. SyncTube cannot convert it to a custom queue without dropping items."); return true; }
     } catch { ids = []; }
   }
   if (!ids.length && currentVideoId) ids = [currentVideoId];
-  if (ids.includes(id)) return toast("That video is already in the shared queue");
-  if (ids.length >= 100) return toast("The shared custom queue is full (100 videos)");
+  if (ids.includes(id)) { toast("That video is already in the shared queue"); return true; }
+  if (ids.length >= 100) { toast("The shared custom queue is full (100 videos)"); return true; }
   const index = Math.max(0, Math.min(ids.length - 1, currentPlaylistIndex));
   const positionSec = safeCurrentTime();
   ids.push(id);
-  setSharedQueue({ videoIds: ids, playlistIndex: index, positionSec, state: sharedPlayback?.state === "paused" ? "paused" : "playing", title: "Shared room queue" });
+  const saved = setSharedQueue({ videoIds: ids, playlistIndex: index, positionSec, state: sharedPlayback?.state === "paused" ? "paused" : "playing", title: "Shared room queue" });
   toast("Video added to the end of the shared queue");
+  return saved;
 }
 async function publishPlayback(state, positionSec) {
   if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return false;
