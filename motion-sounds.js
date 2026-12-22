@@ -143,7 +143,6 @@
     if (now - lastTapAt < 55) return;
     lastTapAt = now;
     if (target.matches("[data-app-view], [data-open-view]")) play("navigate");
-    else if (target.id === "hostPlayPauseBtn") play("tap");
     else play("tap");
   }
 
@@ -165,21 +164,17 @@
   function start() {
     mountSettings();
     watchToasts();
-    const workspace = document.querySelector(".workspace");
-    if (workspace) {
-      const observer = new MutationObserver(() => {
-        mountSettings();
-        watchToasts();
-      });
-      observer.observe(workspace, { childList:true, subtree:true });
-    } else {
-      const observer = new MutationObserver(() => {
-        mountSettings();
-        watchToasts();
-        if (document.getElementById("profileView")) observer.disconnect();
-      });
-      observer.observe(document.documentElement, { childList:true, subtree:true });
-    }
+    const root = document.querySelector(".workspace") || document.documentElement;
+    const finishMounting = () => {
+      mountSettings();
+      watchToasts();
+      const settingsMounted = Boolean(document.getElementById("syncSoundSettings"));
+      const toastObserved = document.getElementById("toast")?.dataset.soundObserver === "true";
+      if (settingsMounted && toastObserved) observer.disconnect();
+    };
+    const observer = new MutationObserver(finishMounting);
+    observer.observe(root, { childList:true, subtree:true });
+    finishMounting();
     document.addEventListener("click", handleClick, true);
     document.addEventListener("submit", (event) => {
       if (event.target && event.target.id === "chatForm") play("send");
