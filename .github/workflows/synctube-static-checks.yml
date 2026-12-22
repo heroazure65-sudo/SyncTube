@@ -64,7 +64,7 @@ jobs:
           const fs = require("node:fs");
           const vm = require("node:vm");
           const zlib = require("node:zlib");
-          const encoded = Array.from({length: 7}, (_, i) => {
+          const encoded = Array.from({length: 8}, (_, i) => {
             const path = `assets/sakura-lake-3d-part-${String(i + 1).padStart(2, "0")}.b64`;
             return fs.readFileSync(path, "utf8").trim();
           }).join("");
