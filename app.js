@@ -276,6 +276,10 @@ function setupAppScreens() {
     sakuraBackdrop.classList.add("sakura-home-background");
     home.prepend(sakuraBackdrop);
   }
+  // The 3D scene must share Home's stacking context; leaving it on <body>
+  // makes its full-viewport iframe appear above every other app screen.
+  const sakuraSceneFrame = $("#sakuraLakeScene");
+  if (sakuraSceneFrame) home.prepend(sakuraSceneFrame);
   const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
