@@ -165,14 +165,16 @@
     mountSettings();
     watchToasts();
     const root = document.querySelector(".workspace") || document.documentElement;
-    const observer = new MutationObserver(() => {
+    const finishMounting = () => {
       mountSettings();
       watchToasts();
       const settingsMounted = Boolean(document.getElementById("syncSoundSettings"));
       const toastObserved = document.getElementById("toast")?.dataset.soundObserver === "true";
       if (settingsMounted && toastObserved) observer.disconnect();
-    });
+    };
+    const observer = new MutationObserver(finishMounting);
     observer.observe(root, { childList:true, subtree:true });
+    finishMounting();
     document.addEventListener("click", handleClick, true);
     document.addEventListener("submit", (event) => {
       if (event.target && event.target.id === "chatForm") play("send");
