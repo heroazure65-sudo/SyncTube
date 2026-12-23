@@ -68,6 +68,99 @@
     if(canvas.parentElement!==backdrop) backdrop.appendChild(canvas);
   }
 
+
+  function patchConcurrentWaterRipples(source) {
+    const replaceOnce = (needle, replacement, label) => {
+      const first = source.indexOf(needle);
+      if (first < 0 || source.indexOf(needle, first + needle.length) >= 0) {
+        throw new Error("Sakura water-ripple patch could not safely find " + label + ".");
+      }
+      source = source.slice(0, first) + replacement + source.slice(first + needle.length);
+    };
+
+    replaceOnce(
+      "          uniform vec2 uTapPos;\n          uniform float uTapAge;",
+      "          uniform vec4 uTapRipples[4];",
+      "water shader ripple uniforms"
+    );
+    replaceOnce(
+      "            if (uTapAge >= 0.0 && uTapAge < 3.4) {\n" +
+      "              vec2 dp = p - uTapPos;\n" +
+      "              float d = length(dp) + 0.001;\n" +
+      "              float front = uTapAge * 5.0;\n" +
+      "              float amp = cos((d - front) * 5.2) * exp(-abs(d - front) * 0.95) * exp(-uTapAge * 1.0) * 0.22;\n" +
+      "              grad += (dp / d) * amp;\n" +
+      "            }",
+      "            for (int rippleIndex = 0; rippleIndex < 4; rippleIndex++) {\n" +
+      "              vec4 ripple = uTapRipples[rippleIndex];\n" +
+      "              float rippleAge = ripple.z;\n" +
+      "              if (ripple.w > 0.5 && rippleAge >= 0.0 && rippleAge < 3.4) {\n" +
+      "                vec2 dp = p - ripple.xy;\n" +
+      "                float d = length(dp) + 0.001;\n" +
+      "                float front = rippleAge * 5.0;\n" +
+      "                float amp = cos((d - front) * 5.2) * exp(-abs(d - front) * 0.95) * exp(-rippleAge * 1.0) * 0.22;\n" +
+      "                grad += (dp / d) * amp;\n" +
+      "              }\n" +
+      "            }",
+      "single water ripple shader block"
+    );
+    replaceOnce(
+      "        uTapPos: { value: state.tapPos },\n        uTapAge: { value: 99.0 },",
+      "        uTapRipples: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 99, 0)) },",
+      "water shader uniforms object"
+    );
+    replaceOnce(
+      "        uWaterNormal: { value: waterNormalTex }\n      };",
+      "        uWaterNormal: { value: waterNormalTex }\n      };\n\n" +
+      "      // Four independent slots let ripples overlap instead of replacing one another.\n" +
+      "      const waterTapRippleSlots = Array.from({ length: 4 }, () => ({ x: 0, z: 0, time: -99 }));\n" +
+      "      let nextWaterTapRippleSlot = 0;\n" +
+      "      function triggerWaterTapRipple(x, z) {\n" +
+      "        state.tapPos.set(x, z);\n" +
+      "        state.tapTime = state.simTime;\n" +
+      "        const slotIndex = nextWaterTapRippleSlot;\n" +
+      "        const slot = waterTapRippleSlots[slotIndex];\n" +
+      "        slot.x = x;\n" +
+      "        slot.z = z;\n" +
+      "        slot.time = state.simTime;\n" +
+      "        waterUniforms.uTapRipples.value[slotIndex].set(x, z, 0, 1);\n" +
+      "        nextWaterTapRippleSlot = (slotIndex + 1) % waterTapRippleSlots.length;\n" +
+      "      }",
+      "concurrent ripple slot manager"
+    );
+    replaceOnce(
+      "          waterUniforms.uTapAge.value = state.simTime - state.tapTime;",
+      "          for (let rippleIndex = 0; rippleIndex < waterTapRippleSlots.length; rippleIndex++) {\n" +
+      "            const ripple = waterTapRippleSlots[rippleIndex];\n" +
+      "            const age = state.simTime - ripple.time;\n" +
+      "            waterUniforms.uTapRipples.value[rippleIndex].set(\n" +
+      "              ripple.x, ripple.z, age, age >= 0 && age < 3.4 ? 1 : 0\n" +
+      "            );\n" +
+      "          }",
+      "render-loop ripple ages"
+    );
+    replaceOnce(
+      "          state.tapPos.set(mooredBoat.position.x, mooredBoat.position.z);\n          state.tapTime = state.simTime;",
+      "          triggerWaterTapRipple(mooredBoat.position.x, mooredBoat.position.z);",
+      "boat water-ripple trigger"
+    );
+    replaceOnce(
+      "          state.tapPos.set(hitPoint.x, hitPoint.z);\n          state.tapTime = state.simTime;",
+      "          triggerWaterTapRipple(hitPoint.x, hitPoint.z);",
+      "water touch ripple trigger"
+    );
+
+    const requiredMarkers = [
+      "uniform vec4 uTapRipples[4]",
+      "triggerWaterTapRipple(hitPoint.x, hitPoint.z)",
+      "waterTapRippleSlots.length"
+    ];
+    if (requiredMarkers.some(marker => !source.includes(marker))) {
+      throw new Error("The overlapping water-ripple patch did not apply completely.");
+    }
+    return source;
+  }
+
   async function start() {
     const homeReady=await waitForHome();
     const backdrop=getBackdrop();
@@ -157,10 +250,11 @@
       if(!encoded || encoded.length%4!==0) throw new Error("Scene bundle encoding is invalid.");
       const binary=atob(encoded),bytes=new Uint8Array(binary.length);
       for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
-      const source=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+      let source=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
       if(!source.includes("synctube:sakura-settings") || !source.includes("new THREE.WebGLRenderer")) {
         throw new Error("Scene bundle validation failed.");
       }
+      source=patchConcurrentWaterRipples(source);
 
       const blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
       const script=document.createElement("script");
