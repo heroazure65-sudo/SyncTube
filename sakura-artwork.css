@@ -265,5 +265,4 @@
 
 
 /* The former green illustration is retired; retain only the night-sky fallback. */
-#sakuraArtworkBackdrop .sakura-art-image,
 #homeView > #sakuraArtworkBackdrop.sakura-home-background{background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%)!important}
