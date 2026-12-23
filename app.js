@@ -269,7 +269,8 @@ function setupAppScreens() {
   const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
-  const home = makeAppView("home", "Home", "Welcome to Panchtupi Community.");
+  const home = makeAppView("home", "Home", "");
+  home.querySelector(".view-heading")?.remove();
   // Keep the artwork inside Home's own stacking context; the app shell paints above body-level backgrounds.
   const sakuraBackdrop = $("#sakuraArtworkBackdrop");
   if (sakuraBackdrop) {
@@ -332,32 +333,21 @@ function setupAppScreens() {
       primaryNav.append(button);
     }
   }
-  const homeHero = document.createElement("section");
-  homeHero.className = "home-welcome";
-  const homeHeroCopy = document.createElement("div");
-  homeHeroCopy.className = "home-welcome-copy";
-  const panchtupiGreetings = [
-    "Enjoy with Panchtupi Community",
-    "Make memories with Panchtupi",
-    "Watch together, Panchtupi",
-    "Your Panchtupi moments start here",
-    "Share the fun with Panchtupi",
-    "One community, one screen — Panchtupi",
-    "Good videos are better with Panchtupi",
-    "Let us enjoy together, Panchtupi"
+  const panchtupiWelcomeMessages = [
+    "Welcome to Panchtupi Community",
+    "Welcome back to Panchtupi",
+    "Welcome to Panchtupi — enjoy together",
+    "Welcome, Panchtupi friends",
+    "Welcome to Panchtupi — make memories",
+    "Welcome to Panchtupi — let us watch",
+    "Welcome to Panchtupi — have fun",
+    "Welcome to Panchtupi — enjoy the moment"
   ];
-  const greetingIndex = Math.floor(Math.random() * panchtupiGreetings.length);
-  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WELCOME</span><h2 id="panchtupiGreeting"></h2><p>Touch the water, lanterns and blossoms.</p>';
-  homeHeroCopy.querySelector("#panchtupiGreeting").textContent = panchtupiGreetings[greetingIndex];
-  const homeActions = document.createElement("div");
-  homeActions.className = "home-actions home-welcome-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Create room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Browse rooms</button>';
-  homeHero.append(homeHeroCopy, ...(sakuraStage ? [sakuraStage] : []), homeActions);
-
-  const homeCurrentRoom = document.createElement("section");
-  homeCurrentRoom.className = "home-current-room";
-  homeCurrentRoom.innerHTML = '<div class="home-current-room-copy"><span class="eyebrow">CURRENT SESSION</span><h2 id="homeCurrentRoomTitle">No room open yet</h2><p id="homeCurrentRoomText">Find a public watch party or create a room. Your active room will appear here.</p></div><div class="home-current-room-actions"><button class="btn btn-quiet btn-small" id="homeCurrentRoomWatch" type="button">Find a room</button><button class="text-button" id="homeCurrentRoomChat" type="button">Browse rooms ↗</button></div></section>';
-  home.append(homeHero, homeCurrentRoom);
+  const welcomeMessage = document.createElement("p");
+  welcomeMessage.className = "home-welcome-line";
+  welcomeMessage.textContent = panchtupiWelcomeMessages[Math.floor(Math.random() * panchtupiWelcomeMessages.length)];
+  welcomeMessage.setAttribute("aria-label", welcomeMessage.textContent);
+  home.append(welcomeMessage);
 
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "feature-card room-directory-section";
@@ -469,14 +459,9 @@ function setupAppScreens() {
   [$("#publicRoomList"), $("#privateRoomList")].filter(Boolean).forEach((list) => {
     new MutationObserver(filterRooms).observe(list, { childList: true, subtree: true });
   });
-  bind("#homeCreateRoomBtn", "click", () => openRoomModal("create"));
-  bind("#homeJoinRoomBtn", "click", () => { setRoomsTab("discover"); navigateAppView("watch"); });
-  bind("#homeCurrentRoomWatch", "click", () => { if (!activeRoomCode) setRoomsTab("discover"); navigateAppView("watch"); });
-  bind("#homeCurrentRoomChat", "click", () => {
-    if (!activeRoomCode) { setRoomsTab("discover"); return navigateAppView("watch"); }
-    navigateAppView("watch");
-    document.querySelector('[data-watch-content="live"]')?.click();
-  });
+
+
+
   bind("#createRoomFromRoomsBtn", "click", () => openRoomModal("create"));
   bind("#legacyRoomJoinBtn", "click", () => openRoomModal("legacy"));
   bind("#profileAccountDetailsBtn", "click", openAccountSheet);
