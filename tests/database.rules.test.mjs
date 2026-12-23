@@ -151,6 +151,20 @@ before(async () => {
           },
           playback: playback()
         },
+        LEGACY1: {
+          meta: {
+            ownerUid: "owner-user-2026",
+            ownerName: "Room Owner",
+            name: "Older room without visibility",
+            createdAt: now,
+            status: "active"
+          },
+          participants: {
+            "owner-user-2026": true,
+            "member-user-2026": true
+          },
+          playback: playback()
+        },
         OWNERON1: {
           meta: meta("owner-user-2026", "private"),
           participants: {
@@ -303,6 +317,17 @@ test("private room metadata and joining are limited to invited approved accounts
   await assertFails(set(pathFor("outsider-user-26", "rooms/PRIVATE1/participants/outsider-user-26"), true));
   await assertSucceeds(set(pathFor("invited-user-2026", "rooms/PRIVATE1/participants/invited-user-2026"), true));
   await assertFails(get(pathFor("paused-user-2026", "rooms/PRIVATE1/meta")));
+});
+
+test("legacy rooms without visibility are not readable or joinable as public rooms", async () => {
+  // The owner and already-joined members retain access to their existing room.
+  await assertSucceeds(get(pathFor("owner-user-2026", "rooms/LEGACY1/meta")));
+  await assertSucceeds(get(pathFor("member-user-2026", "rooms/LEGACY1/meta")));
+
+  // Missing visibility must never make an old room public by default.
+  await assertFails(get(pathFor("outsider-user-26", "rooms/LEGACY1/meta")));
+  await assertFails(set(pathFor("outsider-user-26", "rooms/LEGACY1/participants/outsider-user-26"), true));
+  await assertFails(get(pathFor("paused-user-2026", "rooms/LEGACY1/meta")));
 });
 
 test("private invitation lists are room-owner-only while invitees can read their own entry", async () => {
