@@ -216,3 +216,70 @@
   max-height:none!important;
   object-fit:cover!important;
 }
+
+
+/* Final viewport-level composition: the 3D renderer is a fixed Home background,
+   not a card or an aspect-ratio stage inside the hero content. */
+#homeView{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:visible!important;
+  min-height:calc(100svh - 128px)!important;
+  background:transparent!important;
+}
+#homeView > #sakuraArtworkBackdrop.sakura-home-background{
+  display:block!important;
+  position:fixed!important;
+  inset:0!important;
+  width:100vw!important;
+  height:100vh!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  max-width:none!important;
+  z-index:0!important;
+  overflow:hidden!important;
+  pointer-events:none!important;
+  transform:none!important;
+}
+#homeView > #sakuraArtworkBackdrop canvas.sakura-scene-canvas,
+#homeView > #sakuraArtworkBackdrop canvas:not(#sakuraArtworkEffects){
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:100%!important;
+  min-height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:cover!important;
+  pointer-events:none!important;
+}
+#homeView > #sakuraArtworkBackdrop #sakuraArtworkEffects{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  pointer-events:none!important;
+}
+#homeView > #sakuraArtworkBackdrop.sakura-scene-active .sakura-art-image{
+  display:none!important;
+}
+#homeView > :not(#sakuraArtworkBackdrop){
+  position:relative!important;
+  z-index:5!important;
+}
+#homeView > .view-heading,
+#homeView > .home-welcome,
+#homeView .home-welcome-copy,
+#homeView .home-welcome-actions{
+  visibility:visible!important;
+  opacity:1!important;
+}
+@media(max-width:720px){
+  #homeView{min-height:calc(100svh - 112px)!important}
+  #homeView > #sakuraArtworkBackdrop.sakura-home-background{
+    height:100svh!important;
+    height:100dvh!important;
+  }
+}
