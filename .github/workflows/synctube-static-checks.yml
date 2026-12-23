@@ -13,6 +13,8 @@ on:
       - "sw.js"
       - "manifest.webmanifest"
       - "firebase.json"
+      - "api/**"
+      - ".gitignore"
       - "tests/**"
       - ".github/workflows/synctube-static-checks.yml"
   push:
@@ -49,6 +51,40 @@ jobs:
         run: |
           node --check app.js
           node --check sw.js
+      - name: Scan tracked files for committed credentials
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tracked = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout.split(b"\0")
+          patterns = {
+              "private-key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+              "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
+              "AWS access key": re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
+              "Slack token": re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b"),
+              "Stripe secret key": re.compile(r"\bsk_(?:live|test)_[A-Za-z0-9]{16,}\b"),
+              "service-account private key": re.compile(r'"private_key"\s*:\s*"-----BEGIN (?:RSA )?PRIVATE KEY-----')
+          }
+          findings = []
+          for raw_path in tracked:
+              if not raw_path:
+                  continue
+              path = Path(raw_path.decode("utf-8", "surrogateescape"))
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              for label, pattern in patterns.items():
+                  for match in pattern.finditer(content):
+                      line = content.count("\n", 0, match.start()) + 1
+                      findings.append(f"{path}:{line}: {label}")
+          if findings:
+              print("\n".join(findings))
+              raise SystemExit("Potential committed credentials found. Secret values are not printed.")
+          print(f"Scanned {len(tracked)} tracked paths for high-confidence credential formats; no matches.")
+          PY
       - name: Check HTML IDs are unique
         run: |
           python3 - <<'PY'
@@ -96,6 +132,8 @@ jobs:
               "public directory requires active membership": "active" in rules["publicRooms"][".read"],
               "member directory requires active membership": "active" in rules["memberDirectory"][".read"],
               "private room participant join checks invitation": "access" in room["participants"]["$uid"][".write"],
+              "missing visibility cannot grant room metadata access": "!data.child('visibility').exists()" not in room["meta"][".read"],
+              "missing visibility cannot grant participant joining": "!root.child('rooms').child($roomCode).child('meta').child('visibility').exists()" not in room["participants"]["$uid"][".write"],
               "private room invitation list is owner-scoped": "meta" in room["access"][".read"],
               "owner-offline marker uses presence check": "ownerPresence" in room["meta"][".write"],
               "last-member closure uses empty presence": "presence" in room["meta"][".write"],
