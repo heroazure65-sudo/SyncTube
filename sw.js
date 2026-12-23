@@ -1,13 +1,13 @@
-const CACHE_NAME = "synctube-shell-v55";
+const CACHE_NAME = "synctube-shell-v56";
 const APP_FILES = [
   "./index.html",
   "./styles.css",
   "./product-ui.css",
   "./sakura-artwork-loader.js",
+  "./assets/vendor/three.min.js",
   "./sakura-artwork.css",
   "./turnstile.css",
   "./turnstile-config.js",
-  "./assets/sakura-user-art.webp",
   "./assets/sakura-artwork-part-01.b64",
   "./assets/sakura-artwork-part-02.b64",
   "./assets/sakura-artwork-part-03.b64",
@@ -52,7 +52,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isCriticalModule = /\/(app\.js|firebase-config\.js)$/.test(url.pathname);
-  const isAppShellAsset = /\/(index\.html|styles\.css|product-ui\.css|sakura-artwork-loader\.js|sakura-artwork\.css|sakura-user-art\.webp|sakura-artwork-part-0[1-8]\.b64|turnstile\.css|turnstile-config\.js|motion-sounds\.js)$/.test(url.pathname);
+  const isAppShellAsset = /\/(index\.html|styles\.css|product-ui\.css|sakura-artwork-loader\.js|sakura-artwork\.css|assets/vendor/three\.min\.js|sakura-artwork-part-0[1-8]\.b64|turnstile\.css|turnstile-config\.js|motion-sounds\.js)$/.test(url.pathname);
 
   if (request.mode === "navigate") {
     event.respondWith(
