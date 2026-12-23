@@ -614,15 +614,15 @@ function updateRoomPageAvailability() {
   updateHomeCurrentRoom();
 }
 function updateHomeCurrentRoom() {
-  const title = $("#homeCurrentRoomTitle"), copy = $("#homeCurrentRoomText");
-  if (!title || !copy) return;
   const joined = Boolean(activeRoomCode && roomMeta);
-  const currentRoom = $("#homeView .home-current-room");
-  currentRoom?.classList.toggle("is-active", joined);
   const headerStatus = $("#socialHeaderRoomStatus");
   const headerName = $("#socialHeaderRoomName");
   if (headerStatus) headerStatus.hidden = !joined;
   if (headerName) headerName.textContent = joined ? (roomMeta.name || "In a room") : "";
+  const title = $("#homeCurrentRoomTitle"), copy = $("#homeCurrentRoomText");
+  if (!title || !copy) return;
+  const currentRoom = $("#homeView .home-current-room");
+  currentRoom?.classList.toggle("is-active", joined);
   if (joined) {
     title.textContent = roomMeta.name || "Your current room";
     copy.textContent = roomMeta.visibility === "private"
