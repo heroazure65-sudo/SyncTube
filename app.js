@@ -527,7 +527,12 @@ function setupAppScreens() {
     prefs.soundVolume = Math.max(0,Math.min(1,Number.isFinite(Number(prefs.soundVolume))?Number(prefs.soundVolume):.55));
     prefs.touchSensitivity = Math.max(.5,Math.min(2,Number(prefs.touchSensitivity)||1));
     const save = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
-    const emit = patch => window.dispatchEvent(new CustomEvent("synctube:sakura-settings",{detail:patch}));
+    const emit = patch => {
+      const home=document.getElementById("homeView");
+      const active=document.body?.dataset.gate==="app" && Boolean(home && !home.hidden) && !document.hidden;
+      const detail=active?patch:{...patch,paused:true,soundEnabled:false};
+      window.dispatchEvent(new CustomEvent("synctube:sakura-settings",{detail}));
+    };
     const $id = id => document.getElementById(id);
     const soundBtn=$id("sakuraSoundToggle"), soundRange=$id("sakuraSoundVolume"), soundVal=$id("sakuraSoundVolVal");
     const quality=$id("sakuraQualitySelect"), breeze=$id("sakuraBreezeRange"), breezeVal=$id("sakuraBreezeVal");
