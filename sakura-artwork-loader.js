@@ -61,6 +61,8 @@
     set("object-fit","cover");
     set("z-index","0");
     set("pointer-events","auto");
+    // Keep page scrolling vertical while the scene handles its own two-finger zoom.
+    set("touch-action","pan-y");
     canvas.setAttribute("aria-hidden","true");
     canvas.classList.add("sakura-scene-canvas");
     if(canvas.parentElement!==backdrop) backdrop.appendChild(canvas);
