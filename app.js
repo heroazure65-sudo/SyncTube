@@ -347,7 +347,7 @@ function setupAppScreens() {
     "Let us enjoy together, Panchtupi"
   ];
   const greetingIndex = Math.floor(Math.random() * panchtupiGreetings.length);
-  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WELCOME</span><h2 id="panchtupiGreeting"></h2><p>Watch, chat and enjoy videos together.</p>';
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WELCOME</span><h2 id="panchtupiGreeting"></h2><p>Touch the water, lanterns and blossoms.</p>';
   homeHeroCopy.querySelector("#panchtupiGreeting").textContent = panchtupiGreetings[greetingIndex];
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
