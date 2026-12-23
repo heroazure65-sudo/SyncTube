@@ -14,13 +14,33 @@
     });
   }
 
+  function isHomeActive() {
+    const home=document.getElementById("homeView");
+    return document.body?.dataset.gate==="app" && Boolean(home && !home.hidden) && !document.hidden;
+  }
+
+  function waitForActiveHome() {
+    return new Promise(resolve => {
+      if(isHomeActive()) return resolve(true);
+      const observer=new MutationObserver(check);
+      function check() {
+        if(!isHomeActive()) return;
+        observer.disconnect();
+        document.removeEventListener("visibilitychange",check);
+        resolve(true);
+      }
+      observer.observe(document.documentElement,{attributes:true,childList:true,subtree:true,attributeFilter:["hidden","class","data-gate"]});
+      document.addEventListener("visibilitychange",check);
+    });
+  }
+
   function waitForThree(timeoutMs=10000) {
     return new Promise((resolve,reject) => {
       if(window.THREE) return resolve();
       const start=Date.now();
       const poll=()=>{
         if(window.THREE) return resolve();
-        if(Date.now()-start>=timeoutMs) return reject(new Error("Three.js CDN did not become available."));
+        if(Date.now()-start>=timeoutMs) return reject(new Error("Local Three.js did not become available."));
         window.setTimeout(poll,100);
       };
       poll();
@@ -40,7 +60,7 @@
     set("display","block");
     set("object-fit","cover");
     set("z-index","0");
-    set("pointer-events","none");
+    set("pointer-events","auto");
     canvas.setAttribute("aria-hidden","true");
     canvas.classList.add("sakura-scene-canvas");
     if(canvas.parentElement!==backdrop) backdrop.appendChild(canvas);
@@ -54,6 +74,10 @@
       console.warn("[SyncTube] Home background did not mount; using the artwork fallback.");
       return;
     }
+
+    await waitForActiveHome();
+    if(!isHomeActive()) return;
+    window.__SYNCTUBE_SAKURA_VIEW_ACTIVE=true;
 
     const effectCanvas=backdrop.querySelector("#sakuraArtworkEffects");
     const knownCanvases=new WeakSet(Array.from(document.querySelectorAll("canvas")));
@@ -73,6 +97,14 @@
     };
     const fitSoon=()=>{
       requestAnimationFrame(()=>requestAnimationFrame(fitScene));
+    };
+    const syncSceneVisibility=()=>{
+      const active=isHomeActive();
+      window.__SYNCTUBE_SAKURA_VIEW_ACTIVE=active;
+      let userPaused=false;
+      try { userPaused=JSON.parse(localStorage.getItem("synctube-sakura-prefs")||"{}")?.paused===true; } catch {}
+      window.dispatchEvent(new CustomEvent("synctube:sakura-settings",{detail:{paused:!active||userPaused}}));
+      if(active) fitSoon();
     };
 
     const activateCanvas=(canvas)=>{
@@ -133,7 +165,12 @@
         window.addEventListener("resize",fitSoon,{passive:true});
         window.visualViewport?.addEventListener?.("resize",fitSoon,{passive:true});
         window.addEventListener("orientationchange",fitSoon,{passive:true});
-        document.addEventListener("visibilitychange",()=>{if(!document.hidden)fitSoon();});
+        const activityObserver=new MutationObserver(syncSceneVisibility);
+        activityObserver.observe(document.documentElement,{attributes:true,childList:true,subtree:true,attributeFilter:["hidden","class","data-gate"]});
+        document.addEventListener("visibilitychange",syncSceneVisibility);
+        window.addEventListener("pagehide",syncSceneVisibility);
+        window.addEventListener("pageshow",syncSceneVisibility);
+        syncSceneVisibility();
         fitSoon();
       };
       script.onerror=()=>{
