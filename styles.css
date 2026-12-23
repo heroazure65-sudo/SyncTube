@@ -883,3 +883,44 @@ body[data-gate="app"] .app-shell{display:block}
   #homeView .home-welcome-copy h2{font-size:clamp(17px,5vw,20px)!important}
   #homeView .home-welcome-actions .btn{min-height:28px!important;height:28px!important;padding:0 9px!important}
 }
+
+
+/* Home is a fixed scene window on the scrolling page, with one quiet welcome line. */
+#homeView{
+  position:relative!important;
+  min-height:calc(100svh - 145px)!important;
+  min-height:calc(100dvh - 145px)!important;
+  max-width:none!important;
+  padding:0 0 36px!important;
+  background:transparent!important;
+}
+#homeView > #sakuraArtworkBackdrop.sakura-home-background{
+  position:fixed!important;
+  inset:0!important;
+  width:100vw!important;
+  height:100vh!important;
+  height:100dvh!important;
+  z-index:0!important;
+}
+#homeView > .home-welcome-line{
+  position:relative!important;
+  z-index:5!important;
+  display:block!important;
+  width:max-content!important;
+  max-width:calc(100% - 24px)!important;
+  margin:0!important;
+  padding:8px 2px 0!important;
+  color:rgba(245,246,250,.88)!important;
+  font-size:11px!important;
+  font-weight:400!important;
+  line-height:1.45!important;
+  letter-spacing:0!important;
+  text-align:left!important;
+  text-shadow:0 1px 8px rgba(0,0,0,.45)!important;
+  pointer-events:none!important;
+}
+#homeView > #sakuraArtworkBackdrop{pointer-events:none!important}
+@media(max-width:760px){
+  #homeView{min-height:calc(100svh - 140px)!important;min-height:calc(100dvh - 140px)!important;padding-bottom:28px!important}
+  #homeView > .home-welcome-line{padding-top:7px!important;font-size:10.5px!important}
+}
