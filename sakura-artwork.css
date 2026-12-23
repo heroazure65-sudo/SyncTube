@@ -194,3 +194,25 @@
 .sakura-range-row input[type=range]{width:100%;accent-color:#f497b6;cursor:pointer}
 .sakura-settings-actions{display:flex;gap:8px;flex-wrap:wrap}
 .sakura-settings-actions .btn{flex:1 1 auto}
+
+
+/* Ensure the WebGL drawing surface fills the entire Home background.
+   The renderer may initialise while the authenticated app shell is hidden;
+   the loader re-fits it after Home becomes visible. */
+#homeView > #sakuraArtworkBackdrop{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:100%!important;
+}
+#homeView > #sakuraArtworkBackdrop canvas:not(#sakuraArtworkEffects){
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:cover!important;
+}
