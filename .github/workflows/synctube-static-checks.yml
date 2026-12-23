@@ -3,7 +3,7 @@ name: SyncTube static checks
 
 on:
   pull_request:
-    branches: [main, "fix/audit-repairs-2026-12-22", "fix/sakura-home-scene-controls"]
+    branches: [main, "fix/audit-repairs-2026-12-22", "fix/sakura-home-scene-controls", "feat/panchtupi-home-greeting-20261223"]
     paths:
       - "index.html"
       - "app.js"
@@ -24,7 +24,7 @@ on:
       - "tests/**"
       - ".github/workflows/synctube-static-checks.yml"
   push:
-    branches: [main, "feat/sakura-home-webgl-local-r128-20261223"]
+    branches: [main, "feat/sakura-home-webgl-local-r128-20261223", "fix/sakura-home-touch-through-ui-20261223"]
     paths:
       - "index.html"
       - "app.js"
