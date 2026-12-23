@@ -98,12 +98,26 @@
     const fitSoon=()=>{
       requestAnimationFrame(()=>requestAnimationFrame(fitScene));
     };
+    let lastSceneActive=null;
     const syncSceneVisibility=()=>{
       const active=isHomeActive();
       window.__SYNCTUBE_SAKURA_VIEW_ACTIVE=active;
-      let userPaused=false;
-      try { userPaused=JSON.parse(localStorage.getItem("synctube-sakura-prefs")||"{}")?.paused===true; } catch {}
-      window.dispatchEvent(new CustomEvent("synctube:sakura-settings",{detail:{paused:!active||userPaused}}));
+      if(active!==lastSceneActive){
+        lastSceneActive=active;
+        let prefs={};
+        try { prefs=JSON.parse(localStorage.getItem("synctube-sakura-prefs")||"{}")||{}; } catch {}
+        const clamp=(value,min,max,fallback)=>{const n=Number(value);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;};
+        const detail={
+          quality:["high","mobile","eco"].includes(prefs.quality)?prefs.quality:"high",
+          breeze:clamp(prefs.breeze,.2,2,1),
+          lanternGlow:clamp(prefs.lanternGlow,.4,1.6,1),
+          paused:!active||prefs.paused===true,
+          soundEnabled:active&&prefs.soundEnabled===true,
+          soundVolume:clamp(prefs.soundVolume,0,1,.55),
+          touchSensitivity:clamp(prefs.touchSensitivity,.5,2,1)
+        };
+        window.dispatchEvent(new CustomEvent("synctube:sakura-settings",{detail}));
+      }
       if(active) fitSoon();
     };
 
