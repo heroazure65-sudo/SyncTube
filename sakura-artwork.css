@@ -3,7 +3,7 @@
    This keeps it inside Home's own paint/stacking context. */
 #sakuraArtworkBackdrop{
   display:none;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
-  background:radial-gradient(ellipse at 50% 45%,#284f42 0%,#10251f 72%,#0a1916 100%);
+  background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%);
 }
 #sakuraArtworkBackdrop.sakura-home-background{display:block}
 #homeView{
@@ -14,10 +14,6 @@
 #homeView > .view-heading{margin-bottom:12px!important}
 #homeView > #sakuraArtworkBackdrop{display:block}
 #homeView > :not(#sakuraArtworkBackdrop){position:relative;z-index:1}
-#sakuraArtworkBackdrop .sakura-art-image{
-  position:absolute;inset:0;display:block;width:100%;height:100%;
-  object-fit:cover;object-position:center center;
-}
 #sakuraArtworkEffects{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 #sakuraArtworkBackdrop:after{
   content:"";position:absolute;inset:0;pointer-events:none;
@@ -142,8 +138,6 @@
   z-index:0!important;overflow:hidden;pointer-events:none!important;
   background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%)!important;
 }
-#sakuraArtworkBackdrop .sakura-art-image{display:none!important}
-#sakuraArtworkBackdrop.sakura-fallback .sakura-art-image{display:block!important}
 #sakuraArtworkEffects{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;z-index:0!important;pointer-events:none!important}
 #sakuraArtworkBackdrop:after{z-index:1!important;pointer-events:none!important}
 #homeView > :not(#sakuraArtworkBackdrop){position:relative;z-index:2}
@@ -250,9 +244,6 @@
   height:100%!important;
   pointer-events:none!important;
 }
-#homeView > #sakuraArtworkBackdrop.sakura-scene-active .sakura-art-image{
-  display:none!important;
-}
 #homeView > :not(#sakuraArtworkBackdrop){
   position:relative!important;
   z-index:5!important;
@@ -275,5 +266,4 @@
 
 /* The former green illustration is retired; retain only the night-sky fallback. */
 #sakuraArtworkBackdrop .sakura-art-image,
-#sakuraArtworkBackdrop.sakura-fallback .sakura-art-image{display:none!important}
 #homeView > #sakuraArtworkBackdrop.sakura-home-background{background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%)!important}
