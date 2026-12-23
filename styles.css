@@ -924,3 +924,10 @@ body[data-gate="app"] .app-shell{display:block}
   #homeView{min-height:calc(100svh - 140px)!important;min-height:calc(100dvh - 140px)!important;padding-bottom:28px!important}
   #homeView > .home-welcome-line{padding-top:7px!important;font-size:10.5px!important}
 }
+
+/* Keep the app interface at its designed scale. Vertical page scrolling remains available. */
+html, body{touch-action:pan-y!important}
+/* Only the Sakura drawing surface interprets a two-finger gesture as scene zoom. */
+#homeView > #sakuraArtworkBackdrop.sakura-home-background{touch-action:pan-y!important}
+#homeView > #sakuraArtworkBackdrop canvas.sakura-scene-canvas{touch-action:pan-y!important}
+#homeView > #sakuraArtworkBackdrop canvas.sakura-scene-canvas{pointer-events:auto!important}
