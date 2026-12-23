@@ -3,7 +3,7 @@ name: SyncTube static checks
 
 on:
   pull_request:
-    branches: [main, "fix/audit-repairs-2026-12-22", "fix/sakura-home-scene-controls", "feat/panchtupi-home-greeting-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223"]
+    branches: [main, "fix/audit-repairs-2026-12-22", "fix/sakura-home-scene-controls", "feat/panchtupi-home-greeting-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223"]
     paths:
       - "index.html"
       - "app.js"
@@ -24,7 +24,7 @@ on:
       - "tests/**"
       - ".github/workflows/synctube-static-checks.yml"
   push:
-    branches: [main, "feat/sakura-home-webgl-local-r128-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223"]
+    branches: [main, "feat/sakura-home-webgl-local-r128-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223", "fix/sakura-concurrent-water-ripples-20261223"]
     paths:
       - "index.html"
       - "app.js"
@@ -95,11 +95,15 @@ jobs:
           }).join("");
           if (encoded.length !== 63220) throw new Error("Sakura artwork bundle length mismatch: " + encoded.length);
           const source = zlib.gunzipSync(Buffer.from(encoded, "base64")).toString("utf8");
+          for (const marker of ["uniform vec2 uTapPos;", "uniform float uTapAge;", "waterUniforms.uTapAge.value = state.simTime - state.tapTime;", "state.tapPos.set(hitPoint.x, hitPoint.z);"]) {
+            if (!source.includes(marker)) throw new Error("Missing water-ripple source anchor: " + marker);
+          }
           for (const marker of ["synctube:sakura-settings", "new THREE.WebGLRenderer"]) {
             if (!source.includes(marker)) throw new Error("Sakura artwork bundle is missing: " + marker);
           }
           new vm.Script(source, { filename: "sakura-artwork-bundle.js" });
           console.log("Home-only Sakura bundle passed: " + source.length + " decoded characters; renderer and settings bridge found.");
+          console.log("Single-slot water-ripple source anchors found; runtime patch converts them to four concurrent ripples.");
           for (const marker of ["soundEnabled", "paused", "quality", "breeze", "lanternGlow", "touchSensitivity"]) {
             console.log(marker + ": " + source.includes(marker));
           }
