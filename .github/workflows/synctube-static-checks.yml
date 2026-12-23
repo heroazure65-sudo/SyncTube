@@ -102,6 +102,19 @@ jobs:
             if (!source.includes(marker)) throw new Error("Sakura artwork bundle is missing: " + marker);
           }
           new vm.Script(source, { filename: "sakura-artwork-bundle.js" });
+          const loaderText = fs.readFileSync("sakura-artwork-loader.js", "utf8");
+          const patchStart = loaderText.indexOf("  function patchConcurrentWaterRipples(source) {");
+          const patchEnd = loaderText.indexOf("  async function start() {", patchStart);
+          if (patchStart < 0 || patchEnd < 0) throw new Error("Could not locate the runtime water-ripple patch function.");
+          const patchFunction = loaderText.slice(patchStart, patchEnd) + "\nmodule.exports = patchConcurrentWaterRipples;";
+          const patchSandbox = { module: { exports: {} } };
+          vm.runInNewContext(patchFunction, patchSandbox, { filename: "sakura-water-ripple-patch.js" });
+          const patchedSource = patchSandbox.module.exports(source);
+          new vm.Script(patchedSource, { filename: "sakura-artwork-bundle-with-concurrent-ripples.js" });
+          for (const marker of ["uniform vec4 uTapRipples[4]", "triggerWaterTapRipple(hitPoint.x, hitPoint.z)", "waterTapRippleSlots.length"]) {
+            if (!patchedSource.includes(marker)) throw new Error("Concurrent ripple patch output is missing: " + marker);
+          }
+          console.log("Runtime patch passed against the actual compressed scene bundle: four independent ripple slots.");
           console.log("Home-only Sakura bundle passed: " + source.length + " decoded characters; renderer and settings bridge found.");
           console.log("Single-slot water-ripple source anchors found; runtime patch converts them to four concurrent ripples.");
           for (const marker of ["soundEnabled", "paused", "quality", "breeze", "lanternGlow", "touchSensitivity"]) {
