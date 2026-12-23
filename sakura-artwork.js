@@ -17,7 +17,7 @@
     const portrait=vw<=720&&vh>vw;
     const lowPower=coarse.matches||vw<720;
     const displayWidth=portrait?vh:vw, displayHeight=portrait?vw:vh;
-    dpr=Math.min(devicePixelRatio||1,lowPower?1.12:1.4);
+    dpr=Math.min(devicePixelRatio||1,lowPower?1.5:2);
     canvas.width=Math.round(displayWidth*dpr); canvas.height=Math.round(displayHeight*dpr);
     canvas.style.width=displayWidth+"px"; canvas.style.height=displayHeight+"px";
     scale=Math.max(displayWidth/W,displayHeight/H);
