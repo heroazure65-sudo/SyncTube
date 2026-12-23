@@ -269,7 +269,7 @@ function setupAppScreens() {
   const playerCard = $("#playerCard"), roomPanel = $("#roomPanel"), ownerPanel = $("#ownerPanel");
   const playlistForm = $("#playlistForm");
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
-  const home = makeAppView("home", "Home", "Your rooms and watch parties at a glance.");
+  const home = makeAppView("home", "Home", "Welcome to Panchtupi Community.");
   // Keep the artwork inside Home's own stacking context; the app shell paints above body-level backgrounds.
   const sakuraBackdrop = $("#sakuraArtworkBackdrop");
   if (sakuraBackdrop) {
@@ -336,10 +336,22 @@ function setupAppScreens() {
   homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "home-welcome-copy";
-  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> YOUR PEOPLE. ONE SHARED SCREEN.</span><h2>One room.<br><em>Everyone in sync.</em></h2><p>Bring your people together around the videos you love.</p>';
+  const panchtupiGreetings = [
+    "Enjoy with Panchtupi Community",
+    "Make memories with Panchtupi",
+    "Watch together, Panchtupi",
+    "Your Panchtupi moments start here",
+    "Share the fun with Panchtupi",
+    "One community, one screen — Panchtupi",
+    "Good videos are better with Panchtupi",
+    "Let us enjoy together, Panchtupi"
+  ];
+  const greetingIndex = Math.floor(Math.random() * panchtupiGreetings.length);
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WELCOME</span><h2 id="panchtupiGreeting"></h2><p>Watch, chat and enjoy videos together.</p>';
+  homeHeroCopy.querySelector("#panchtupiGreeting").textContent = panchtupiGreetings[greetingIndex];
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
-  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
+  homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Create room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Browse rooms</button>';
   homeHero.append(homeHeroCopy, ...(sakuraStage ? [sakuraStage] : []), homeActions);
 
   const homeCurrentRoom = document.createElement("section");

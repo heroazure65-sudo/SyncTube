@@ -818,3 +818,21 @@ body[data-gate="app"] .app-shell{display:block}
   .sound-control-grid{grid-template-columns:1fr}
   .sound-preferences-head{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Compact Panchtupi welcome text and actions over the Sakura background. */
+.home-welcome{padding:26px 16px 34px}
+.home-welcome-copy{width:min(620px,100%)}
+.home-kicker{font-size:9px;letter-spacing:.12em}
+.home-welcome-copy h2{margin:12px 0 8px;font-size:clamp(24px,3.4vw,34px);line-height:1.12;letter-spacing:-.045em}
+.home-welcome-copy p{max-width:420px;font-size:12px;line-height:1.5}
+.home-welcome-actions{gap:8px;margin-top:16px}
+.home-welcome-actions .btn{min-height:34px;padding:0 13px;font-size:11px;border-radius:9px}
+.home-welcome-actions .btn span{font-size:11px}
+@media(max-width:760px){
+  .home-welcome{min-height:clamp(230px,34vh,310px);padding:20px 10px 26px}
+  .home-welcome-copy h2{margin:10px 0 7px;font-size:clamp(23px,6.2vw,29px);line-height:1.13}
+  .home-welcome-copy p{font-size:11px}
+  .home-welcome-actions{margin-top:13px;gap:7px}
+  .home-welcome-actions .btn{min-height:32px;padding:0 11px;font-size:10px}
+}
