@@ -5,7 +5,7 @@ const { randomUUID } = require("node:crypto");
 // This API is deliberately limited to the existing SyncTube preview hostname.
 // Add production only after a separate production deployment and key setup are approved.
 const ALLOWED_HOSTNAMES = new Set([
-  "synctube-main-preview-git-sakura-user-a-d1fb13-heroazure65-7335.vercel.app"
+  "synctube-preview-git.vercel.app"
 ]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
