@@ -3,7 +3,7 @@ name: SyncTube static checks
 
 on:
   pull_request:
-    branches: [main, "fix/audit-repairs-2026-12-22", "fix/sakura-home-scene-controls", "feat/panchtupi-home-greeting-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223"]
+    branches: [main, "fix/audit-repairs-2026-12-22", "fix/sakura-home-scene-controls", "feat/panchtupi-home-greeting-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223", "fix/sakura-concurrent-water-ripples-20261223"]
     paths:
       - "index.html"
       - "app.js"
@@ -24,7 +24,7 @@ on:
       - "tests/**"
       - ".github/workflows/synctube-static-checks.yml"
   push:
-    branches: [main, "feat/sakura-home-webgl-local-r128-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223", "fix/sakura-concurrent-water-ripples-20261223"]
+    branches: [main, "feat/sakura-home-webgl-local-r128-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223", "fix/sakura-concurrent-water-ripples-20261223", "feat/synctube-axolotl-branding-20261223"]
     paths:
       - "index.html"
       - "app.js"
@@ -121,6 +121,16 @@ jobs:
             console.log(marker + ": " + source.includes(marker));
           }
           NODE
+      - name: Check SyncTube axolotl brand asset and wordmark
+        run: |
+          test -s assets/synctube-axolotl-mark.svg
+          grep -q 'data:image/webp;base64,' assets/synctube-axolotl-mark.svg
+          grep -q 'assets/synctube-axolotl-mark.svg' index.html
+          grep -q 'assets/synctube-axolotl-mark.svg' app.js
+          grep -q 'brand-sync' app.js
+          grep -q 'brand-tube' app.js
+          grep -q '#339cff' styles.css
+          grep -q '#ff4058' styles.css
       - name: Check HTML IDs are unique
         run: |
           python3 - <<'PY'
