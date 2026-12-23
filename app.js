@@ -276,10 +276,8 @@ function setupAppScreens() {
     sakuraBackdrop.classList.add("sakura-home-background");
     home.prepend(sakuraBackdrop);
   }
-  // The 3D scene must share Home's stacking context; leaving it on <body>
-  // makes its full-viewport iframe appear above every other app screen.
-  const sakuraSceneFrame = $("#sakuraLakeScene");
-  if (sakuraSceneFrame) home.prepend(sakuraSceneFrame);
+  // Gemini's single canvas scene is loaded into this Home-only backdrop.
+  // No body-level iframe is used, so other screens cannot be covered.
   const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
@@ -426,7 +424,7 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="true">Sound: On</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is enabled by default. Your browser may require one tap before it can play.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
   bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
 
@@ -518,6 +516,47 @@ function setupAppScreens() {
   bind("#profileMyRoomsBtn", "click", () => { setRoomsTab("mine"); navigateAppView("watch"); });
   bind("#profileOwnerConsoleBtn", "click", () => navigateAppView("admin"));
   bind("#profileSignOutBtn", "click", handleSignOut);
+  (() => {
+    const PREFS_KEY = "synctube-sakura-prefs";
+    const defaults = { quality:"high", breeze:1, lanternGlow:1, paused:false, soundEnabled:true, soundVolume:0.55, touchSensitivity:1 };
+    let prefs = { ...defaults };
+    try { const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"); if (saved && typeof saved === "object") prefs = { ...defaults, ...saved }; } catch {}
+    prefs.quality = ["high","mobile","eco"].includes(prefs.quality) ? prefs.quality : "high";
+    prefs.breeze = Math.max(.2,Math.min(2,Number(prefs.breeze)||1));
+    prefs.lanternGlow = Math.max(.4,Math.min(1.6,Number(prefs.lanternGlow)||1));
+    prefs.soundVolume = Math.max(0,Math.min(1,Number.isFinite(Number(prefs.soundVolume))?Number(prefs.soundVolume):.55));
+    prefs.touchSensitivity = Math.max(.5,Math.min(2,Number(prefs.touchSensitivity)||1));
+    const save = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
+    const emit = patch => window.dispatchEvent(new CustomEvent("synctube:sakura-settings",{detail:patch}));
+    const $id = id => document.getElementById(id);
+    const soundBtn=$id("sakuraSoundToggle"), soundRange=$id("sakuraSoundVolume"), soundVal=$id("sakuraSoundVolVal");
+    const quality=$id("sakuraQualitySelect"), breeze=$id("sakuraBreezeRange"), breezeVal=$id("sakuraBreezeVal");
+    const lantern=$id("sakuraLanternRange"), lanternVal=$id("sakuraLanternVal");
+    const sensitivity=$id("sakuraTouchSensitivity"), sensitivityVal=$id("sakuraTouchSensitivityVal");
+    const motion=$id("sakuraMotionToggle"), reset=$id("sakuraResetBtn");
+    const sync=()=>{
+      if(soundBtn){soundBtn.textContent=prefs.soundEnabled?"Sound: On":"Sound: Off";soundBtn.setAttribute("aria-pressed",String(Boolean(prefs.soundEnabled)));}
+      if(soundRange)soundRange.value=String(prefs.soundVolume);
+      if(soundVal)soundVal.textContent=String(Math.round(prefs.soundVolume*100))+"%";
+      if(quality)quality.value=prefs.quality;
+      if(breeze)breeze.value=String(prefs.breeze);
+      if(breezeVal)breezeVal.textContent=prefs.breeze.toFixed(1)+"×";
+      if(lantern)lantern.value=String(prefs.lanternGlow);
+      if(lanternVal)lanternVal.textContent=prefs.lanternGlow.toFixed(2)+"×";
+      if(sensitivity)sensitivity.value=String(prefs.touchSensitivity);
+      if(sensitivityVal)sensitivityVal.textContent=prefs.touchSensitivity.toFixed(1)+"×";
+      if(motion)motion.textContent=prefs.paused?"Resume motion":"Pause motion";
+    };
+    sync(); save();
+    soundBtn?.addEventListener("click",()=>{prefs.soundEnabled=!prefs.soundEnabled;save();sync();emit({soundEnabled:prefs.soundEnabled,soundVolume:prefs.soundVolume});});
+    soundRange?.addEventListener("input",e=>{prefs.soundVolume=Number(e.target.value);save();sync();emit({soundVolume:prefs.soundVolume});});
+    quality?.addEventListener("change",e=>{prefs.quality=e.target.value;save();emit({quality:prefs.quality});});
+    breeze?.addEventListener("input",e=>{prefs.breeze=Number(e.target.value);save();sync();emit({breeze:prefs.breeze});});
+    lantern?.addEventListener("input",e=>{prefs.lanternGlow=Number(e.target.value);save();sync();emit({lanternGlow:prefs.lanternGlow});});
+    sensitivity?.addEventListener("input",e=>{prefs.touchSensitivity=Number(e.target.value);save();sync();emit({touchSensitivity:prefs.touchSensitivity});});
+    motion?.addEventListener("click",()=>{prefs.paused=!prefs.paused;save();sync();emit({paused:prefs.paused});});
+    reset?.addEventListener("click",()=>emit({reset:true}));
+  })();
   document.querySelectorAll("[data-open-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.openView)));
   updateRoomPageAvailability();
 }
