@@ -2,3 +2,17 @@
 firebase-debug.log
 firestore-debug.log
 .DS_Store
+
+# Local environment and credentials — never commit secrets.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+*-service-account*.json
+firebase-adminsdk*.json
+credentials/
+secrets/
