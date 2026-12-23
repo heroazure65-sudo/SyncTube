@@ -145,3 +145,30 @@
   visibility:visible!important;
   opacity:1!important;
 }
+
+
+/* Gemini's pure WebGL Sakura scene: canvas confined to Home, never the whole app. */
+#homeView{position:relative!important;isolation:isolate;overflow:hidden;background:transparent!important;min-height:calc(100svh - 160px)}
+#homeView > #sakuraArtworkBackdrop.sakura-home-background{
+  display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  z-index:0!important;overflow:hidden;pointer-events:none!important;
+  background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%)!important;
+}
+#sakuraArtworkBackdrop .sakura-art-image{display:none!important}
+#sakuraArtworkBackdrop.sakura-fallback .sakura-art-image{display:block!important}
+#sakuraArtworkEffects{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;z-index:0!important;pointer-events:none!important}
+#sakuraArtworkBackdrop:after{z-index:1!important;pointer-events:none!important}
+#homeView > :not(#sakuraArtworkBackdrop){position:relative;z-index:2}
+#homeView .home-welcome,#homeView .home-welcome-copy,#homeView .home-actions{
+  position:relative!important;z-index:5!important;visibility:visible!important;opacity:1!important;
+}
+#homeView .home-welcome{display:grid!important;min-height:clamp(300px,43vh,430px)!important}
+#homeView .home-welcome-copy h2,#homeView .home-welcome-copy p{visibility:visible!important;opacity:1!important}
+#homeView .home-welcome-copy h2{text-shadow:0 3px 20px rgba(0,0,0,.68),0 1px 3px rgba(0,0,0,.65)!important}
+#homeView .home-welcome-copy p{text-shadow:0 2px 12px rgba(0,0,0,.9)!important}
+#homeView .home-actions{position:relative!important;z-index:6!important}
+.sakura-settings-note{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+@media(max-width:720px){
+ #homeView{min-height:calc(100svh - 128px)}
+ #homeView .home-welcome{min-height:clamp(340px,56svh,500px)!important}
+}
