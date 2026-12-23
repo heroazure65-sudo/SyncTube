@@ -1,74 +1,154 @@
-/* Loads the compressed high-detail Gemini Sakura WebGL scene after Home is mounted. */
+/* Loads Gemini's compressed Sakura WebGL scene and mounts its canvas as a Home-only viewport background. */
 (() => {
   "use strict";
   const PARTS = Array.from({length:8},(_,i)=>"./assets/sakura-artwork-part-"+String(i+1).padStart(2,"0")+".b64");
   const getBackdrop = () => document.getElementById("sakuraArtworkBackdrop");
+
   function waitForHome() {
     return new Promise(resolve => {
       const ready=()=>getBackdrop()?.parentElement?.id==="homeView";
-      if(ready()) return resolve();
-      const observer=new MutationObserver(()=>{if(ready()){observer.disconnect();resolve();}});
+      if(ready()) return resolve(true);
+      const observer=new MutationObserver(()=>{if(ready()){observer.disconnect();resolve(true);}});
       observer.observe(document.documentElement,{childList:true,subtree:true});
-      window.setTimeout(()=>{observer.disconnect();resolve();},12000);
+      window.setTimeout(()=>{observer.disconnect();resolve(ready());},12000);
     });
   }
+
+  function waitForThree(timeoutMs=10000) {
+    return new Promise((resolve,reject) => {
+      if(window.THREE) return resolve();
+      const start=Date.now();
+      const poll=()=>{
+        if(window.THREE) return resolve();
+        if(Date.now()-start>=timeoutMs) return reject(new Error("Three.js CDN did not become available."));
+        window.setTimeout(poll,100);
+      };
+      poll();
+    });
+  }
+
+  function fitCanvasToBackdrop(canvas,backdrop) {
+    const set=(name,value)=>canvas.style.setProperty(name,value,"important");
+    set("position","absolute");
+    set("inset","0");
+    set("width","100%");
+    set("height","100%");
+    set("min-width","100%");
+    set("min-height","100%");
+    set("max-width","none");
+    set("max-height","none");
+    set("display","block");
+    set("object-fit","cover");
+    set("z-index","0");
+    set("pointer-events","none");
+    canvas.setAttribute("aria-hidden","true");
+    canvas.classList.add("sakura-scene-canvas");
+    if(canvas.parentElement!==backdrop) backdrop.appendChild(canvas);
+  }
+
   async function start() {
-    await waitForHome();
+    const homeReady=await waitForHome();
     const backdrop=getBackdrop();
-    if(!backdrop || backdrop.parentElement?.id!=="homeView") {
+    if(!homeReady || !backdrop || backdrop.parentElement?.id!=="homeView") {
       backdrop?.classList.add("sakura-fallback");
-      console.warn("[SyncTube] Home background was not mounted; using fallback.");
+      console.warn("[SyncTube] Home background did not mount; using the artwork fallback.");
       return;
     }
+
+    const effectCanvas=backdrop.querySelector("#sakuraArtworkEffects");
+    const knownCanvases=new WeakSet(Array.from(document.querySelectorAll("canvas")));
+    const sceneCanvases=new Set();
+    let fitFrame=0, sceneObserver=null, resizeObserver=null, fallbackTimer=0;
+
+    const fitScene=()=>{
+      if(fitFrame) return;
+      fitFrame=requestAnimationFrame(()=>{
+        fitFrame=0;
+        const rect=backdrop.getBoundingClientRect();
+        if(rect.width<=0 || rect.height<=0) return;
+        sceneCanvases.forEach(canvas=>fitCanvasToBackdrop(canvas,backdrop));
+        // The scene bundle listens for resize and recalculates its WebGL drawing buffer.
+        window.dispatchEvent(new Event("resize"));
+      });
+    };
+    const fitSoon=()=>{
+      requestAnimationFrame(()=>requestAnimationFrame(fitScene));
+    };
+
+    const activateCanvas=(canvas)=>{
+      if(!canvas || canvas===effectCanvas || knownCanvases.has(canvas)) return false;
+      knownCanvases.add(canvas);
+      sceneCanvases.add(canvas);
+      fitCanvasToBackdrop(canvas,backdrop);
+      backdrop.classList.add("sakura-scene-active");
+      backdrop.classList.remove("sakura-fallback");
+      backdrop.dataset.sceneStatus="ready";
+      fitSoon();
+      return true;
+    };
+    const scanCanvases=()=>{
+      document.querySelectorAll("canvas").forEach(canvas=>activateCanvas(canvas));
+    };
+    sceneObserver=new MutationObserver(scanCanvases);
+    sceneObserver.observe(document.documentElement,{childList:true,subtree:true});
+
+    const showFallback=(error)=>{
+      if(sceneCanvases.size) return;
+      backdrop.classList.remove("sakura-scene-active");
+      backdrop.classList.add("sakura-fallback");
+      backdrop.dataset.sceneStatus="fallback";
+      if(error) console.warn("[SyncTube] Gemini Sakura scene unavailable; using the full-screen fallback.",error);
+    };
+
     try {
-      if(!window.THREE) throw new Error("Three.js CDN did not load.");
-      if(typeof DecompressionStream!=="function") throw new Error("This browser cannot decompress the scene bundle.");
+      await waitForThree();
+      if(typeof DecompressionStream!=="function") throw new Error("This browser cannot decompress the Sakura scene bundle.");
       const responses=await Promise.all(PARTS.map(url=>fetch(url,{cache:"force-cache",credentials:"same-origin"})));
       responses.forEach((response,index)=>{if(!response.ok)throw new Error("Scene asset "+(index+1)+" failed: "+response.status);});
       const encoded=(await Promise.all(responses.map(response=>response.text()))).join("").replace(/\s/g,"");
       if(!encoded || encoded.length%4!==0) throw new Error("Scene bundle encoding is invalid.");
-      const binary=atob(encoded), bytes=new Uint8Array(binary.length);
+      const binary=atob(encoded),bytes=new Uint8Array(binary.length);
       for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
       const source=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-      if(!source.includes("synctube:sakura-settings") || !source.includes("new THREE.WebGLRenderer")) throw new Error("Scene bundle validation failed.");
+      if(!source.includes("synctube:sakura-settings") || !source.includes("new THREE.WebGLRenderer")) {
+        throw new Error("Scene bundle validation failed.");
+      }
+
       const blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
       const script=document.createElement("script");
       script.src=blobUrl;
       script.onload=()=>{
         URL.revokeObjectURL(blobUrl);
-        // The app shell is initially hidden while authentication resolves. The
-        // renderer can therefore measure a short/zero-height Home container.
-        // Re-dispatch resize after it is visible and whenever Home changes size.
-        const fitScene=()=>{
-          const rect=backdrop.getBoundingClientRect();
-          if(rect.width>0&&rect.height>0) window.dispatchEvent(new Event("resize"));
-        };
-        const fitSoon=()=>requestAnimationFrame(()=>requestAnimationFrame(fitScene));
+        scanCanvases();
         fitSoon();
+        // Keep looking briefly in case the renderer creates its canvas on the next frame.
+        fallbackTimer=window.setTimeout(()=>{
+          scanCanvases();
+          if(!sceneCanvases.size) showFallback(new Error("The scene script loaded but did not create a WebGL canvas."));
+        },8000);
         if(typeof ResizeObserver==="function"){
-          const observer=new ResizeObserver(fitSoon);
-          observer.observe(backdrop);
-          document.addEventListener("visibilitychange",()=>{if(!document.hidden)fitSoon();});
+          resizeObserver=new ResizeObserver(fitSoon);
+          resizeObserver.observe(backdrop);
         }
-        const sceneCanvasObserver=new MutationObserver(()=>{
-          backdrop.querySelectorAll("canvas:not(#sakuraArtworkEffects)").forEach(canvas=>{
-            canvas.style.setProperty("position","absolute","important");
-            canvas.style.setProperty("inset","0","important");
-            canvas.style.setProperty("width","100%","important");
-            canvas.style.setProperty("height","100%","important");
-            canvas.style.setProperty("display","block","important");
-          });
-        });
-        sceneCanvasObserver.observe(backdrop,{childList:true,subtree:true});
+        window.addEventListener("resize",fitSoon,{passive:true});
+        window.visualViewport?.addEventListener?.("resize",fitSoon,{passive:true});
+        window.addEventListener("orientationchange",fitSoon,{passive:true});
+        document.addEventListener("visibilitychange",()=>{if(!document.hidden)fitSoon();});
         fitSoon();
       };
-      script.onerror=()=>{URL.revokeObjectURL(blobUrl);backdrop.classList.add("sakura-fallback");};
+      script.onerror=()=>{
+        URL.revokeObjectURL(blobUrl);
+        showFallback(new Error("The bundled Sakura scene script could not be executed."));
+      };
       document.head.append(script);
     } catch(error) {
-      backdrop.classList.add("sakura-fallback");
-      console.warn("[SyncTube] 3D Sakura scene unavailable; showing fallback artwork.",error);
+      showFallback(error);
     }
+
+    // If a canvas appears after the initial scan, adopt and fit it immediately.
+    scanCanvases();
   }
+
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",()=>void start(),{once:true});
   else void start();
 })();
