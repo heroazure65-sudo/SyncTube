@@ -34,7 +34,34 @@
       const blobUrl=URL.createObjectURL(new Blob([source],{type:"text/javascript"}));
       const script=document.createElement("script");
       script.src=blobUrl;
-      script.onload=()=>URL.revokeObjectURL(blobUrl);
+      script.onload=()=>{
+        URL.revokeObjectURL(blobUrl);
+        // The app shell is initially hidden while authentication resolves. The
+        // renderer can therefore measure a short/zero-height Home container.
+        // Re-dispatch resize after it is visible and whenever Home changes size.
+        const fitScene=()=>{
+          const rect=backdrop.getBoundingClientRect();
+          if(rect.width>0&&rect.height>0) window.dispatchEvent(new Event("resize"));
+        };
+        const fitSoon=()=>requestAnimationFrame(()=>requestAnimationFrame(fitScene));
+        fitSoon();
+        if(typeof ResizeObserver==="function"){
+          const observer=new ResizeObserver(fitSoon);
+          observer.observe(backdrop);
+          document.addEventListener("visibilitychange",()=>{if(!document.hidden)fitSoon();});
+        }
+        const sceneCanvasObserver=new MutationObserver(()=>{
+          backdrop.querySelectorAll("canvas:not(#sakuraArtworkEffects)").forEach(canvas=>{
+            canvas.style.setProperty("position","absolute","important");
+            canvas.style.setProperty("inset","0","important");
+            canvas.style.setProperty("width","100%","important");
+            canvas.style.setProperty("height","100%","important");
+            canvas.style.setProperty("display","block","important");
+          });
+        });
+        sceneCanvasObserver.observe(backdrop,{childList:true,subtree:true});
+        fitSoon();
+      };
       script.onerror=()=>{URL.revokeObjectURL(blobUrl);backdrop.classList.add("sakura-fallback");};
       document.head.append(script);
     } catch(error) {
