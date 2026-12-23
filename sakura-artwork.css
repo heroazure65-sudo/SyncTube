@@ -172,3 +172,25 @@
  #homeView{min-height:calc(100svh - 128px)}
  #homeView .home-welcome{min-height:clamp(340px,56svh,500px)!important}
 }
+
+
+/* Dedicated Cherry blossom settings in Profile */
+.sakura-settings-section{
+  margin-top:16px;padding:16px;border-radius:16px;
+  border:1px solid rgba(247,169,196,.20);
+  background:rgba(16,22,38,.55);
+  display:flex;flex-direction:column;gap:14px;
+}
+.sakura-settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sakura-settings-head h3{margin:2px 0 0;font-size:15px;font-weight:650;color:#f8eff4}
+.sakura-settings-head .eyebrow{font-size:10px;letter-spacing:.14em;color:#f7a9c4}
+.sakura-settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.sakura-settings-row>div strong{display:block;font-size:13px;color:var(--text,#f4f5f8)}
+.sakura-settings-row>div small{display:block;font-size:11.5px;color:var(--muted,rgba(226,232,240,.68));margin-top:2px}
+.sakura-settings-row select{max-width:130px;min-height:36px;padding:5px 8px;border:1px solid var(--line-strong);border-radius:8px;background:#111827;color:var(--text)}
+.sakura-range-row{display:flex;flex-direction:column;gap:6px}
+.sakura-range-label{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:rgba(235,240,248,.86)}
+.sakura-range-label span:last-child{color:#f7a9c4;font-variant-numeric:tabular-nums}
+.sakura-range-row input[type=range]{width:100%;accent-color:#f497b6;cursor:pointer}
+.sakura-settings-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sakura-settings-actions .btn{flex:1 1 auto}
