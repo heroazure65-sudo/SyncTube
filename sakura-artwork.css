@@ -3,7 +3,7 @@
    This keeps it inside Home's own paint/stacking context. */
 #sakuraArtworkBackdrop{
   display:none;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;
-  background:radial-gradient(ellipse at 50% 45%,#284f42 0%,#10251f 72%,#0a1916 100%);
+  background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%);
 }
 #sakuraArtworkBackdrop.sakura-home-background{display:block}
 #homeView{
@@ -14,10 +14,6 @@
 #homeView > .view-heading{margin-bottom:12px!important}
 #homeView > #sakuraArtworkBackdrop{display:block}
 #homeView > :not(#sakuraArtworkBackdrop){position:relative;z-index:1}
-#sakuraArtworkBackdrop .sakura-art-image{
-  position:absolute;inset:0;display:block;width:100%;height:100%;
-  object-fit:cover;object-position:center center;
-}
 #sakuraArtworkEffects{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 #sakuraArtworkBackdrop:after{
   content:"";position:absolute;inset:0;pointer-events:none;
@@ -67,18 +63,6 @@
   #homeView .home-welcome-copy h2{font-size:clamp(31px,8vw,39px)!important}
   .sidebar{background:rgba(10,22,20,.94)!important}
   .gate-card{backdrop-filter:blur(11px);-webkit-backdrop-filter:blur(11px)}
-}
-@media(max-width:720px) and (orientation: portrait){
-  /* The supplied canvas was drawn sideways; rotate only on narrow portrait screens. */
-  #sakuraArtworkBackdrop .sakura-art-image,
-  #sakuraArtworkEffects{
-    left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
-    width:100vh!important;height:100vw!important;
-    transform:translate(-50%,-50%) rotate(90deg);
-    transform-origin:center center;
-  }
-  #sakuraArtworkBackdrop .sakura-art-image{object-fit:cover;object-position:center center}
-  #sakuraArtworkBackdrop:after{background:linear-gradient(180deg,rgba(6,16,16,.12),rgba(6,16,16,.02) 46%,rgba(5,15,15,.24))}
 }
 @media(prefers-reduced-motion:reduce){#sakuraArtworkEffects{animation:none!important}}
 /* Keep the Home screen focused on the garden and primary room actions. */
@@ -154,8 +138,6 @@
   z-index:0!important;overflow:hidden;pointer-events:none!important;
   background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%)!important;
 }
-#sakuraArtworkBackdrop .sakura-art-image{display:none!important}
-#sakuraArtworkBackdrop.sakura-fallback .sakura-art-image{display:block!important}
 #sakuraArtworkEffects{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;z-index:0!important;pointer-events:none!important}
 #sakuraArtworkBackdrop:after{z-index:1!important;pointer-events:none!important}
 #homeView > :not(#sakuraArtworkBackdrop){position:relative;z-index:2}
@@ -216,3 +198,71 @@
   max-height:none!important;
   object-fit:cover!important;
 }
+
+
+/* Final viewport-level composition: the 3D renderer is a fixed Home background,
+   not a card or an aspect-ratio stage inside the hero content. */
+#homeView{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:visible!important;
+  min-height:calc(100svh - 128px)!important;
+  background:transparent!important;
+}
+#homeView > #sakuraArtworkBackdrop.sakura-home-background{
+  display:block!important;
+  position:fixed!important;
+  inset:0!important;
+  width:100vw!important;
+  height:100vh!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  max-width:none!important;
+  z-index:0!important;
+  overflow:hidden!important;
+  pointer-events:none!important;
+  transform:none!important;
+}
+#homeView > #sakuraArtworkBackdrop canvas.sakura-scene-canvas,
+#homeView > #sakuraArtworkBackdrop canvas:not(#sakuraArtworkEffects){
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:100%!important;
+  min-height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  object-fit:cover!important;
+  pointer-events:none!important;
+}
+#homeView > #sakuraArtworkBackdrop #sakuraArtworkEffects{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  pointer-events:none!important;
+}
+#homeView > :not(#sakuraArtworkBackdrop){
+  position:relative!important;
+  z-index:5!important;
+}
+#homeView > .view-heading,
+#homeView > .home-welcome,
+#homeView .home-welcome-copy,
+#homeView .home-welcome-actions{
+  visibility:visible!important;
+  opacity:1!important;
+}
+@media(max-width:720px){
+  #homeView{min-height:calc(100svh - 112px)!important}
+  #homeView > #sakuraArtworkBackdrop.sakura-home-background{
+    height:100svh!important;
+    height:100dvh!important;
+  }
+}
+
+
+/* The former green illustration is retired; retain only the night-sky fallback. */
+#homeView > #sakuraArtworkBackdrop.sakura-home-background{background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%)!important}
