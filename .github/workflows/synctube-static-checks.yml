@@ -24,7 +24,7 @@ on:
       - "tests/**"
       - ".github/workflows/synctube-static-checks.yml"
   push:
-    branches: [main]
+    branches: [main, "feat/sakura-home-webgl-local-r128-20261223"]
     paths:
       - "index.html"
       - "app.js"
