@@ -334,14 +334,14 @@ function setupAppScreens() {
     }
   }
   const panchtupiWelcomeMessages = [
-    "Welcome to Panchtupi Community",
-    "Welcome back to Panchtupi",
-    "Welcome to Panchtupi — enjoy together",
-    "Welcome, Panchtupi friends",
-    "Welcome to Panchtupi — make memories",
-    "Welcome to Panchtupi — let us watch",
-    "Welcome to Panchtupi — have fun",
-    "Welcome to Panchtupi — enjoy the moment"
+    "Welcome to Panchtupi",
+    "Enjoy your time in Panchtupi",
+    "Greetings from Panchtupi",
+    "A warm hello from Panchtupi",
+    "Make lovely memories in Panchtupi",
+    "Good times in Panchtupi",
+    "Take a moment to enjoy Panchtupi",
+    "Discover the charm of Panchtupi"
   ];
   const welcomeMessage = document.createElement("p");
   welcomeMessage.className = "home-welcome-line";
