@@ -246,8 +246,9 @@ before(async () => {
             ownerTab: { online: true, seenAt: now }
           },
           playback: playback()
-        },
-        directMessages: {
+        }
+      },
+      directMessages: {
           "invited-user-2026": {
             "member-user-2026": {
               messages: {
