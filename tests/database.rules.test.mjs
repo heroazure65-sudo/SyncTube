@@ -490,6 +490,35 @@ test("a member may send a new message but cannot impersonate another account", a
   }));
 });
 
+test("room participants can remove stale sessions but cannot remove fresh sessions", async () => {
+  const seededAt = Date.now();
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const root = ref(context.database());
+    await set(ref(root, "rooms/PUBLIC01/presence/owner-user-2026/staleTab"), {
+      name: "Room Owner", online: true, seenAt: seededAt - 181000
+    });
+    await set(ref(root, "rooms/PUBLIC01/presence/owner-user-2026/freshTab"), {
+      name: "Room Owner", online: true, seenAt: seededAt
+    });
+    await set(ref(root, "rooms/PUBLIC01/ownerPresence/staleOwnerTab"), {
+      online: true, seenAt: seededAt - 181000
+    });
+    await set(ref(root, "rooms/PUBLIC01/ownerPresence/freshOwnerTab"), {
+      online: true, seenAt: seededAt
+    });
+    await set(ref(root, "rooms/PUBLIC01/presence/outsider-user-26"), {
+      name: "Outside Member", online: true, seenAt: seededAt - 181000
+    });
+  });
+
+  await assertSucceeds(remove(pathFor("member-user-2026", "rooms/PUBLIC01/presence/owner-user-2026/staleTab")));
+  await assertFails(remove(pathFor("member-user-2026", "rooms/PUBLIC01/presence/owner-user-2026/freshTab")));
+  await assertSucceeds(remove(pathFor("member-user-2026", "rooms/PUBLIC01/ownerPresence/staleOwnerTab")));
+  await assertFails(remove(pathFor("member-user-2026", "rooms/PUBLIC01/ownerPresence/freshOwnerTab")));
+  // Legacy flat presence records can also be pruned when their heartbeat is stale.
+  await assertSucceeds(remove(pathFor("member-user-2026", "rooms/PUBLIC01/presence/outsider-user-26")));
+});
+
 test("an active participant can start the ten-second owner-offline marker", async () => {
   await assertSucceeds(update(pathFor("member-user-2026", "rooms/OFFLINE1/meta"), {
     ownerOfflineAt: Date.now()
