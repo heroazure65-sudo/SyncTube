@@ -493,20 +493,20 @@ test("a member may send a new message but cannot impersonate another account", a
 test("room participants can remove stale sessions but cannot remove fresh sessions", async () => {
   const seededAt = Date.now();
   await environment.withSecurityRulesDisabled(async (context) => {
-    const root = ref(context.database());
-    await set(ref(root, "rooms/PUBLIC01/presence/owner-user-2026/staleTab"), {
+    const database = context.database();
+    await set(ref(database, "rooms/PUBLIC01/presence/owner-user-2026/staleTab"), {
       name: "Room Owner", online: true, seenAt: seededAt - 181000
     });
-    await set(ref(root, "rooms/PUBLIC01/presence/owner-user-2026/freshTab"), {
+    await set(ref(database, "rooms/PUBLIC01/presence/owner-user-2026/freshTab"), {
       name: "Room Owner", online: true, seenAt: seededAt
     });
-    await set(ref(root, "rooms/PUBLIC01/ownerPresence/staleOwnerTab"), {
+    await set(ref(database, "rooms/PUBLIC01/ownerPresence/staleOwnerTab"), {
       online: true, seenAt: seededAt - 181000
     });
-    await set(ref(root, "rooms/PUBLIC01/ownerPresence/freshOwnerTab"), {
+    await set(ref(database, "rooms/PUBLIC01/ownerPresence/freshOwnerTab"), {
       online: true, seenAt: seededAt
     });
-    await set(ref(root, "rooms/PUBLIC01/presence/outsider-user-26"), {
+    await set(ref(database, "rooms/PUBLIC01/presence/outsider-user-26"), {
       name: "Outside Member", online: true, seenAt: seededAt - 181000
     });
   });
