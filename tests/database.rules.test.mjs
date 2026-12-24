@@ -169,7 +169,7 @@ before(async () => {
           },
           playback: playback()
         },
-        LEGACY1: {
+        LEGACY01: {
           meta: {
             ownerUid: "owner-user-2026",
             ownerName: "Room Owner",
@@ -183,7 +183,7 @@ before(async () => {
           },
           playback: playback()
         },
-        REVOKE1: {
+        REVOKE01: {
           meta: meta("owner-user-2026", "private"),
           access: { "invited-user-2026": true },
           participants: {
@@ -200,7 +200,7 @@ before(async () => {
             msgOne: { uid: "invited-user-2026", name: "Invited Member", text: "Hello", createdAt: now }
           }
         },
-        CLOSED1: {
+        CLOSED01: {
           meta: { ...meta("owner-user-2026", "private"), status: "closed", closedAt: now },
           access: { "invited-user-2026": true },
           participants: {
@@ -387,13 +387,13 @@ test("private room metadata and joining are limited to invited approved accounts
 
 test("legacy rooms without visibility are not readable or joinable as public rooms", async () => {
   // The owner and already-joined members retain access to their existing room.
-  await assertSucceeds(get(pathFor("owner-user-2026", "rooms/LEGACY1/meta")));
-  await assertSucceeds(get(pathFor("member-user-2026", "rooms/LEGACY1/meta")));
+  await assertSucceeds(get(pathFor("owner-user-2026", "rooms/LEGACY01/meta")));
+  await assertSucceeds(get(pathFor("member-user-2026", "rooms/LEGACY01/meta")));
 
   // Missing visibility must never make an old room public by default.
-  await assertFails(get(pathFor("outsider-user-26", "rooms/LEGACY1/meta")));
-  await assertFails(set(pathFor("outsider-user-26", "rooms/LEGACY1/participants/outsider-user-26"), true));
-  await assertFails(get(pathFor("paused-user-2026", "rooms/LEGACY1/meta")));
+  await assertFails(get(pathFor("outsider-user-26", "rooms/LEGACY01/meta")));
+  await assertFails(set(pathFor("outsider-user-26", "rooms/LEGACY01/participants/outsider-user-26"), true));
+  await assertFails(get(pathFor("paused-user-2026", "rooms/LEGACY01/meta")));
 });
 
 test("private invitation lists are room-owner-only while invitees can read their own entry", async () => {
@@ -442,7 +442,7 @@ test("a member may send a new message but cannot impersonate another account", a
   const good = push(ref(database, "rooms/PUBLIC01/chat"));
   await assertAllowedStep("valid room chat message", set(good, {
     uid: "member-user-2026",
-    name: "Member One",
+    name: "Updated Member",
     text: "Hello!",
     createdAt: now
   }));
@@ -545,41 +545,41 @@ test("the owner can remove orphaned public and member directory entries after me
 });
 
 test("revoking a private invitation removes access even if the participant bit is stale", async () => {
-  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/REVOKE1/meta")));
-  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/REVOKE1/playback")));
-  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/access/invited-user-2026")));
+  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/REVOKE01/meta")));
+  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/REVOKE01/playback")));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE01/access/invited-user-2026")));
 
-  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/meta")));
-  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/playback")));
-  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/chat")));
-  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/presence")));
-  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/participants")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE01/meta")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE01/playback")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE01/chat")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE01/presence")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE01/participants")));
 
   // The room owner can clean up the stale participant and presence records.
-  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/participants/invited-user-2026")));
-  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/presence/invited-user-2026/invitedTab")));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE01/participants/invited-user-2026")));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE01/presence/invited-user-2026/invitedTab")));
 });
 
 test("an owner can remove a leftover invite after changing a private room to public", async () => {
-  await assertAllowedStep("owner changes room visibility to public", update(pathFor("owner-user-2026", "rooms/REVOKE1/meta"), { visibility: "public" }));
-  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/access/invited-user-2026")));
+  await assertAllowedStep("owner changes room visibility to public", update(pathFor("owner-user-2026", "rooms/REVOKE01/meta"), { visibility: "public" }));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE01/access/invited-user-2026")));
 });
 
 test("closed rooms reject new actions but permit owner and session cleanup", async () => {
   const owner = "owner-user-2026";
-  await assertFails(set(pathFor(owner, "rooms/CLOSED1/chat/newAfterClose"), {
+  await assertFails(set(pathFor(owner, "rooms/CLOSED01/chat/newAfterClose"), {
     uid: owner, name: "Room Owner", text: "Should be blocked", createdAt: now
   }));
-  await assertFails(set(pathFor(owner, "rooms/CLOSED1/playback"), playback()));
-  await assertFails(set(pathFor(owner, "rooms/CLOSED1/presence/owner-user-2026/newTab"), {
+  await assertFails(set(pathFor(owner, "rooms/CLOSED01/playback"), playback()));
+  await assertFails(set(pathFor(owner, "rooms/CLOSED01/presence/owner-user-2026/newTab"), {
     name: "Room Owner", online: true, seenAt: now
   }));
-  await assertFails(set(pathFor(owner, "rooms/CLOSED1/ownerPresence/newOwnerTab"), {
+  await assertFails(set(pathFor(owner, "rooms/CLOSED01/ownerPresence/newOwnerTab"), {
     online: true, seenAt: now
   }));
-  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED1/presence/invited-user-2026/invitedTab")));
-  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED1/ownerPresence/ownerTab")));
-  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED1/chat/msgOne")));
+  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED01/presence/invited-user-2026/invitedTab")));
+  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED01/ownerPresence/ownerTab")));
+  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED01/chat/msgOne")));
 });
 
 test("the owner can clear playback even after their participant record is removed", async () => {
@@ -609,7 +609,7 @@ test("owner reconnect clears the stale marker while live owner presence blocks p
 });
 
 test("approval request resubmission cannot forge review fields and owner cannot alter applicant identity", async () => {
-  const pendingUid = "review-pending-2026";
+  const pendingUid = "resubmit-user-2026";
   const requestRef = `approvalRequests/${pendingUid}`;
   await assertAllowedStep("applicant creates initial approval request", set(pathFor(pendingUid, requestRef), requestFor(pendingUid)));
   await assertAllowedStep("owner rejects pending approval request", update(pathFor("owner-user-2026", requestRef), {
@@ -652,15 +652,15 @@ test("chat, presence and direct messages use the sender's current display name",
 
   const canonicalDm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
   await assertAllowedStep("canonical direct message", set(canonicalDm, {
-    uid: "member-user-2026", name: "Member One", text: "Hello privately", createdAt: now
+    uid: "member-user-2026", name: "Updated Member", text: "Hello privately", createdAt: now
   }));
   const reversedDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/invited-user-2026/messages"));
   await assertFails(set(reversedDm, {
-    uid: "member-user-2026", name: "Member One", text: "Split thread", createdAt: now
+    uid: "member-user-2026", name: "Updated Member", text: "Split thread", createdAt: now
   }));
   const selfDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/member-user-2026/messages"));
   await assertFails(set(selfDm, {
-    uid: "member-user-2026", name: "Member One", text: "To myself", createdAt: now
+    uid: "member-user-2026", name: "Updated Member", text: "To myself", createdAt: now
   }));
 });
 
