@@ -31,7 +31,7 @@ let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMem
 const PLAYER_PREFS_KEY = "synctube-player-preferences";
 const MAX_PLAYBACK_SECONDS = 604800;
 const PRESENCE_HEARTBEAT_MS = 30000;
-const PRESENCE_STALE_MS = 120000;
+const PRESENCE_STALE_MS = 180000;
 let localPlayerPrefs = { speed: 1, volume: 100, muted: false, captionSize: 0 };
 let instagramSizingObserver = null;
 try {
