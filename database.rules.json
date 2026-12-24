@@ -221,9 +221,9 @@
       ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true",
       "$uid": {
         ".write": "auth !== null && auth.uid === $uid && root.child('members').child(auth.uid).child('active').val() === true",
-        ".validate": "newData.hasChildren(['displayName','updatedAt']) && newData.child('displayName').isString() && newData.child('displayName').val().replace(' ','').length > 0 && newData.child('displayName').val().matches(/^[^\\n\\r\\t]*$/) && newData.child('displayName').val().length >= 2 && newData.child('displayName').val().length <= 32 && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() % 1 === 0 && newData.child('updatedAt').val() >= 0 && newData.child('updatedAt').val() <= now + 300000",
+        ".validate": "newData.hasChildren(['displayName','updatedAt']) && newData.child('displayName').isString() && newData.child('displayName').val().replace(' ','').length > 0 && newData.child('displayName').val().length >= 2 && newData.child('displayName').val().length <= 32 && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() % 1 === 0 && newData.child('updatedAt').val() >= 0 && newData.child('updatedAt').val() <= now + 300000",
         "displayName": {
-          ".validate": "newData.isString() && newData.val().replace(' ','').length > 0 && newData.val().matches(/^[^\\n\\r\\t]*$/) && newData.val().length >= 2 && newData.val().length <= 32"
+          ".validate": "newData.isString() && newData.val().replace(' ','').length > 0 && newData.val().length >= 2 && newData.val().length <= 32"
         },
         "updatedAt": {
           ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= now + 300000"
