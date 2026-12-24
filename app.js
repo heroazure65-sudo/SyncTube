@@ -2266,7 +2266,10 @@ async function joinRoom(roomIdValue) {
 
     await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
-    await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), roomDirectoryEntry(code, meta));
+    // Legacy rooms without visibility stay out of new indexes; existing participants may reconnect only through their current participant record.
+    if (meta.visibility === "public" || meta.visibility === "private") {
+      await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), roomDirectoryEntry(code, meta));
+    }
     await enterRoom(code);
     navigateAppView("watch");
   } catch (error) {
