@@ -314,7 +314,8 @@
               }
             },
             ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && (auth.uid === $uidA || auth.uid === $uidB)"
-          }
+          },
+          ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && (auth.uid === $uidA || auth.uid === $uidB)"
         }
       }
     }
