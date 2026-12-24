@@ -124,6 +124,12 @@ jobs:
           assert "sessions.filter(isFreshPresence)" in app, "Presence UI does not filter stale sessions."
           assert "Object.values(ownPresence).some(isFreshPresence)" in app, "Other-tab leave checks do not ignore stale sessions."
           assert "clampPlaybackSeconds" in app, "Playback values are not clamped in the client."
+          assert 'function userName() { return boundedText(' in app, "Display-name writes are not normalized consistently."
+          assert 'const textValue = boundedText($("#chatInput").value, 240, "")' in app, "Room chat text is not sanitized before writing."
+          assert 'const textValue=boundedText($("#dmInput").value,500,"")' in app, "Direct-message text is not sanitized before writing."
+          assert 'const roomName = boundedText(name, 40, "The Watch Lounge")' in app, "Room names are not sanitized before writing."
+          assert 'const displayName = boundedText($("#profileNameInput").value, 32, "")' in app, "Profile display-name updates are not sanitized."
+          assert 'const displayName = boundedText($("#pendingDisplayNameInput").value, 32, "")' in app, "Pending profile display-name updates are not sanitized."
           assert "pruneStaleRoomPresence(code, presence, latestOwnerPresence)" in app, "Stale room presence is not cleaned up from listeners."
           PY
 
