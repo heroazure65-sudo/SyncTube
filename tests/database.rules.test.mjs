@@ -764,6 +764,24 @@ test("playback rejects fractional queue indexes and stale Instagram metadata", a
   }));
 });
 
+test("Instagram share URL variants remain safe and accepted", async () => {
+  const owner = "owner-user-2026";
+  await assertSucceeds(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+    ...playback(), provider: "instagram", state: "embedded",
+    instagramUrl: "https://instagram.com/reel/Abc123/?igsh=abc_123",
+    videoId: "", videoTitle: "Instagram video",
+    channelTitle: "Instagram · Public post",
+    playlistId: "", queueIds: "", playlistIndex: 0, positionSec: 0
+  }));
+  await assertFails(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+    ...playback(), provider: "instagram", state: "embedded",
+    instagramUrl: "https://evilinstagram.com/reel/Abc123/?igsh=abc_123",
+    videoId: "", videoTitle: "Instagram video",
+    channelTitle: "Instagram · Public post",
+    playlistId: "", queueIds: "", playlistIndex: 0, positionSec: 0
+  }));
+});
+
 test("timestamps are integers and room close markers match lifecycle state", async () => {
   await assertFails(set(pathFor("owner-user-2026", "rooms/FRACT001/meta"), {
     ownerUid: "owner-user-2026", ownerName: "Room Owner", name: "Fractional timestamp",
