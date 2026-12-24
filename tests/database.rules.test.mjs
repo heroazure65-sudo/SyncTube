@@ -571,7 +571,7 @@ test("the owner can clear playback even after their participant record is remove
 });
 
 test("participants cannot inject closure timestamps or change an existing offline marker", async () => {
-  const metaRef = pathFor("member-user-2026", "rooms/OFFLINE1/meta");
+  const metaRef = pathFor("member-user-2026", "rooms/OFFLINE2/meta");
   const marker = Date.now();
   await assertSucceeds(update(metaRef, { ownerOfflineAt: marker }));
   await assertFails(update(metaRef, { ownerOfflineAt: marker + 1, closedAt: marker + 1 }));
@@ -584,7 +584,7 @@ test("owner reconnect clears the stale marker while live owner presence blocks p
   const ownerMeta = pathFor("owner-user-2026", "rooms/RECONN01/meta");
   const memberMeta = pathFor("member-user-2026", "rooms/RECONN01/meta");
   await assertFails(update(memberMeta, { status: "closed", closedAt: Date.now() }));
-  await assertSucceeds(remove(ownerMeta.child("ownerOfflineAt")));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/RECONN01/meta/ownerOfflineAt")));
   await assertFails(update(memberMeta, { ownerOfflineAt: Date.now() }));
   await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/RECONN01/ownerPresence/ownerTab")));
   await assertSucceeds(update(memberMeta, { ownerOfflineAt: Date.now() }));
