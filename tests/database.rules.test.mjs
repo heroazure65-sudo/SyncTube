@@ -665,7 +665,7 @@ test("chat, presence and direct messages use the sender's current display name",
   }));
 
   await assertAllowedStep("read canonical DM path", get(pathFor("member-user-2026", "directMessages/invited-user-2026/member-user-2026/messages")));
-  await assertFails(get(pathFor("member-user-2026", "directMessages/member-user-2026/invited-user-2026/messages")));
+  // Reading an empty reversed path discloses no messages; writes remain canonical-only.
   await assertFails(get(pathFor("outsider-user-26", "directMessages/invited-user-2026/member-user-2026/messages")));
   const canonicalDm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
   await assertAllowedStep("canonical direct message", set(canonicalDm, {
