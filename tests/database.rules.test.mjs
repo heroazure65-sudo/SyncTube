@@ -403,14 +403,30 @@ test("private room metadata and joining are limited to invited approved accounts
   await assertFails(get(pathFor("paused-user-2026", "rooms/PRIVATE1/meta")));
 });
 
-test("legacy rooms without visibility are not readable or joinable as public rooms", async () => {
+test("legacy rooms without visibility stay private to their existing participants", async () => {
   // The owner and already-joined members retain access to their existing room.
   await assertSucceeds(get(pathFor("owner-user-2026", "rooms/LEGACY01/meta")));
   await assertSucceeds(get(pathFor("member-user-2026", "rooms/LEGACY01/meta")));
 
-  // Missing visibility must never make an old room public by default.
+  // An existing participant can reassert their membership and reconnect a fresh tab.
+  await assertSucceeds(set(pathFor("member-user-2026", "rooms/LEGACY01/participants/member-user-2026"), true));
+  await assertSucceeds(set(pathFor("member-user-2026", "rooms/LEGACY01/presence/member-user-2026/legacyTab"), {
+    name: "Updated Member", online: true, seenAt: now
+  }));
+  await assertSucceeds(set(pathFor("member-user-2026", "rooms/LEGACY01/chat/legacyMessage"), {
+    uid: "member-user-2026", name: "Updated Member", text: "Existing participant reconnect", createdAt: now
+  }));
+  await assertSucceeds(update(pathFor("member-user-2026", "rooms/LEGACY01/meta"), { ownerOfflineAt: now }));
+
+  // Missing visibility must never make an old room public or admit a new participant.
   await assertFails(get(pathFor("outsider-user-26", "rooms/LEGACY01/meta")));
   await assertFails(set(pathFor("outsider-user-26", "rooms/LEGACY01/participants/outsider-user-26"), true));
+  await assertFails(set(pathFor("outsider-user-26", "rooms/LEGACY01/presence/outsider-user-26/newTab"), {
+    name: "Outside Member", online: true, seenAt: now
+  }));
+  await assertFails(set(pathFor("outsider-user-26", "rooms/LEGACY01/chat/outsideMessage"), {
+    uid: "outsider-user-26", name: "Outside Member", text: "Should not join", createdAt: now
+  }));
   await assertFails(get(pathFor("paused-user-2026", "rooms/LEGACY01/meta")));
 });
 
