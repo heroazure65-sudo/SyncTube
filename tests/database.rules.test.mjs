@@ -735,7 +735,7 @@ test("chat, presence and direct messages use the sender's current display name",
   }));
 });
 
-test("blank strings and control characters are rejected from user-visible text", async () => {
+test("whitespace-only strings are rejected from user-visible text fields", async () => {
   await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
     displayName: "   ", updatedAt: serverTimestamp()
   }));
