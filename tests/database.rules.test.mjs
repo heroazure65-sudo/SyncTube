@@ -665,6 +665,8 @@ test("chat, presence and direct messages use the sender's current display name",
   }));
 
   await assertAllowedStep("read canonical DM path", get(pathFor("member-user-2026", "directMessages/invited-user-2026/member-user-2026/messages")));
+  await assertFails(get(pathFor("member-user-2026", "directMessages/member-user-2026/invited-user-2026/messages")));
+  await assertFails(get(pathFor("outsider-user-26", "directMessages/invited-user-2026/member-user-2026/messages")));
   const canonicalDm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
   await assertAllowedStep("canonical direct message", set(canonicalDm, {
     uid: "member-user-2026", name: "Updated Member", text: "Hello privately", createdAt: now
@@ -677,6 +679,26 @@ test("chat, presence and direct messages use the sender's current display name",
   await assertFails(set(selfDm, {
     uid: "member-user-2026", name: "Updated Member", text: "To myself", createdAt: now
   }));
+});
+
+test("owner room timestamps require valid lifecycle transitions and an online reconnect", async () => {
+  const owner = "owner-user-2026";
+  const memberMeta = pathFor("member-user-2026", "rooms/OFFLINE1/meta");
+  const ownerMeta = pathFor(owner, "rooms/OFFLINE1/meta");
+  const marker = Date.now();
+
+  await assertSucceeds(update(memberMeta, { ownerOfflineAt: marker }));
+  await assertFails(remove(pathFor(owner, "rooms/OFFLINE1/meta/ownerOfflineAt")));
+  await assertFails(update(ownerMeta, { closedAt: Date.now() }));
+
+  const ownerSession = pathFor(owner, "rooms/OFFLINE1/ownerPresence/reconnectedTab");
+  await assertSucceeds(set(ownerSession, { online: true, seenAt: serverTimestamp() }));
+  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE1/meta/ownerOfflineAt")));
+
+  // Owner closure is allowed only after every live session is gone.
+  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE1/presence/member-user-2026/memberTab")));
+  await assertSucceeds(remove(ownerSession));
+  await assertSucceeds(update(ownerMeta, { status: "closed", closedAt: Date.now() }));
 });
 
 test("timestamp fields reject negative and implausibly future values", async () => {
