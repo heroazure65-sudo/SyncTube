@@ -246,6 +246,16 @@ before(async () => {
             ownerTab: { online: true, seenAt: now }
           },
           playback: playback()
+        },
+        OFFLINE4: {
+          meta: meta("owner-user-2026", "private"),
+          participants: { "member-user-2026": true },
+          presence: {
+            "member-user-2026": {
+              memberTab: { name: "Member One", online: true, seenAt: now }
+            }
+          },
+          playback: playback()
         }
       },
       directMessages: {
@@ -471,7 +481,7 @@ test("a member may send a new message but cannot impersonate another account", a
 });
 
 test("an active participant can start the ten-second owner-offline marker", async () => {
-  await assertSucceeds(update(pathFor("member-user-2026", "rooms/OFFLINE1/meta"), {
+  await assertSucceeds(update(pathFor("member-user-2026", "rooms/OFFLINE4/meta"), {
     ownerOfflineAt: Date.now()
   }));
   await assertFails(update(pathFor("member-user-2026", "rooms/OWNERON1/meta"), {
@@ -683,20 +693,20 @@ test("chat, presence and direct messages use the sender's current display name",
 
 test("owner room timestamps require valid lifecycle transitions and an online reconnect", async () => {
   const owner = "owner-user-2026";
-  const memberMeta = pathFor("member-user-2026", "rooms/OFFLINE1/meta");
-  const ownerMeta = pathFor(owner, "rooms/OFFLINE1/meta");
+  const memberMeta = pathFor("member-user-2026", "rooms/OFFLINE4/meta");
+  const ownerMeta = pathFor(owner, "rooms/OFFLINE4/meta");
   const marker = Date.now();
 
   await assertSucceeds(update(memberMeta, { ownerOfflineAt: marker }));
-  await assertFails(remove(pathFor(owner, "rooms/OFFLINE1/meta/ownerOfflineAt")));
+  await assertFails(remove(pathFor(owner, "rooms/OFFLINE4/meta/ownerOfflineAt")));
   await assertFails(update(ownerMeta, { closedAt: Date.now() }));
 
-  const ownerSession = pathFor(owner, "rooms/OFFLINE1/ownerPresence/reconnectedTab");
+  const ownerSession = pathFor(owner, "rooms/OFFLINE4/ownerPresence/reconnectedTab");
   await assertSucceeds(set(ownerSession, { online: true, seenAt: serverTimestamp() }));
-  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE1/meta/ownerOfflineAt")));
+  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE4/meta/ownerOfflineAt")));
 
   // Owner closure is allowed only after every live session is gone.
-  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE1/presence/member-user-2026/memberTab")));
+  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE4/presence/member-user-2026/memberTab")));
   await assertSucceeds(remove(ownerSession));
   await assertSucceeds(update(ownerMeta, { status: "closed", closedAt: Date.now() }));
 });
