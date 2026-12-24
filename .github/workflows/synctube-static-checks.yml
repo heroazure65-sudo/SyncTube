@@ -122,6 +122,7 @@ jobs:
           assert "PRESENCE_HEARTBEAT_MS" in app and "PRESENCE_STALE_MS" in app, "Presence freshness heartbeat constants are missing."
           assert "startPresenceHeartbeat(code)" in app, "Room entry does not start the presence heartbeat."
           assert "sessions.filter(isFreshPresence)" in app, "Presence UI does not filter stale sessions."
+          assert "Object.values(ownPresence).some(isFreshPresence)" in app, "Other-tab leave checks do not ignore stale sessions."
           assert "clampPlaybackSeconds" in app, "Playback values are not clamped in the client."
           PY
 
