@@ -481,7 +481,7 @@ test("a member may send a new message but cannot impersonate another account", a
 });
 
 test("an active participant can start the ten-second owner-offline marker", async () => {
-  await assertSucceeds(update(pathFor("member-user-2026", "rooms/OFFLINE4/meta"), {
+  await assertSucceeds(update(pathFor("member-user-2026", "rooms/OFFLINE1/meta"), {
     ownerOfflineAt: Date.now()
   }));
   await assertFails(update(pathFor("member-user-2026", "rooms/OWNERON1/meta"), {
