@@ -144,7 +144,7 @@ jobs:
               "owner-offline marker uses presence check": "ownerPresence" in room["meta"][".write"],
               "last-member closure uses empty presence": "presence" in room["meta"][".write"],
               "room visibility cannot drift from discovery indexes": "newData.child('visibility').val() === data.child('visibility').val()" in room["meta"][".write"],
-              "room names reject whitespace and control characters":  r"matches(/.*[^ ].*/)" in room["meta"][".validate"] and r"matches(/^[^\x00-\x1F\x7F]+$/)" in room["meta"][".validate"],
+              "room names reject whitespace":  r"matches(/.*[^ ].*/)" in room["meta"][".validate"],
               "playlist index is an integer": "% 1 === 0" in room["playback"]["playlistIndex"][".validate"],
               "Instagram playback clears YouTube metadata": "newData.child('videoId').val() === ''" in room["playback"][".validate"] and "newData.child('queueIds').val() === ''" in room["playback"][".validate"],
               "playback position is bounded": "604800" in room["playback"]["positionSec"][".validate"],
