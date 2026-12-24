@@ -133,6 +133,7 @@ jobs:
           import json
           from pathlib import Path
           rules = json.loads(Path("database.rules.json").read_text(encoding="utf-8"))["rules"]
+          app = Path("app.js").read_text(encoding="utf-8")
           room = rules["rooms"]["$roomCode"]
           checks = {
               "public directory requires active membership": "active" in rules["publicRooms"][".read"],
