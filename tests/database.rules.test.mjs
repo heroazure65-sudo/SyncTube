@@ -650,6 +650,7 @@ test("chat, presence and direct messages use the sender's current display name",
     name: "Room Owner", online: true, seenAt: now
   }));
 
+  await assertAllowedStep("read canonical DM path", get(pathFor("member-user-2026", "directMessages/invited-user-2026/member-user-2026/messages")));
   const canonicalDm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
   await assertAllowedStep("canonical direct message", set(canonicalDm, {
     uid: "member-user-2026", name: "Updated Member", text: "Hello privately", createdAt: now
