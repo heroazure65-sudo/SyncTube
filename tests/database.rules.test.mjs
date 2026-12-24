@@ -697,18 +697,18 @@ test("owner room timestamps require valid lifecycle transitions and an online re
   const ownerMeta = pathFor(owner, "rooms/OFFLINE4/meta");
   const marker = Date.now();
 
-  await assertSucceeds(update(memberMeta, { ownerOfflineAt: marker }));
+  await assertAllowedStep("member records owner offline", update(memberMeta, { ownerOfflineAt: marker }));
   await assertFails(remove(pathFor(owner, "rooms/OFFLINE4/meta/ownerOfflineAt")));
   await assertFails(update(ownerMeta, { closedAt: Date.now() }));
 
   const ownerSession = pathFor(owner, "rooms/OFFLINE4/ownerPresence/reconnectedTab");
-  await assertSucceeds(set(ownerSession, { online: true, seenAt: serverTimestamp() }));
-  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE4/meta/ownerOfflineAt")));
+  await assertAllowedStep("owner publishes reconnect presence", set(ownerSession, { online: true, seenAt: serverTimestamp() }));
+  await assertAllowedStep("owner clears offline marker after reconnect", remove(pathFor(owner, "rooms/OFFLINE4/meta/ownerOfflineAt")));
 
   // Owner closure is allowed only after every live session is gone.
-  await assertSucceeds(remove(pathFor(owner, "rooms/OFFLINE4/presence/member-user-2026/memberTab")));
-  await assertSucceeds(remove(ownerSession));
-  await assertSucceeds(update(ownerMeta, { status: "closed", closedAt: Date.now() }));
+  await assertAllowedStep("owner removes remaining member presence", remove(pathFor(owner, "rooms/OFFLINE4/presence/member-user-2026/memberTab")));
+  await assertAllowedStep("owner removes reconnect session", remove(ownerSession));
+  await assertAllowedStep("owner closes room after all sessions are gone", update(ownerMeta, { status: "closed", closedAt: Date.now() }));
 });
 
 test("timestamp fields reject negative and implausibly future values", async () => {
