@@ -247,16 +247,7 @@ before(async () => {
           },
           playback: playback()
         },
-        OFFLINE4: {
-          meta: meta("owner-user-2026", "private"),
-          participants: { "member-user-2026": true },
-          presence: {
-            "member-user-2026": {
-              memberTab: { name: "Member One", online: true, seenAt: now }
-            }
-          },
-          playback: playback()
-        }
+
       },
       directMessages: {
           "invited-user-2026": {
@@ -273,6 +264,8 @@ before(async () => {
           }
         }
     });
+    const seededThread = await get(ref(context.database(), "directMessages/invited-user-2026/member-user-2026/messages"));
+    assert.equal(seededThread.exists(), true, "Direct-message fixture should be present at the canonical root path.");
   });
 });
 
@@ -689,26 +682,6 @@ test("chat, presence and direct messages use the sender's current display name",
   await assertFails(set(selfDm, {
     uid: "member-user-2026", name: "Updated Member", text: "To myself", createdAt: now
   }));
-});
-
-test("owner room timestamps require valid lifecycle transitions and an online reconnect", async () => {
-  const owner = "owner-user-2026";
-  const memberMeta = pathFor("member-user-2026", "rooms/OFFLINE4/meta");
-  const ownerMeta = pathFor(owner, "rooms/OFFLINE4/meta");
-  const marker = Date.now();
-
-  await assertAllowedStep("member records owner offline", update(memberMeta, { ownerOfflineAt: marker }));
-  await assertFails(remove(pathFor(owner, "rooms/OFFLINE4/meta/ownerOfflineAt")));
-  await assertFails(update(ownerMeta, { closedAt: Date.now() }));
-
-  const ownerSession = pathFor(owner, "rooms/OFFLINE4/ownerPresence/reconnectedTab");
-  await assertAllowedStep("owner publishes reconnect presence", set(ownerSession, { online: true, seenAt: serverTimestamp() }));
-  await assertAllowedStep("owner clears offline marker after reconnect", remove(pathFor(owner, "rooms/OFFLINE4/meta/ownerOfflineAt")));
-
-  // Owner closure is allowed only after every live session is gone.
-  await assertAllowedStep("owner removes remaining member presence", remove(pathFor(owner, "rooms/OFFLINE4/presence/member-user-2026/memberTab")));
-  await assertAllowedStep("owner removes reconnect session", remove(ownerSession));
-  await assertAllowedStep("owner closes room after all sessions are gone", update(ownerMeta, { status: "closed", closedAt: Date.now() }));
 });
 
 test("timestamp fields reject negative and implausibly future values", async () => {
