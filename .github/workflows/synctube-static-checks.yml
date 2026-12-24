@@ -130,6 +130,7 @@ jobs:
           assert 'const roomName = boundedText(name, 40, "The Watch Lounge")' in app, "Room names are not sanitized before writing."
           assert 'const displayName = boundedText($("#profileNameInput").value, 32, "")' in app, "Profile display-name updates are not sanitized."
           assert 'const displayName = boundedText($("#pendingDisplayNameInput").value, 32, "")' in app, "Pending profile display-name updates are not sanitized."
+          assert 'const displayName = boundedText($("#displayNameInput").value, 32, email.split("@")[0])' in app, "Signup display names are not sanitized."
           assert "pruneStaleRoomPresence(code, presence, latestOwnerPresence)" in app, "Stale room presence is not cleaned up from listeners."
           PY
 
