@@ -473,3 +473,188 @@ test("the final participant can close an empty room after removing its last pres
     closedAt: Date.now()
   }));
 });
+
+
+test("room directory rows must exactly mirror canonical metadata", async () => {
+  const owner = "owner-user-2026";
+  const publicId = "CRPUB002";
+  const privateId = "CRPRIV02";
+  const publicMeta = {
+    ownerUid: owner, ownerName: "Room Owner", name: "Canonical public room",
+    createdAt: now, visibility: "public", status: "active"
+  };
+  const privateMeta = {
+    ownerUid: owner, ownerName: "Room Owner", name: "Canonical private room",
+    createdAt: now, visibility: "private", status: "active"
+  };
+  const publicEntry = {
+    roomId: publicId, name: publicMeta.name, ownerUid: owner,
+    ownerName: publicMeta.ownerName, createdAt: now, visibility: "public"
+  };
+  const privateEntry = {
+    roomId: privateId, name: privateMeta.name, ownerUid: owner,
+    ownerName: privateMeta.ownerName, createdAt: now, visibility: "private"
+  };
+
+  await assertSucceeds(set(pathFor(owner, `rooms/${publicId}/meta`), publicMeta));
+  await assertSucceeds(set(pathFor(owner, `publicRooms/${publicId}`), publicEntry));
+  await assertFails(set(pathFor(owner, `publicRooms/${publicId}`), { ...publicEntry, name: "Fake public room" }));
+  await assertFails(set(pathFor(owner, `publicRooms/${publicId}`), { ...publicEntry, ownerUid: "outsider-user-26" }));
+
+  await assertSucceeds(set(pathFor(owner, `rooms/${privateId}/meta`), privateMeta));
+  await assertSucceeds(set(pathFor(owner, `rooms/${privateId}/access/invited-user-2026`), true));
+  await assertSucceeds(set(pathFor(owner, `memberRooms/invited-user-2026/${privateId}`), privateEntry));
+  await assertFails(set(pathFor(owner, `memberRooms/outsider-user-26/${privateId}`), privateEntry));
+  await assertFails(set(pathFor(owner, `memberRooms/invited-user-2026/${privateId}`), { ...privateEntry, ownerName: "Pretend Owner" }));
+  await assertFails(set(pathFor(owner, `memberRooms/invited-user-2026/${publicId}`), publicEntry));
+});
+
+test("the owner can remove orphaned public and member directory entries after metadata deletion", async () => {
+  const roomId = "ORPHAN01";
+  await assertSucceeds(set(pathFor("owner-user-2026", `rooms/${roomId}/meta`), {
+    ownerUid: "owner-user-2026", ownerName: "Room Owner", name: "Temporary public room",
+    createdAt: now, visibility: "public", status: "active"
+  }));
+  const entry = {
+    roomId, name: "Temporary public room", ownerUid: "owner-user-2026",
+    ownerName: "Room Owner", createdAt: now, visibility: "public"
+  };
+  await assertSucceeds(set(pathFor("owner-user-2026", `publicRooms/${roomId}`), entry));
+  await assertSucceeds(set(pathFor("owner-user-2026", `memberRooms/owner-user-2026/${roomId}`), entry));
+  await assertSucceeds(remove(pathFor("owner-user-2026", `rooms/${roomId}/meta`)));
+  await assertSucceeds(remove(pathFor("owner-user-2026", `publicRooms/${roomId}`)));
+  await assertSucceeds(remove(pathFor("owner-user-2026", `memberRooms/owner-user-2026/${roomId}`)));
+});
+
+test("revoking a private invitation removes access even if the participant bit is stale", async () => {
+  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/REVOKE1/meta")));
+  await assertSucceeds(get(pathFor("invited-user-2026", "rooms/REVOKE1/playback")));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/access/invited-user-2026")));
+
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/meta")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/playback")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/chat")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/presence")));
+  await assertFails(get(pathFor("invited-user-2026", "rooms/REVOKE1/participants")));
+
+  // The room owner can clean up the stale participant and presence records.
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/participants/invited-user-2026")));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/presence/invited-user-2026/invitedTab")));
+});
+
+test("an owner can remove a leftover invite after changing a private room to public", async () => {
+  await assertSucceeds(update(pathFor("owner-user-2026", "rooms/REVOKE1/meta"), { visibility: "public" }));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/access/invited-user-2026")));
+});
+
+test("closed rooms reject new actions but permit owner and session cleanup", async () => {
+  const owner = "owner-user-2026";
+  await assertFails(set(pathFor(owner, "rooms/CLOSED1/chat/newAfterClose"), {
+    uid: owner, name: "Room Owner", text: "Should be blocked", createdAt: now
+  }));
+  await assertFails(set(pathFor(owner, "rooms/CLOSED1/playback"), playback()));
+  await assertFails(set(pathFor(owner, "rooms/CLOSED1/presence/owner-user-2026/newTab"), {
+    name: "Room Owner", online: true, seenAt: now
+  }));
+  await assertFails(set(pathFor(owner, "rooms/CLOSED1/ownerPresence/newOwnerTab"), {
+    online: true, seenAt: now
+  }));
+  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED1/presence/invited-user-2026/invitedTab")));
+  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED1/ownerPresence/ownerTab")));
+  await assertSucceeds(remove(pathFor(owner, "rooms/CLOSED1/chat/msgOne")));
+});
+
+test("the owner can clear playback even after their participant record is removed", async () => {
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/PUBLIC01/participants/owner-user-2026")));
+  await assertSucceeds(set(pathFor("owner-user-2026", "rooms/PUBLIC01/playback"), playback()));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/PUBLIC01/playback")));
+});
+
+test("participants cannot inject closure timestamps or change an existing offline marker", async () => {
+  const metaRef = pathFor("member-user-2026", "rooms/OFFLINE1/meta");
+  const marker = Date.now();
+  await assertSucceeds(update(metaRef, { ownerOfflineAt: marker }));
+  await assertFails(update(metaRef, { ownerOfflineAt: marker + 1, closedAt: marker + 1 }));
+  await assertFails(update(metaRef, { closedAt: -1 }));
+  await assertFails(update(metaRef, { closedAt: Date.now() + 86400000 }));
+  await assertFails(update(metaRef, { status: "closed", ownerOfflineAt: marker + 1, closedAt: Date.now() }));
+});
+
+test("owner reconnect clears the stale marker while live owner presence blocks participant closure", async () => {
+  const ownerMeta = pathFor("owner-user-2026", "rooms/RECONN01/meta");
+  const memberMeta = pathFor("member-user-2026", "rooms/RECONN01/meta");
+  await assertFails(update(memberMeta, { status: "closed", closedAt: Date.now() }));
+  await assertSucceeds(remove(ownerMeta.child("ownerOfflineAt")));
+  await assertFails(update(memberMeta, { ownerOfflineAt: Date.now() }));
+  await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/RECONN01/ownerPresence/ownerTab")));
+  await assertSucceeds(update(memberMeta, { ownerOfflineAt: Date.now() }));
+});
+
+test("approval request resubmission cannot forge review fields and owner cannot alter applicant identity", async () => {
+  const pendingUid = "review-pending-2026";
+  const requestRef = `approvalRequests/${pendingUid}`;
+  await assertSucceeds(set(pathFor(pendingUid, requestRef), requestFor(pendingUid)));
+  await assertSucceeds(update(pathFor("owner-user-2026", requestRef), {
+    status: "rejected", reviewedAt: serverTimestamp(), reviewedBy: "owner-user-2026"
+  }));
+
+  await assertFails(set(pathFor(pendingUid, requestRef), {
+    ...requestFor(pendingUid), reviewedAt: now, reviewedBy: "owner-user-2026"
+  }));
+  await assertSucceeds(set(pathFor(pendingUid, requestRef), requestFor(pendingUid)));
+
+  await assertFails(update(pathFor("owner-user-2026", requestRef), {
+    displayName: "Changed by owner", status: "approved",
+    reviewedAt: serverTimestamp(), reviewedBy: "owner-user-2026"
+  }));
+  await assertFails(update(pathFor("owner-user-2026", requestRef), {
+    status: "approved", reviewedAt: serverTimestamp(), reviewedBy: "member-user-2026"
+  }));
+  await assertSucceeds(update(pathFor("owner-user-2026", requestRef), {
+    status: "approved", reviewedAt: serverTimestamp(), reviewedBy: "owner-user-2026"
+  }));
+});
+
+test("the active owner cannot deactivate, demote or delete their own owner membership", async () => {
+  await assertFails(update(pathFor("owner-user-2026", "members/owner-user-2026"), { active: false }));
+  await assertFails(update(pathFor("owner-user-2026", "members/owner-user-2026"), { role: "member" }));
+  await assertFails(remove(pathFor("owner-user-2026", "members/owner-user-2026")));
+  await assertSucceeds(update(pathFor("owner-user-2026", "members/member-user-2026"), { active: false }));
+});
+
+test("chat, presence and direct messages use the sender's current display name", async () => {
+  const memberChat = push(ref(databaseFor("member-user-2026"), "rooms/PUBLIC01/chat"));
+  await assertFails(set(memberChat, {
+    uid: "member-user-2026", name: "Room Owner", text: "Name spoof", createdAt: now
+  }));
+  const memberPresence = ref(databaseFor("member-user-2026"), "rooms/PUBLIC01/presence/member-user-2026/freshTab");
+  await assertFails(set(memberPresence, {
+    name: "Room Owner", online: true, seenAt: now
+  }));
+
+  const canonicalDm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
+  await assertSucceeds(set(canonicalDm, {
+    uid: "member-user-2026", name: "Member One", text: "Hello privately", createdAt: now
+  }));
+  const reversedDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/invited-user-2026/messages"));
+  await assertFails(set(reversedDm, {
+    uid: "member-user-2026", name: "Member One", text: "Split thread", createdAt: now
+  }));
+  const selfDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/member-user-2026/messages"));
+  await assertFails(set(selfDm, {
+    uid: "member-user-2026", name: "Member One", text: "To myself", createdAt: now
+  }));
+});
+
+test("timestamp fields reject negative and implausibly future values", async () => {
+  await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
+    displayName: "Member One", updatedAt: Date.now() + 86400000
+  }));
+  await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/presence/member-user-2026/futureTab"), {
+    name: "Member One", online: true, seenAt: -1
+  }));
+  const futureChat = push(ref(databaseFor("member-user-2026"), "rooms/PUBLIC01/chat"));
+  await assertFails(set(futureChat, {
+    uid: "member-user-2026", name: "Member One", text: "Future timestamp", createdAt: Date.now() + 86400000
+  }));
+});
