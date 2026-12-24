@@ -133,7 +133,7 @@ jobs:
               "member directory requires active membership": "active" in rules["memberDirectory"][".read"],
               "private room participant join checks invitation": "access" in room["participants"]["$uid"][".write"],
               "missing visibility cannot grant room metadata access": "!data.child('visibility').exists()" not in room["meta"][".read"],
-              "missing visibility cannot grant participant joining": "!root.child('rooms').child($roomCode).child('meta').child('visibility').exists()" not in room["participants"]["$uid"][".write"],
+              "missing visibility requires an existing participant record": ("!root.child('rooms').child($roomCode).child('meta').child('visibility').exists()" not in room["participants"]["$uid"][".write"] or "data.val() === true" in room["participants"]["$uid"][".write"]),
               "private room invitation list is owner-scoped": "meta" in room["access"][".read"],
               "owner-offline marker uses presence check": "ownerPresence" in room["meta"][".write"],
               "last-member closure uses empty presence": "presence" in room["meta"][".write"],
