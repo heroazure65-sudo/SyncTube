@@ -13,6 +13,8 @@ on:
       - "sw.js"
       - "manifest.webmanifest"
       - "firebase.json"
+      - "api/**"
+      - ".gitignore"
       - "tests/**"
       - ".github/workflows/synctube-static-checks.yml"
   push:
@@ -49,6 +51,40 @@ jobs:
         run: |
           node --check app.js
           node --check sw.js
+      - name: Scan tracked files for committed credentials
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tracked = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout.split(b"\0")
+          patterns = {
+              "private-key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+              "GitHub token": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"),
+              "AWS access key": re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
+              "Slack token": re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b"),
+              "Stripe secret key": re.compile(r"\bsk_(?:live|test)_[A-Za-z0-9]{16,}\b"),
+              "service-account private key": re.compile(r'"private_key"\s*:\s*"-----BEGIN (?:RSA )?PRIVATE KEY-----')
+          }
+          findings = []
+          for raw_path in tracked:
+              if not raw_path:
+                  continue
+              path = Path(raw_path.decode("utf-8", "surrogateescape"))
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              for label, pattern in patterns.items():
+                  for match in pattern.finditer(content):
+                      line = content.count("\n", 0, match.start()) + 1
+                      findings.append(f"{path}:{line}: {label}")
+          if findings:
+              print("\n".join(findings))
+              raise SystemExit("Potential committed credentials found. Secret values are not printed.")
+          print(f"Scanned {len(tracked)} tracked paths for high-confidence credential formats; no matches.")
+          PY
       - name: Check HTML IDs are unique
         run: |
           python3 - <<'PY'
@@ -83,6 +119,19 @@ jobs:
           assert ('bind("#pendingProfileForm", "submit"' in app or '$("#pendingProfileForm").addEventListener("submit"' in app), "Pending profile form has no submit handler."
           assert "updateProfile(currentUser, { displayName })" in app, "Display name is not saved to Firebase Authentication."
           print("Pending display-name form and Firebase Auth update are connected.")
+          assert "PRESENCE_HEARTBEAT_MS" in app and "PRESENCE_STALE_MS" in app, "Presence freshness heartbeat constants are missing."
+          assert "startPresenceHeartbeat(code)" in app, "Room entry does not start the presence heartbeat."
+          assert "sessions.filter(isFreshPresence)" in app, "Presence UI does not filter stale sessions."
+          assert "Object.values(ownPresence).some(isFreshPresence)" in app, "Other-tab leave checks do not ignore stale sessions."
+          assert "clampPlaybackSeconds" in app, "Playback values are not clamped in the client."
+          assert 'function userName() { return boundedText(' in app, "Display-name writes are not normalized consistently."
+          assert 'const textValue = boundedText($("#chatInput").value, 240, "")' in app, "Room chat text is not sanitized before writing."
+          assert 'const textValue=boundedText($("#dmInput").value,500,"")' in app, "Direct-message text is not sanitized before writing."
+          assert 'const roomName = boundedText(name, 40, "The Watch Lounge")' in app, "Room names are not sanitized before writing."
+          assert 'const displayName = boundedText($("#profileNameInput").value, 32, "")' in app, "Profile display-name updates are not sanitized."
+          assert 'const displayName = boundedText($("#pendingDisplayNameInput").value, 32, "")' in app, "Pending profile display-name updates are not sanitized."
+          assert 'const displayName = boundedText($("#displayNameInput").value, 32, email.split("@")[0])' in app, "Signup display names are not sanitized."
+          assert "pruneStaleRoomPresence(code, presence, latestOwnerPresence)" in app, "Stale room presence is not cleaned up from listeners."
           PY
 
       - name: Validate account-based room access rules
@@ -91,14 +140,28 @@ jobs:
           import json
           from pathlib import Path
           rules = json.loads(Path("database.rules.json").read_text(encoding="utf-8"))["rules"]
+          app = Path("app.js").read_text(encoding="utf-8")
           room = rules["rooms"]["$roomCode"]
           checks = {
               "public directory requires active membership": "active" in rules["publicRooms"][".read"],
               "member directory requires active membership": "active" in rules["memberDirectory"][".read"],
               "private room participant join checks invitation": "access" in room["participants"]["$uid"][".write"],
+              "missing visibility cannot grant room metadata access": "!data.child('visibility').exists()" not in room["meta"][".read"],
+              "missing visibility requires an existing participant record": ("!root.child('rooms').child($roomCode).child('meta').child('visibility').exists()" not in room["participants"]["$uid"][".write"] or "data.val() === true" in room["participants"]["$uid"][".write"]),
               "private room invitation list is owner-scoped": "meta" in room["access"][".read"],
               "owner-offline marker uses presence check": "ownerPresence" in room["meta"][".write"],
               "last-member closure uses empty presence": "presence" in room["meta"][".write"],
+              "room visibility cannot drift from discovery indexes": "newData.child('visibility').val() === data.child('visibility').val()" in room["meta"][".write"],
+              "room names reject whitespace": "newData.child('name').val().replace(' ','').length > 0" in room["meta"][".validate"],
+              "frontend strips line breaks and control characters": 'replace(/[\\u0000-\\u001F\\u007F]/g, " ")' in app and 'replace(/\\s+/g, " ")' in app,
+              "playlist index is an integer": "% 1 === 0" in room["playback"]["playlistIndex"][".validate"],
+              "Instagram playback clears YouTube metadata": "newData.child('videoId').val() === ''" in room["playback"][".validate"] and "newData.child('queueIds').val() === ''" in room["playback"][".validate"],
+              "playback position is bounded": "604800" in room["playback"]["positionSec"][".validate"],
+              "integer timestamps are enforced": "% 1 === 0" in room["meta"]["createdAt"][".validate"] and "% 1 === 0" in room["playback"]["updatedAt"][".validate"],
+              "stale participant sessions can be pruned": "now - 180000" in room["presence"]["$uid"]["$sessionId"][".write"],
+              "stale owner sessions can be pruned": "now - 180000" in room["ownerPresence"]["$sessionId"][".write"],
+              "public directory IDs use canonical room codes": "$roomId.matches(/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/)" in rules["publicRooms"]["$roomId"][".validate"],
+              "private directory IDs use canonical room codes": "$roomId.matches(/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/)" in rules["memberRooms"]["$uid"]["$roomId"][".validate"],
               "Instagram embed state remains valid": "embedded" in room["playback"]["state"][".validate"],
               "presence rules use the correct room variable": "$roomId" not in json.dumps(room)
           }
@@ -111,7 +174,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - name: Install Firebase emulator test tools
         run: npm install --no-save --legacy-peer-deps firebase-tools firebase @firebase/rules-unit-testing
       - name: Run Realtime Database security rules tests

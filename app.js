@@ -29,6 +29,9 @@ let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = nu
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 const PLAYER_PREFS_KEY = "synctube-player-preferences";
+const MAX_PLAYBACK_SECONDS = 604800;
+const PRESENCE_HEARTBEAT_MS = 30000;
+const PRESENCE_STALE_MS = 180000;
 let localPlayerPrefs = { speed: 1, volume: 100, muted: false, captionSize: 0 };
 let instagramSizingObserver = null;
 try {
@@ -49,8 +52,9 @@ function saveLocalPlayerPrefs() {
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
-let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
+let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null, presenceHeartbeatTimer = null;
 let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
+const stalePresenceCleanupInFlight = new Map();
 let roomActionBusy = false, lastChatSentAt = 0, lastDmSentAt = 0;
 let activeDmUid = null, dmUnsub = null;
 let settingsReturnFocus = null, accountReturnFocus = null;
@@ -74,7 +78,7 @@ function initials(value) {
   const name = (value || "S").trim();
   return name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
 }
-function boundedText(value, maxLength, fallback) { return String(value ?? "").trim().slice(0, maxLength) || fallback; }
+function boundedText(value, maxLength, fallback) { return String(value ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength) || fallback; }
 function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
   // visibility boundary so stale app markup can never sit below login.
@@ -106,10 +110,14 @@ function formatTime(timestamp) {
   if (Number.isNaN(date.getTime())) return "now";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
-function userName() { return String(memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
+function userName() { return boundedText(latestMemberDirectory?.[currentUser?.uid]?.displayName || memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0], 32, "Member"); }
 function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
+function clampPlaybackSeconds(value) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) ? Math.max(0, Math.min(MAX_PLAYBACK_SECONDS, seconds)) : 0;
+}
 function safePlaylistId(value) { return /^[A-Za-z0-9_-]{10,80}$/.test(value || "") ? value : ""; }
 function parseInstagramLink(input) {
   const raw = String(input || "").trim();
@@ -440,13 +448,14 @@ function setupAppScreens() {
   bind("#profileNameForm", "submit", async (event) => {
     event.preventDefault();
     if (!currentUser || !activeMember()) return setMessage("#profileNameMessage", "Sign in with an approved account to change your name.", "error");
-    const displayName = $("#profileNameInput").value.trim().replace(/\\s+/g, " ").slice(0, 32);
+    const displayName = boundedText($("#profileNameInput").value, 32, "");
     if (displayName.length < 2) return setMessage("#profileNameMessage", "Use at least 2 characters.", "error");
     const button = $("#saveDisplayNameBtn");
     setBusy(button, true, "Saving…");
     try {
       await set(ref(db, `memberDirectory/${currentUser.uid}`), { displayName, updatedAt: Date.now() + serverTimeOffset });
       memberProfile = { ...(memberProfile || {}), displayName };
+      latestMemberDirectory = { ...(latestMemberDirectory || {}), [currentUser.uid]: { ...(latestMemberDirectory?.[currentUser.uid] || {}), displayName } };
       try { await updateProfile(currentUser, { displayName }); }
       catch (profileError) { console.warn("Firebase Auth display name could not be refreshed; SyncTube profile is saved.", profileError); }
       const name = userName();
@@ -736,7 +745,7 @@ bind("#authForm", "submit", async (event) => {
     if (authMode === "signin") {
       await signInWithEmailAndPassword(auth, email, password);
     } else {
-      const displayName = $("#displayNameInput").value.trim() || email.split("@")[0];
+      const displayName = boundedText($("#displayNameInput").value, 32, email.split("@")[0]);
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(credential.user, { displayName });
       await sendEmailVerification(credential.user);
@@ -783,7 +792,7 @@ bind("#googleSignInBtn", "click", async () => {
 bind("#pendingProfileForm", "submit", async (event) => {
   event.preventDefault();
   if (!auth || !currentUser) return;
-  const displayName = $("#pendingDisplayNameInput").value.trim().replace(/\s+/g, " ").slice(0, 32);
+  const displayName = boundedText($("#pendingDisplayNameInput").value, 32, "");
   if (displayName.length < 2) {
     setMessage("#pendingMessage", "Choose a display name with at least 2 characters.", "error");
     return;
@@ -1062,7 +1071,9 @@ function makeRoomDirectoryCard(room, visibility) {
       await joinRoom(room.roomId);
     } catch (error) {
       if (/closed|no longer available|not found/i.test(error.message || "")) {
-        try { await remove(ref(db, `memberRooms/${currentUser.uid}/${room.roomId}`)); } catch {}
+        const cleanup = { [`memberRooms/${currentUser.uid}/${room.roomId}`]: null };
+        if (visibility === "public") cleanup[`publicRooms/${room.roomId}`] = null;
+        try { await update(ref(db), cleanup); } catch {}
       }
       toast(error.message || "Could not open this room.");
       join.disabled = false;
@@ -1148,6 +1159,44 @@ function clearOwnerOfflineTimer(hideDialog = true) {
   ownerOfflineStartAt = 0;
   if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
 }
+function isFreshPresence(session) {
+  if (!session || session.online !== true) return false;
+  const seenAt = Number(session.seenAt);
+  if (!Number.isFinite(seenAt) || seenAt <= 0) return false;
+  const age = Date.now() + serverTimeOffset - seenAt;
+  return age >= -5000 && age <= PRESENCE_STALE_MS;
+}
+function isStalePresence(session) {
+  return Boolean(session?.online === true && !isFreshPresence(session));
+}
+async function pruneStaleRoomPresence(code, presenceValue = latestPresence, ownerPresenceValue = latestOwnerPresence) {
+  if (!activeMember() || activeRoomCode !== code) return;
+  const inFlight = stalePresenceCleanupInFlight.get(code);
+  if (inFlight) return inFlight;
+  const updates = {};
+  Object.entries(presenceValue || {}).forEach(([uid, userPresence]) => {
+    if (!userPresence || typeof userPresence !== "object") return;
+    if (typeof userPresence.online === "boolean") {
+      if (isStalePresence(userPresence) && uid !== currentUser?.uid) updates[`rooms/${code}/presence/${uid}`] = null;
+      return;
+    }
+    Object.entries(userPresence).forEach(([sessionId, session]) => {
+      const currentTab = uid === currentUser?.uid && sessionId === activePresenceSessionKey;
+      if (isStalePresence(session) && !currentTab) updates[`rooms/${code}/presence/${uid}/${sessionId}`] = null;
+    });
+  });
+  Object.entries(ownerPresenceValue || {}).forEach(([sessionId, session]) => {
+    const currentOwnerTab = roomIsHost() && sessionId === activePresenceSessionKey;
+    if (isStalePresence(session) && !currentOwnerTab) updates[`rooms/${code}/ownerPresence/${sessionId}`] = null;
+  });
+  if (!Object.keys(updates).length) return;
+  const cleanup = update(ref(db), updates).catch((error) => {
+    console.warn("Could not prune stale room presence sessions", error);
+  });
+  stalePresenceCleanupInFlight.set(code, cleanup);
+  try { await cleanup; }
+  finally { stalePresenceCleanupInFlight.delete(code); }
+}
 function getOwnerOfflineCoordinator() {
   const candidates = [];
   Object.keys(latestParticipants || {}).sort().forEach((uid) => {
@@ -1155,11 +1204,11 @@ function getOwnerOfflineCoordinator() {
     const presence = latestPresence?.[uid];
     if (!presence || typeof presence !== "object") return;
     if (typeof presence.online === "boolean") {
-      if (presence.online) candidates.push({ uid, sessionId: "" });
+      if (isFreshPresence(presence)) candidates.push({ uid, sessionId: "" });
       return;
     }
     Object.entries(presence).forEach(([sessionId, session]) => {
-      if (session?.online === true) candidates.push({ uid, sessionId });
+      if (isFreshPresence(session)) candidates.push({ uid, sessionId });
     });
   });
   candidates.sort((a, b) => a.uid.localeCompare(b.uid) || a.sessionId.localeCompare(b.sessionId));
@@ -1203,7 +1252,7 @@ function startOwnerOfflineCountdown(roomCode) {
   ownerOfflineTimer = window.setTimeout(async () => {
     ownerOfflineTimer = null;
     if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost()
-      || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)
+      || Object.values(latestOwnerPresence || {}).some(isFreshPresence)
       || !isOwnerOfflineCoordinator(roomCode)) return;
     status.textContent = "Closing this room…";
     try {
@@ -1211,7 +1260,7 @@ function startOwnerOfflineCountdown(roomCode) {
         const now = Date.now() + serverTimeOffset;
         if (!current || current.status !== "active" || !Number(current.ownerOfflineAt)
           || now - Number(current.ownerOfflineAt) < 10000
-          || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
+          || Object.values(latestOwnerPresence || {}).some(isFreshPresence)) return;
         return { ...current, status: "closed", closedAt: now };
       });
       if (result.committed) {
@@ -1231,7 +1280,7 @@ function startOwnerOfflineCountdown(roomCode) {
 }
 function syncOwnerOfflineState(roomCode) {
   if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
-  const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
+  const ownerOnline = Object.values(latestOwnerPresence || {}).some(isFreshPresence);
   if (roomIsHost() || ownerOnline) {
     clearOwnerOfflineTimer();
     return;
@@ -1245,7 +1294,7 @@ function syncOwnerOfflineState(roomCode) {
   ownerOfflineStartAt = Date.now() + serverTimeOffset;
   runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
     if (!current || current.status !== "active" || current.ownerOfflineAt) return;
-    if (Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
+    if (Object.values(latestOwnerPresence || {}).some(isFreshPresence)) return;
     return { ...current, ownerOfflineAt: Date.now() + serverTimeOffset };
   }).then((result) => {
     if (!activeRoomCode || activeRoomCode !== roomCode) return;
@@ -1650,7 +1699,7 @@ function onPlayerStateChange(event) {
     publishPlayback(state, safeCurrentTime());
   }
 }
-function safeCurrentTime() { try { return Math.max(0, Number(ytPlayer?.getCurrentTime?.() || 0)); } catch { return 0; } }
+function safeCurrentTime() { try { return clampPlaybackSeconds(ytPlayer?.getCurrentTime?.() || 0); } catch { return 0; } }
 function safePlayerState() { try { return ytPlayer?.getPlayerState?.(); } catch { return -1; } }
 function updateMemberStartOverlay() {
   const needsTap = Boolean(activeRoomCode && !roomIsHost() && sharedPlayback?.state === "playing" && safePlayerState() !== window.YT?.PlayerState?.PLAYING);
@@ -1764,7 +1813,7 @@ function setSharedQueue(queue) {
   const ids = splitSafeQueue(queue.videoIds);
   if (!ids.length) return toast("This custom queue has no valid video IDs");
   const playlistIndex = Math.min(ids.length - 1, Math.max(0, Math.floor(Number(queue.playlistIndex) || 0)));
-  const positionSec = Math.max(0, Number(queue.positionSec) || 0);
+  const positionSec = clampPlaybackSeconds(queue.positionSec);
   const playbackState = queue.state === "paused" ? "paused" : "playing";
   hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = ids; currentPlaylistIndex = playlistIndex; currentVideoId = "";
@@ -1801,7 +1850,7 @@ async function publishPlayback(state, positionSec) {
   if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return false;
   if (Date.now() - lastPublishAt < 450 && state === "playing") return false;
   lastPublishAt = Date.now();
-  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: Date.now(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, Math.floor(Number(currentPlaylistIndex) || 0)) : 0, state, positionSec: clampPlaybackSeconds(positionSec), updatedAt: Date.now(), updatedBy: currentUser.uid };
   setPlaybackSyncStatus("syncing");
   try {
     await set(ref(db, `rooms/${activeRoomCode}/playback`), payload);
@@ -1852,7 +1901,7 @@ function applyRemotePlayback(playback) {
   if (!isQueue && !safeVideoId(playback.videoId || "")) return;
   const serverNow = Date.now() + serverTimeOffset;
   const age = Math.max(0, (serverNow - Number(playback.updatedAt || serverNow)) / 1000);
-  const expected = Math.max(0, Number(playback.positionSec || 0) + (playback.state === "playing" ? age : 0));
+  const expected = clampPlaybackSeconds(Number(playback.positionSec || 0) + (playback.state === "playing" ? age : 0));
   const currentState = safePlayerState();
   const drift = Math.abs(safeCurrentTime() - expected);
   if (isQueue) {
@@ -1957,6 +2006,7 @@ function cleanupRoomListeners() {
 }
 function resetRoomUi() {
   clearOwnerOfflineTimer();
+  stopPresenceHeartbeat();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
@@ -1984,7 +2034,37 @@ function resetRoomUi() {
   renderRoomDirectory();
   showQueueMessage("No shared playlist yet", "Create or join a room to start watching together.");
 }
+function stopPresenceHeartbeat() {
+  if (presenceHeartbeatTimer !== null) {
+    window.clearInterval(presenceHeartbeatTimer);
+    presenceHeartbeatTimer = null;
+  }
+}
+async function refreshPresenceHeartbeat(code) {
+  if (!currentUser || activeRoomCode !== code || activePresenceRoomCode !== code || !activePresenceSessionKey) return;
+  const sessionKey = activePresenceSessionKey;
+  const updates = {
+    [`rooms/${code}/presence/${currentUser.uid}/${sessionKey}`]: {
+      name: userName(), online: true, seenAt: serverTimestamp()
+    }
+  };
+  if (activeOwnerPresenceRef && activeOwnerPresenceRoomCode === code) {
+    updates[`rooms/${code}/ownerPresence/${sessionKey}`] = { online: true, seenAt: serverTimestamp() };
+  }
+  try { await update(ref(db), updates); }
+  catch (error) { console.warn("Could not refresh room presence heartbeat", error); }
+}
+function startPresenceHeartbeat(code) {
+  stopPresenceHeartbeat();
+  presenceHeartbeatTimer = window.setInterval(() => {
+    void refreshPresenceHeartbeat(code);
+  }, PRESENCE_HEARTBEAT_MS);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && activeRoomCode) void refreshPresenceHeartbeat(activeRoomCode);
+});
 async function removePresenceSession(code) {
+  if (activePresenceRoomCode === code) stopPresenceHeartbeat();
   if (activeOwnerPresenceRef && activeOwnerPresenceRoomCode === code) {
     const ownerRef = activeOwnerPresenceRef;
     try { await onDisconnect(ownerRef).cancel(); } catch { /* the socket may already be closing */ }
@@ -2037,21 +2117,24 @@ async function enterRoom(code) {
   await onDisconnect(presenceRef).remove();
   await set(presenceRef, { name: userName(), online: true, seenAt: serverTimestamp() });
 
-  // Clear an expired marker before this owner publishes a fresh presence session.
+  // Publish owner presence first. Participants must not start a fresh offline timer during reconnect.
   if (nextRoomMeta.ownerUid === currentUser.uid) {
-    await runTransaction(ref(db, `${base}/meta`), (current) => {
-      if (!current || current.ownerUid !== currentUser.uid || current.status !== "active" || !current.ownerOfflineAt) return current;
-      const next = { ...current }; delete next.ownerOfflineAt; return next;
-    });
     const ownerRef = ref(db, `${base}/ownerPresence/${sessionKey}`);
     activeOwnerPresenceRef = ownerRef;
     activeOwnerPresenceRoomCode = code;
     await onDisconnect(ownerRef).remove();
     await set(ownerRef, { online: true, seenAt: serverTimestamp() });
+
+    // Once the live owner session is visible, clear any marker from the previous disconnect.
+    await runTransaction(ref(db, `${base}/meta`), (current) => {
+      if (!current || current.ownerUid !== currentUser.uid || current.status !== "active" || !current.ownerOfflineAt) return current;
+      const next = { ...current }; delete next.ownerOfflineAt; return next;
+    });
   }
 
   activeRoomCode = code;
   roomMeta = nextRoomMeta;
+  startPresenceHeartbeat(code);
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
     if (!roomMeta || roomMeta.status === "closed") {
@@ -2103,11 +2186,14 @@ async function enterRoom(code) {
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => {
-    renderPresence(snap.val() || {});
+    const presence = snap.val() || {};
+    renderPresence(presence);
+    void pruneStaleRoomPresence(code, presence, latestOwnerPresence);
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/ownerPresence`), (snap) => {
     latestOwnerPresence = snap.val() || {};
+    void pruneStaleRoomPresence(code, latestPresence, latestOwnerPresence);
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
@@ -2138,7 +2224,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
 
   const roomVisibility = visibility === "public" ? "public" : "private";
-  const roomName = String(name || "The Watch Lounge").trim().replace(/\s+/g, " ").slice(0, 40) || "The Watch Lounge";
+  const roomName = boundedText(name, 40, "The Watch Lounge");
   const inviteIds = roomVisibility === "private"
     ? [...new Set(invitedUids.map((uid) => String(uid).trim()).filter(Boolean))].filter((uid) => uid !== currentUser.uid)
     : [];
@@ -2158,7 +2244,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
   let playbackCreated = false;
   const accessAdded = [];
   const indexAdded = [];
-  const createdAt = Date.now();
+  const createdAt = Date.now() + serverTimeOffset;
   const entry = {
     roomId: code,
     name: roomName,
@@ -2175,7 +2261,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
       ownerUid: currentUser.uid,
       ownerName: userName(),
       name: roomName,
-      createdAt: serverTimestamp(),
+      createdAt,
       visibility: roomVisibility,
       status: "active"
     });
@@ -2199,14 +2285,14 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
     await set(ref(db, `rooms/${code}/playback`), {
       provider: "youtube",
       videoId: "",
-      videoTitle: "",
-      channelTitle: "",
+      videoTitle: "Waiting for host",
+      channelTitle: "YouTube",
       playlistId: "",
       queueIds: "",
       playlistIndex: 0,
       state: "paused",
       positionSec: 0,
-      updatedAt: Date.now(),
+      updatedAt: Date.now() + serverTimeOffset,
       updatedBy: currentUser.uid
     });
     playbackCreated = true;
@@ -2263,7 +2349,10 @@ async function joinRoom(roomIdValue) {
 
     await set(ref(db, `rooms/${code}/participants/${currentUser.uid}`), true);
     participantAdded = true;
-    await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), roomDirectoryEntry(code, meta));
+    // Legacy rooms without visibility stay out of new indexes; existing participants may reconnect only through their current participant record.
+    if (meta.visibility === "public" || meta.visibility === "private") {
+      await set(ref(db, `memberRooms/${currentUser.uid}/${code}`), roomDirectoryEntry(code, meta));
+    }
     await enterRoom(code);
     navigateAppView("watch");
   } catch (error) {
@@ -2285,8 +2374,8 @@ async function joinRoom(roomIdValue) {
 function hasAnyOnlinePresence(presence) {
   return Object.values(presence || {}).some((userPresence) => {
     if (!userPresence || typeof userPresence !== "object") return false;
-    if (userPresence.online === true) return true; // legacy flat session
-    return Object.values(userPresence).some((session) => session && typeof session === "object" && session.online === true);
+    if (typeof userPresence.online === "boolean") return isFreshPresence(userPresence); // legacy flat session
+    return Object.values(userPresence).some(isFreshPresence);
   });
 }
 
@@ -2306,10 +2395,11 @@ async function leaveRoom(showToast = true) {
     // One room-level read checks both this account's other tabs and whether anyone remains.
     const presenceSnap = await get(ref(db, `rooms/${oldCode}/presence`));
     const presence = presenceSnap.val() || {};
+    await pruneStaleRoomPresence(oldCode, presence, latestOwnerPresence);
     const ownPresence = presence[currentUser.uid];
     if (ownPresence && typeof ownPresence === "object") {
-      if (ownPresence.online === true) anotherTabIsPresent = true;
-      else anotherTabIsPresent = Object.values(ownPresence).some((session) => session && typeof session === "object" && session.online === true);
+      if (typeof ownPresence.online === "boolean") anotherTabIsPresent = isFreshPresence(ownPresence);
+      else anotherTabIsPresent = Object.values(ownPresence).some(isFreshPresence);
     }
 
     // The last participant closes an empty room immediately instead of leaving an orphan.
@@ -2375,7 +2465,7 @@ function renderParticipants(participants) {
   latestParticipants = participants || {};
   const count = Object.keys(latestParticipants).length;
   $("#memberCount").textContent = String(count);
-  $("#onlineCount").textContent = String(Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some((session) => session.online === true)).length);
+  $("#onlineCount").textContent = String(Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some(isFreshPresence)).length);
   renderPeople();
 }
 function presenceSessions(uid) {
@@ -2390,7 +2480,7 @@ function bestPresence(uid) {
 }
 function renderPresence(presence) {
   latestPresence = presence || {};
-  const onlineUsers = Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some((session) => session.online === true)).length;
+  const onlineUsers = Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some(isFreshPresence)).length;
   $("#onlineCount").textContent = String(onlineUsers);
   renderPeople();
 }
@@ -2400,8 +2490,9 @@ function renderPeople() {
   if (!entries.length) return;
   entries.forEach((uid) => {
     const sessions = presenceSessions(uid);
-    const online = sessions.some((session) => session.online === true);
-    const presence = sessions.filter((session) => session.online === true).sort((a, b) => Number(b.seenAt || 0) - Number(a.seenAt || 0))[0] || bestPresence(uid);
+    const freshSessions = sessions.filter(isFreshPresence);
+    const online = freshSessions.length > 0;
+    const presence = freshSessions.sort((a, b) => Number(b.seenAt || 0) - Number(a.seenAt || 0))[0] || bestPresence(uid);
     const pill = document.createElement("span"); pill.className = "person-pill";
     const dot = document.createElement("i");
     if (!online) dot.style.background = "#6d6a80";
@@ -2470,7 +2561,7 @@ function openDirectMessage(otherUid) {
 }
 bind("#dmForm","submit",async(event)=>{
   event.preventDefault(); if(!activeDmUid) return toast("Choose a member first.");
-  const textValue=$("#dmInput").value.trim().slice(0,500); if(!textValue) return;
+  const textValue=boundedText($("#dmInput").value,500,""); if(!textValue) return;
   if(Date.now()-lastDmSentAt<900) return toast("Please wait a moment before sending another message.");
   const sendButton=$("#dmForm button[type=submit]"); sendButton.disabled=true;
   try {
@@ -2483,7 +2574,7 @@ bind("#dmForm","submit",async(event)=>{
 bind("#chatForm", "submit", async (event) => {
   event.preventDefault();
   if (!activeRoomCode) return toast("Join a room before chatting");
-  const textValue = $("#chatInput").value.trim().slice(0, 240);
+  const textValue = boundedText($("#chatInput").value, 240, "");
   if (!textValue) return;
   const remaining = 1200 - (Date.now() - lastChatSentAt);
   if (remaining > 0) return toast("Please wait a moment before sending another message.");
