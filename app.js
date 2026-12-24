@@ -29,6 +29,9 @@ let isOwner = false, activeRoomCode = null, roomMeta = null, sharedPlayback = nu
 let pendingIncomingShare = null, currentVideoId = "", currentVideoMeta = null, currentPlaylistId = "", currentQueueIds = [], currentPlaylistIndex = 0, ytPlayer = null, playerReady = false, currentInstagramUrl = "";
 let roomUnsubs = [], ownerMembersUnsub = null, ownerRequestsUnsub = null, ownMembershipUnsub = null, serverTimeOffset = 0, lastPublishAt = 0;
 const PLAYER_PREFS_KEY = "synctube-player-preferences";
+const MAX_PLAYBACK_SECONDS = 604800;
+const PRESENCE_HEARTBEAT_MS = 30000;
+const PRESENCE_STALE_MS = 120000;
 let localPlayerPrefs = { speed: 1, volume: 100, muted: false, captionSize: 0 };
 let instagramSizingObserver = null;
 try {
@@ -49,7 +52,7 @@ function saveLocalPlayerPrefs() {
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
-let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
+let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null, presenceHeartbeatTimer = null;
 let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
 let roomActionBusy = false, lastChatSentAt = 0, lastDmSentAt = 0;
 let activeDmUid = null, dmUnsub = null;
@@ -110,6 +113,10 @@ function userName() { return String(latestMemberDirectory?.[currentUser?.uid]?.d
 function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
+function clampPlaybackSeconds(value) {
+  const seconds = Number(value);
+  return Number.isFinite(seconds) ? Math.max(0, Math.min(MAX_PLAYBACK_SECONDS, seconds)) : 0;
+}
 function safePlaylistId(value) { return /^[A-Za-z0-9_-]{10,80}$/.test(value || "") ? value : ""; }
 function parseInstagramLink(input) {
   const raw = String(input || "").trim();
@@ -1063,7 +1070,9 @@ function makeRoomDirectoryCard(room, visibility) {
       await joinRoom(room.roomId);
     } catch (error) {
       if (/closed|no longer available|not found/i.test(error.message || "")) {
-        try { await remove(ref(db, `memberRooms/${currentUser.uid}/${room.roomId}`)); } catch {}
+        const cleanup = { [`memberRooms/${currentUser.uid}/${room.roomId}`]: null };
+        if (visibility === "public") cleanup[`publicRooms/${room.roomId}`] = null;
+        try { await update(ref(db), cleanup); } catch {}
       }
       toast(error.message || "Could not open this room.");
       join.disabled = false;
@@ -1149,6 +1158,13 @@ function clearOwnerOfflineTimer(hideDialog = true) {
   ownerOfflineStartAt = 0;
   if (hideDialog) $("#ownerLeftModal")?.classList.add("hidden");
 }
+function isFreshPresence(session) {
+  if (!session || session.online !== true) return false;
+  const seenAt = Number(session.seenAt);
+  if (!Number.isFinite(seenAt) || seenAt <= 0) return false;
+  const age = Date.now() + serverTimeOffset - seenAt;
+  return age >= -5000 && age <= PRESENCE_STALE_MS;
+}
 function getOwnerOfflineCoordinator() {
   const candidates = [];
   Object.keys(latestParticipants || {}).sort().forEach((uid) => {
@@ -1156,11 +1172,11 @@ function getOwnerOfflineCoordinator() {
     const presence = latestPresence?.[uid];
     if (!presence || typeof presence !== "object") return;
     if (typeof presence.online === "boolean") {
-      if (presence.online) candidates.push({ uid, sessionId: "" });
+      if (isFreshPresence(presence)) candidates.push({ uid, sessionId: "" });
       return;
     }
     Object.entries(presence).forEach(([sessionId, session]) => {
-      if (session?.online === true) candidates.push({ uid, sessionId });
+      if (isFreshPresence(session)) candidates.push({ uid, sessionId });
     });
   });
   candidates.sort((a, b) => a.uid.localeCompare(b.uid) || a.sessionId.localeCompare(b.sessionId));
@@ -1204,7 +1220,7 @@ function startOwnerOfflineCountdown(roomCode) {
   ownerOfflineTimer = window.setTimeout(async () => {
     ownerOfflineTimer = null;
     if (!activeRoomCode || activeRoomCode !== roomCode || roomIsHost()
-      || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)
+      || Object.values(latestOwnerPresence || {}).some(isFreshPresence)
       || !isOwnerOfflineCoordinator(roomCode)) return;
     status.textContent = "Closing this room…";
     try {
@@ -1212,7 +1228,7 @@ function startOwnerOfflineCountdown(roomCode) {
         const now = Date.now() + serverTimeOffset;
         if (!current || current.status !== "active" || !Number(current.ownerOfflineAt)
           || now - Number(current.ownerOfflineAt) < 10000
-          || Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
+          || Object.values(latestOwnerPresence || {}).some(isFreshPresence)) return;
         return { ...current, status: "closed", closedAt: now };
       });
       if (result.committed) {
@@ -1232,7 +1248,7 @@ function startOwnerOfflineCountdown(roomCode) {
 }
 function syncOwnerOfflineState(roomCode) {
   if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
-  const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
+  const ownerOnline = Object.values(latestOwnerPresence || {}).some(isFreshPresence);
   if (roomIsHost() || ownerOnline) {
     clearOwnerOfflineTimer();
     return;
@@ -1246,7 +1262,7 @@ function syncOwnerOfflineState(roomCode) {
   ownerOfflineStartAt = Date.now() + serverTimeOffset;
   runTransaction(ref(db, `rooms/${roomCode}/meta`), (current) => {
     if (!current || current.status !== "active" || current.ownerOfflineAt) return;
-    if (Object.values(latestOwnerPresence || {}).some((session) => session?.online === true)) return;
+    if (Object.values(latestOwnerPresence || {}).some(isFreshPresence)) return;
     return { ...current, ownerOfflineAt: Date.now() + serverTimeOffset };
   }).then((result) => {
     if (!activeRoomCode || activeRoomCode !== roomCode) return;
@@ -1651,7 +1667,7 @@ function onPlayerStateChange(event) {
     publishPlayback(state, safeCurrentTime());
   }
 }
-function safeCurrentTime() { try { return Math.max(0, Number(ytPlayer?.getCurrentTime?.() || 0)); } catch { return 0; } }
+function safeCurrentTime() { try { return clampPlaybackSeconds(ytPlayer?.getCurrentTime?.() || 0); } catch { return 0; } }
 function safePlayerState() { try { return ytPlayer?.getPlayerState?.(); } catch { return -1; } }
 function updateMemberStartOverlay() {
   const needsTap = Boolean(activeRoomCode && !roomIsHost() && sharedPlayback?.state === "playing" && safePlayerState() !== window.YT?.PlayerState?.PLAYING);
@@ -1765,7 +1781,7 @@ function setSharedQueue(queue) {
   const ids = splitSafeQueue(queue.videoIds);
   if (!ids.length) return toast("This custom queue has no valid video IDs");
   const playlistIndex = Math.min(ids.length - 1, Math.max(0, Math.floor(Number(queue.playlistIndex) || 0)));
-  const positionSec = Math.max(0, Number(queue.positionSec) || 0);
+  const positionSec = clampPlaybackSeconds(queue.positionSec);
   const playbackState = queue.state === "paused" ? "paused" : "playing";
   hideInstagramEmbed();
   currentPlaylistId = ""; currentQueueIds = ids; currentPlaylistIndex = playlistIndex; currentVideoId = "";
@@ -1802,7 +1818,7 @@ async function publishPlayback(state, positionSec) {
   if (!activeRoomCode || !roomIsHost() || (!currentVideoId && !currentPlaylistId && !currentQueueIds.length)) return false;
   if (Date.now() - lastPublishAt < 450 && state === "playing") return false;
   lastPublishAt = Date.now();
-  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, currentPlaylistIndex) : 0, state, positionSec: Math.max(0, Number(positionSec) || 0), updatedAt: Date.now(), updatedBy: currentUser.uid };
+  const payload = { provider: "youtube", videoId: currentVideoId || "", videoTitle: boundedText(currentVideoMeta?.title || (currentPlaylistId ? "YouTube playlist" : currentQueueIds.length ? "Custom video queue" : "Shared room video"), 150, "Shared room video"), channelTitle: boundedText(currentVideoMeta?.channel || "YouTube", 100, "YouTube"), playlistId: currentPlaylistId || "", queueIds: currentQueueIds.join(","), playlistIndex: hasActivePlaylist() ? Math.max(0, Math.floor(Number(currentPlaylistIndex) || 0)) : 0, state, positionSec: clampPlaybackSeconds(positionSec), updatedAt: Date.now(), updatedBy: currentUser.uid };
   setPlaybackSyncStatus("syncing");
   try {
     await set(ref(db, `rooms/${activeRoomCode}/playback`), payload);
@@ -1958,6 +1974,7 @@ function cleanupRoomListeners() {
 }
 function resetRoomUi() {
   clearOwnerOfflineTimer();
+  stopPresenceHeartbeat();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
   activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
@@ -1985,7 +2002,37 @@ function resetRoomUi() {
   renderRoomDirectory();
   showQueueMessage("No shared playlist yet", "Create or join a room to start watching together.");
 }
+function stopPresenceHeartbeat() {
+  if (presenceHeartbeatTimer !== null) {
+    window.clearInterval(presenceHeartbeatTimer);
+    presenceHeartbeatTimer = null;
+  }
+}
+async function refreshPresenceHeartbeat(code) {
+  if (!currentUser || activeRoomCode !== code || activePresenceRoomCode !== code || !activePresenceSessionKey) return;
+  const sessionKey = activePresenceSessionKey;
+  const updates = {
+    [`rooms/${code}/presence/${currentUser.uid}/${sessionKey}`]: {
+      name: userName(), online: true, seenAt: serverTimestamp()
+    }
+  };
+  if (activeOwnerPresenceRef && activeOwnerPresenceRoomCode === code) {
+    updates[`rooms/${code}/ownerPresence/${sessionKey}`] = { online: true, seenAt: serverTimestamp() };
+  }
+  try { await update(ref(db), updates); }
+  catch (error) { console.warn("Could not refresh room presence heartbeat", error); }
+}
+function startPresenceHeartbeat(code) {
+  stopPresenceHeartbeat();
+  presenceHeartbeatTimer = window.setInterval(() => {
+    void refreshPresenceHeartbeat(code);
+  }, PRESENCE_HEARTBEAT_MS);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && activeRoomCode) void refreshPresenceHeartbeat(activeRoomCode);
+});
 async function removePresenceSession(code) {
+  if (activePresenceRoomCode === code) stopPresenceHeartbeat();
   if (activeOwnerPresenceRef && activeOwnerPresenceRoomCode === code) {
     const ownerRef = activeOwnerPresenceRef;
     try { await onDisconnect(ownerRef).cancel(); } catch { /* the socket may already be closing */ }
@@ -2055,6 +2102,7 @@ async function enterRoom(code) {
 
   activeRoomCode = code;
   roomMeta = nextRoomMeta;
+  startPresenceHeartbeat(code);
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
     if (!roomMeta || roomMeta.status === "closed") {
@@ -2202,8 +2250,8 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
     await set(ref(db, `rooms/${code}/playback`), {
       provider: "youtube",
       videoId: "",
-      videoTitle: "",
-      channelTitle: "",
+      videoTitle: "Waiting for host",
+      channelTitle: "YouTube",
       playlistId: "",
       queueIds: "",
       playlistIndex: 0,
@@ -2291,8 +2339,8 @@ async function joinRoom(roomIdValue) {
 function hasAnyOnlinePresence(presence) {
   return Object.values(presence || {}).some((userPresence) => {
     if (!userPresence || typeof userPresence !== "object") return false;
-    if (userPresence.online === true) return true; // legacy flat session
-    return Object.values(userPresence).some((session) => session && typeof session === "object" && session.online === true);
+    if (typeof userPresence.online === "boolean") return isFreshPresence(userPresence); // legacy flat session
+    return Object.values(userPresence).some(isFreshPresence);
   });
 }
 
@@ -2381,7 +2429,7 @@ function renderParticipants(participants) {
   latestParticipants = participants || {};
   const count = Object.keys(latestParticipants).length;
   $("#memberCount").textContent = String(count);
-  $("#onlineCount").textContent = String(Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some((session) => session.online === true)).length);
+  $("#onlineCount").textContent = String(Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some(isFreshPresence)).length);
   renderPeople();
 }
 function presenceSessions(uid) {
@@ -2396,7 +2444,7 @@ function bestPresence(uid) {
 }
 function renderPresence(presence) {
   latestPresence = presence || {};
-  const onlineUsers = Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some((session) => session.online === true)).length;
+  const onlineUsers = Object.keys(latestParticipants).filter((uid) => presenceSessions(uid).some(isFreshPresence)).length;
   $("#onlineCount").textContent = String(onlineUsers);
   renderPeople();
 }
@@ -2406,8 +2454,9 @@ function renderPeople() {
   if (!entries.length) return;
   entries.forEach((uid) => {
     const sessions = presenceSessions(uid);
-    const online = sessions.some((session) => session.online === true);
-    const presence = sessions.filter((session) => session.online === true).sort((a, b) => Number(b.seenAt || 0) - Number(a.seenAt || 0))[0] || bestPresence(uid);
+    const freshSessions = sessions.filter(isFreshPresence);
+    const online = freshSessions.length > 0;
+    const presence = freshSessions.sort((a, b) => Number(b.seenAt || 0) - Number(a.seenAt || 0))[0] || bestPresence(uid);
     const pill = document.createElement("span"); pill.className = "person-pill";
     const dot = document.createElement("i");
     if (!online) dot.style.background = "#6d6a80";
