@@ -119,6 +119,10 @@ jobs:
           assert ('bind("#pendingProfileForm", "submit"' in app or '$("#pendingProfileForm").addEventListener("submit"' in app), "Pending profile form has no submit handler."
           assert "updateProfile(currentUser, { displayName })" in app, "Display name is not saved to Firebase Authentication."
           print("Pending display-name form and Firebase Auth update are connected.")
+          assert "PRESENCE_HEARTBEAT_MS" in app and "PRESENCE_STALE_MS" in app, "Presence freshness heartbeat constants are missing."
+          assert "startPresenceHeartbeat(code)" in app, "Room entry does not start the presence heartbeat."
+          assert "sessions.filter(isFreshPresence)" in app, "Presence UI does not filter stale sessions."
+          assert "clampPlaybackSeconds" in app, "Playback values are not clamped in the client."
           PY
 
       - name: Validate account-based room access rules
@@ -137,6 +141,14 @@ jobs:
               "private room invitation list is owner-scoped": "meta" in room["access"][".read"],
               "owner-offline marker uses presence check": "ownerPresence" in room["meta"][".write"],
               "last-member closure uses empty presence": "presence" in room["meta"][".write"],
+              "room visibility cannot drift from discovery indexes": "newData.child('visibility').val() === data.child('visibility').val()" in room["meta"][".write"],
+              "room names reject whitespace and control characters": "matches(/.*\\\\S.*/)" in room["meta"][".validate"] and "matches(/^[^\\\\x00-\\\\x1F\\\\x7F]+$/)" in room["meta"][".validate"],
+              "playlist index is an integer": "% 1 === 0" in room["playback"]["playlistIndex"][".validate"],
+              "Instagram playback clears YouTube metadata": "newData.child('videoId').val() === ''" in room["playback"][".validate"] and "newData.child('queueIds').val() === ''" in room["playback"][".validate"],
+              "playback position is bounded": "604800" in room["playback"]["positionSec"][".validate"],
+              "integer timestamps are enforced": "% 1 === 0" in room["meta"]["createdAt"][".validate"] and "% 1 === 0" in room["playback"]["updatedAt"][".validate"],
+              "public directory IDs use canonical room codes": "$roomId.matches(/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/)" in rules["publicRooms"]["$roomId"][".validate"],
+              "private directory IDs use canonical room codes": "$roomId.matches(/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/)" in rules["memberRooms"]["$uid"]["$roomId"][".validate"],
               "Instagram embed state remains valid": "embedded" in room["playback"]["state"][".validate"],
               "presence rules use the correct room variable": "$roomId" not in json.dumps(room)
           }
