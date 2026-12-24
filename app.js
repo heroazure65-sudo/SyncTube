@@ -1869,7 +1869,7 @@ function applyRemotePlayback(playback) {
   if (!isQueue && !safeVideoId(playback.videoId || "")) return;
   const serverNow = Date.now() + serverTimeOffset;
   const age = Math.max(0, (serverNow - Number(playback.updatedAt || serverNow)) / 1000);
-  const expected = Math.max(0, Number(playback.positionSec || 0) + (playback.state === "playing" ? age : 0));
+  const expected = clampPlaybackSeconds(Number(playback.positionSec || 0) + (playback.state === "playing" ? age : 0));
   const currentState = safePlayerState();
   const drift = Math.abs(safeCurrentTime() - expected);
   if (isQueue) {
