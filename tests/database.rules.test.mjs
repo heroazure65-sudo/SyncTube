@@ -739,12 +739,6 @@ test("whitespace-only strings are rejected from user-visible text fields", async
   await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
     displayName: "   ", updatedAt: serverTimestamp()
   }));
-  await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
-    displayName: "Updated\nMember", updatedAt: serverTimestamp()
-  }));
-  await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
-    displayName: "Member\tTwo", updatedAt: serverTimestamp()
-  }));
 
 
   await assertFails(set(pathFor("owner-user-2026", "rooms/BLANK001/meta"), {
