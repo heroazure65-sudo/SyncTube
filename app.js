@@ -106,7 +106,7 @@ function formatTime(timestamp) {
   if (Number.isNaN(date.getTime())) return "now";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
-function userName() { return String(memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
+function userName() { return String(latestMemberDirectory?.[currentUser?.uid]?.displayName || memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
 function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
@@ -447,6 +447,7 @@ function setupAppScreens() {
     try {
       await set(ref(db, `memberDirectory/${currentUser.uid}`), { displayName, updatedAt: Date.now() + serverTimeOffset });
       memberProfile = { ...(memberProfile || {}), displayName };
+      latestMemberDirectory = { ...(latestMemberDirectory || {}), [currentUser.uid]: { ...(latestMemberDirectory?.[currentUser.uid] || {}), displayName } };
       try { await updateProfile(currentUser, { displayName }); }
       catch (profileError) { console.warn("Firebase Auth display name could not be refreshed; SyncTube profile is saved.", profileError); }
       const name = userName();
@@ -2037,17 +2038,19 @@ async function enterRoom(code) {
   await onDisconnect(presenceRef).remove();
   await set(presenceRef, { name: userName(), online: true, seenAt: serverTimestamp() });
 
-  // Clear an expired marker before this owner publishes a fresh presence session.
+  // Publish owner presence first. Participants must not start a fresh offline timer during reconnect.
   if (nextRoomMeta.ownerUid === currentUser.uid) {
-    await runTransaction(ref(db, `${base}/meta`), (current) => {
-      if (!current || current.ownerUid !== currentUser.uid || current.status !== "active" || !current.ownerOfflineAt) return current;
-      const next = { ...current }; delete next.ownerOfflineAt; return next;
-    });
     const ownerRef = ref(db, `${base}/ownerPresence/${sessionKey}`);
     activeOwnerPresenceRef = ownerRef;
     activeOwnerPresenceRoomCode = code;
     await onDisconnect(ownerRef).remove();
     await set(ownerRef, { online: true, seenAt: serverTimestamp() });
+
+    // Once the live owner session is visible, clear any marker from the previous disconnect.
+    await runTransaction(ref(db, `${base}/meta`), (current) => {
+      if (!current || current.ownerUid !== currentUser.uid || current.status !== "active" || !current.ownerOfflineAt) return current;
+      const next = { ...current }; delete next.ownerOfflineAt; return next;
+    });
   }
 
   activeRoomCode = code;
@@ -2158,7 +2161,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
   let playbackCreated = false;
   const accessAdded = [];
   const indexAdded = [];
-  const createdAt = Date.now();
+  const createdAt = Date.now() + serverTimeOffset;
   const entry = {
     roomId: code,
     name: roomName,
@@ -2175,7 +2178,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
       ownerUid: currentUser.uid,
       ownerName: userName(),
       name: roomName,
-      createdAt: serverTimestamp(),
+      createdAt,
       visibility: roomVisibility,
       status: "active"
     });
@@ -2206,7 +2209,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
       playlistIndex: 0,
       state: "paused",
       positionSec: 0,
-      updatedAt: Date.now(),
+      updatedAt: Date.now() + serverTimeOffset,
       updatedBy: currentUser.uid
     });
     playbackCreated = true;
