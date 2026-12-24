@@ -738,6 +738,9 @@ test("blank strings and control characters are rejected from user-visible text",
   await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
     displayName: "Updated\nMember", updatedAt: serverTimestamp()
   }));
+  await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
+    displayName: "Member\tTwo", updatedAt: serverTimestamp()
+  }));
 
   await assertFails(set(pathFor("owner-user-2026", "rooms/BLANK001/meta"), {
     ownerUid: "owner-user-2026", ownerName: "Room Owner", name: "   ",
@@ -748,6 +751,9 @@ test("blank strings and control characters are rejected from user-visible text",
   }));
   await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/chat/controlMessage"), {
     uid: "member-user-2026", name: "Updated Member", text: "hello\nworld", createdAt: now
+  }));
+  await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/chat/carriageMessage"), {
+    uid: "member-user-2026", name: "Updated Member", text: "hello\rworld", createdAt: now
   }));
   await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/presence/member-user-2026/blankTab"), {
     name: "   ", online: true, seenAt: serverTimestamp()
