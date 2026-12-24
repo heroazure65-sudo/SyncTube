@@ -574,7 +574,7 @@ test("the owner can remove orphaned public and member directory entries after me
   await assertSucceeds(set(pathFor("owner-user-2026", `publicRooms/${roomId}`), entry));
   await assertSucceeds(set(pathFor("owner-user-2026", `memberRooms/owner-user-2026/${roomId}`), entry));
   await assertSucceeds(remove(pathFor("owner-user-2026", `rooms/${roomId}/meta`)));
-  await assertSucceeds(remove(pathFor("owner-user-2026", `publicRooms/${roomId}`)));
+  await assertSucceeds(remove(pathFor("member-user-2026", `publicRooms/${roomId}`)));
   await assertSucceeds(remove(pathFor("owner-user-2026", `memberRooms/owner-user-2026/${roomId}`)));
 });
 
@@ -594,8 +594,9 @@ test("revoking a private invitation removes access even if the participant bit i
   await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE01/presence/invited-user-2026/invitedTab")));
 });
 
-test("an owner can remove a leftover invite after changing a private room to public", async () => {
-  await assertAllowedStep("owner changes room visibility to public", update(pathFor("owner-user-2026", "rooms/REVOKE01/meta"), { visibility: "public" }));
+test("room visibility cannot be flipped without rebuilding its discovery indexes", async () => {
+  await assertFails(update(pathFor("owner-user-2026", "rooms/REVOKE01/meta"), { visibility: "public" }));
+  // An owner can still clean a leftover invitation without changing room visibility.
   await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE01/access/invited-user-2026")));
 });
 
@@ -698,6 +699,99 @@ test("chat, presence and direct messages use the sender's current display name",
   const selfDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/member-user-2026/messages"));
   await assertFails(set(selfDm, {
     uid: "member-user-2026", name: "Updated Member", text: "To myself", createdAt: now
+  }));
+});
+
+test("blank strings and control characters are rejected from user-visible text", async () => {
+  await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
+    displayName: "   ", updatedAt: serverTimestamp()
+  }));
+  await assertFails(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
+    displayName: "Updated\\nMember", updatedAt: serverTimestamp()
+  }));
+
+  await assertFails(set(pathFor("owner-user-2026", "rooms/BLANK001/meta"), {
+    ownerUid: "owner-user-2026", ownerName: "Room Owner", name: "   ",
+    createdAt: now, visibility: "public", status: "active"
+  }));
+  await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/chat/blankMessage"), {
+    uid: "member-user-2026", name: "Updated Member", text: "   ", createdAt: now
+  }));
+  await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/chat/controlMessage"), {
+    uid: "member-user-2026", name: "Updated Member", text: "hello\\nworld", createdAt: now
+  }));
+  await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/presence/member-user-2026/blankTab"), {
+    name: "   ", online: true, seenAt: serverTimestamp()
+  }));
+  const dm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
+  await assertFails(set(dm, {
+    uid: "member-user-2026", name: "Updated Member", text: "   ", createdAt: now
+  }));
+});
+
+test("approval requests require a plausible email address", async () => {
+  const uid = "bad-email-user-2026";
+  await assertFails(set(pathFor(uid, `approvalRequests/${uid}`), {
+    uid, displayName: "New Member", email: "not-an-email",
+    status: "pending", createdAt: now
+  }));
+});
+
+test("playback rejects fractional queue indexes and stale Instagram metadata", async () => {
+  const owner = "owner-user-2026";
+  await assertFails(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+    ...playback(), queueIds: "abcdefghijk,lmnopqrstuv", playlistIndex: 1.5
+  }));
+  await assertFails(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+    ...playback(), positionSec: 604801
+  }));
+  await assertSucceeds(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+    ...playback(), positionSec: 604800.5
+  }));
+
+  await assertFails(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+    ...playback(), provider: "instagram", state: "embedded",
+    instagramUrl: "https://www.instagram.com/reel/Abc123/",
+    videoId: "abcdefghijk", videoTitle: "Old YouTube title",
+    channelTitle: "Old YouTube channel"
+  }));
+  await assertSucceeds(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+    ...playback(), provider: "instagram", state: "embedded",
+    instagramUrl: "https://www.instagram.com/reel/Abc123/",
+    videoId: "", videoTitle: "Instagram video",
+    channelTitle: "Instagram · Public post",
+    playlistId: "", queueIds: "", playlistIndex: 0, positionSec: 0
+  }));
+});
+
+test("timestamps are integers and room close markers match lifecycle state", async () => {
+  await assertFails(set(pathFor("owner-user-2026", "rooms/FRACT001/meta"), {
+    ownerUid: "owner-user-2026", ownerName: "Room Owner", name: "Fractional timestamp",
+    createdAt: now + 0.5, visibility: "private", status: "active"
+  }));
+  await assertFails(set(pathFor("owner-user-2026", "rooms/STATE001/meta"), {
+    ownerUid: "owner-user-2026", ownerName: "Room Owner", name: "Active with closed marker",
+    createdAt: now, visibility: "private", status: "active", closedAt: now
+  }));
+  await assertFails(set(pathFor("owner-user-2026", "rooms/STATE002/meta"), {
+    ownerUid: "owner-user-2026", ownerName: "Room Owner", name: "Closed without marker",
+    createdAt: now, visibility: "private", status: "closed"
+  }));
+
+  await assertFails(update(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
+    updatedAt: Date.now() + 0.5
+  }));
+  await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/presence/member-user-2026/fractionalTab"), {
+    name: "Updated Member", online: true, seenAt: Date.now() + 0.5
+  }));
+  await assertFails(set(pathFor("member-user-2026", "rooms/PUBLIC01/chat/fractionalTimestamp"), {
+    uid: "member-user-2026", name: "Updated Member", text: "Fractional timestamp", createdAt: now + 0.5
+  }));
+  await assertFails(set(pathFor("owner-user-2026", "rooms/PUBLIC01/playback"), {
+    ...playback(), updatedAt: now + 0.5
+  }));
+  await assertFails(update(pathFor("member-user-2026", "rooms/OFFLINE2/meta"), {
+    ownerOfflineAt: now + 0.5
   }));
 });
 
