@@ -165,6 +165,54 @@ before(async () => {
           },
           playback: playback()
         },
+        REVOKE1: {
+          meta: meta("owner-user-2026", "private"),
+          access: { "invited-user-2026": true },
+          participants: {
+            "owner-user-2026": true,
+            "invited-user-2026": true
+          },
+          presence: {
+            "invited-user-2026": {
+              invitedTab: { name: "Invited Member", online: true, seenAt: now }
+            }
+          },
+          playback: playback(),
+          chat: {
+            msgOne: { uid: "invited-user-2026", name: "Invited Member", text: "Hello", createdAt: now }
+          }
+        },
+        CLOSED1: {
+          meta: { ...meta("owner-user-2026", "private"), status: "closed", closedAt: now },
+          access: { "invited-user-2026": true },
+          participants: {
+            "owner-user-2026": true,
+            "invited-user-2026": true
+          },
+          presence: {
+            "invited-user-2026": {
+              invitedTab: { name: "Invited Member", online: true, seenAt: now }
+            }
+          },
+          ownerPresence: {
+            ownerTab: { online: true, seenAt: now }
+          },
+          playback: playback(),
+          chat: {
+            msgOne: { uid: "invited-user-2026", name: "Invited Member", text: "Old message", createdAt: now }
+          }
+        },
+        RECONN01: {
+          meta: { ...meta("owner-user-2026", "private"), ownerOfflineAt: now - 60000 },
+          participants: {
+            "owner-user-2026": true,
+            "member-user-2026": true
+          },
+          ownerPresence: {
+            ownerTab: { online: true, seenAt: now }
+          },
+          playback: playback()
+        },
         OWNERON1: {
           meta: meta("owner-user-2026", "private"),
           participants: {
@@ -266,7 +314,7 @@ test("the exact public room creation sequence is permitted for an approved owner
     ownerUid: owner,
     ownerName: "Room Owner",
     name: "Fresh public room",
-    createdAt: serverTimestamp(),
+    createdAt: now,
     visibility: "public",
     status: "active"
   }));
@@ -293,7 +341,7 @@ test("the exact private room creation sequence permits only approved invitees", 
     ownerUid: owner,
     ownerName: "Room Owner",
     name: "Fresh private room",
-    createdAt: serverTimestamp(),
+    createdAt: now,
     visibility: "private",
     status: "active"
   }));
