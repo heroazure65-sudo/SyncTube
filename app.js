@@ -77,7 +77,7 @@ function initials(value) {
   const name = (value || "S").trim();
   return name.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "S";
 }
-function boundedText(value, maxLength, fallback) { return String(value ?? "").trim().slice(0, maxLength) || fallback; }
+function boundedText(value, maxLength, fallback) { return String(value ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength) || fallback; }
 function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
   // visibility boundary so stale app markup can never sit below login.
