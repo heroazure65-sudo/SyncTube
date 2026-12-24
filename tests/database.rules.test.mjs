@@ -57,6 +57,14 @@ function databaseFor(uid) {
 function pathFor(uid, path) {
   return ref(databaseFor(uid), path);
 }
+
+async function assertAllowedStep(label, operation) {
+  try {
+    await assertSucceeds(operation);
+  } catch (error) {
+    throw new Error(label + ": " + (error?.message || String(error)));
+  }
+}
 function requestFor(uid) {
   return {
     uid,
@@ -432,7 +440,7 @@ test("only the room host can publish playback, including valid Instagram embeds"
 test("a member may send a new message but cannot impersonate another account", async () => {
   const database = databaseFor("member-user-2026");
   const good = push(ref(database, "rooms/PUBLIC01/chat"));
-  await assertSucceeds(set(good, {
+  await assertAllowedStep("valid room chat message", set(good, {
     uid: "member-user-2026",
     name: "Member One",
     text: "Hello!",
@@ -553,7 +561,7 @@ test("revoking a private invitation removes access even if the participant bit i
 });
 
 test("an owner can remove a leftover invite after changing a private room to public", async () => {
-  await assertSucceeds(update(pathFor("owner-user-2026", "rooms/REVOKE1/meta"), { visibility: "public" }));
+  await assertAllowedStep("owner changes room visibility to public", update(pathFor("owner-user-2026", "rooms/REVOKE1/meta"), { visibility: "public" }));
   await assertSucceeds(remove(pathFor("owner-user-2026", "rooms/REVOKE1/access/invited-user-2026")));
 });
 
@@ -603,15 +611,15 @@ test("owner reconnect clears the stale marker while live owner presence blocks p
 test("approval request resubmission cannot forge review fields and owner cannot alter applicant identity", async () => {
   const pendingUid = "review-pending-2026";
   const requestRef = `approvalRequests/${pendingUid}`;
-  await assertSucceeds(set(pathFor(pendingUid, requestRef), requestFor(pendingUid)));
-  await assertSucceeds(update(pathFor("owner-user-2026", requestRef), {
+  await assertAllowedStep("applicant creates initial approval request", set(pathFor(pendingUid, requestRef), requestFor(pendingUid)));
+  await assertAllowedStep("owner rejects pending approval request", update(pathFor("owner-user-2026", requestRef), {
     status: "rejected", reviewedAt: serverTimestamp(), reviewedBy: "owner-user-2026"
   }));
 
   await assertFails(set(pathFor(pendingUid, requestRef), {
     ...requestFor(pendingUid), reviewedAt: now, reviewedBy: "owner-user-2026"
   }));
-  await assertSucceeds(set(pathFor(pendingUid, requestRef), requestFor(pendingUid)));
+  await assertAllowedStep("applicant resubmits rejected request", set(pathFor(pendingUid, requestRef), requestFor(pendingUid)));
 
   await assertFails(update(pathFor("owner-user-2026", requestRef), {
     displayName: "Changed by owner", status: "approved",
@@ -620,7 +628,7 @@ test("approval request resubmission cannot forge review fields and owner cannot 
   await assertFails(update(pathFor("owner-user-2026", requestRef), {
     status: "approved", reviewedAt: serverTimestamp(), reviewedBy: "member-user-2026"
   }));
-  await assertSucceeds(update(pathFor("owner-user-2026", requestRef), {
+  await assertAllowedStep("owner approves unchanged resubmitted request", update(pathFor("owner-user-2026", requestRef), {
     status: "approved", reviewedAt: serverTimestamp(), reviewedBy: "owner-user-2026"
   }));
 });
@@ -643,7 +651,7 @@ test("chat, presence and direct messages use the sender's current display name",
   }));
 
   const canonicalDm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
-  await assertSucceeds(set(canonicalDm, {
+  await assertAllowedStep("canonical direct message", set(canonicalDm, {
     uid: "member-user-2026", name: "Member One", text: "Hello privately", createdAt: now
   }));
   const reversedDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/invited-user-2026/messages"));
