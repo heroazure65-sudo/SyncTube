@@ -141,6 +141,16 @@ before(async () => {
           },
           playback: playback()
         },
+        OFFLINE3: {
+          meta: meta("owner-user-2026", "private"),
+          participants: { "member-user-2026": true },
+          presence: {
+            "member-user-2026": {
+              memberTab: { name: "Member One", online: true, seenAt: now }
+            }
+          },
+          playback: playback()
+        },
         LASTLEFT: {
           meta: meta("owner-user-2026", "private"),
           participants: { "member-user-2026": true },
@@ -448,7 +458,7 @@ test("an active participant can start the ten-second owner-offline marker", asyn
 });
 
 test("the owner-offline close is rejected before ten seconds and allowed afterwards", async () => {
-  const metaRef = pathFor("member-user-2026", "rooms/OFFLINE2/meta");
+  const metaRef = pathFor("member-user-2026", "rooms/OFFLINE3/meta");
   const marker = Date.now();
   await assertSucceeds(update(metaRef, { ownerOfflineAt: marker }));
   await assertFails(update(metaRef, { status: "closed", closedAt: Date.now() }));
