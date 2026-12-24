@@ -792,7 +792,7 @@ test("playback rejects fractional queue indexes and stale Instagram metadata", a
     videoId: "abcdefghijk", videoTitle: "Old YouTube title",
     channelTitle: "Old YouTube channel"
   }));
-  await assertSucceeds(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
+  await assertAllowedStep("host publishes canonical Instagram playback", set(pathFor(owner, "rooms/PUBLIC01/playback"), {
     ...playback(), provider: "instagram", state: "embedded",
     instagramUrl: "https://www.instagram.com/reel/Abc123/",
     videoId: "", videoTitle: "Instagram video",
