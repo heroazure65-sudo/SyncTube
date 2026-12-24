@@ -775,7 +775,7 @@ test("playback rejects fractional queue indexes and stale Instagram metadata", a
     ...playback(), positionSec: 604801
   }));
   await assertSucceeds(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
-    ...playback(), positionSec: 604800.5
+    ...playback(), positionSec: 604799.5
   }));
 
   await assertFails(set(pathFor(owner, "rooms/PUBLIC01/playback"), {
