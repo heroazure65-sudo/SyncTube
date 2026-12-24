@@ -673,15 +673,15 @@ test("chat, presence and direct messages use the sender's current display name",
   await assertFails(get(pathFor("outsider-user-26", "directMessages/invited-user-2026/member-user-2026/messages")));
   const canonicalDm = push(ref(databaseFor("member-user-2026"), "directMessages/invited-user-2026/member-user-2026/messages"));
   await assertAllowedStep("canonical direct message", set(canonicalDm, {
-    uid: "member-user-2026", name: "Member One", text: "Hello privately", createdAt: now
+    uid: "member-user-2026", name: "Updated Member", text: "Hello privately", createdAt: now
   }));
   const reversedDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/invited-user-2026/messages"));
   await assertFails(set(reversedDm, {
-    uid: "member-user-2026", name: "Member One", text: "Split thread", createdAt: now
+    uid: "member-user-2026", name: "Updated Member", text: "Split thread", createdAt: now
   }));
   const selfDm = push(ref(databaseFor("member-user-2026"), "directMessages/member-user-2026/member-user-2026/messages"));
   await assertFails(set(selfDm, {
-    uid: "member-user-2026", name: "Member One", text: "To myself", createdAt: now
+    uid: "member-user-2026", name: "Updated Member", text: "To myself", createdAt: now
   }));
 });
 
