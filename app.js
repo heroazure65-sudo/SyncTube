@@ -54,6 +54,7 @@ let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
 let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null, presenceHeartbeatTimer = null;
 let ownerOfflineTimer = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
+const stalePresenceCleanupInFlight = new Map();
 let roomActionBusy = false, lastChatSentAt = 0, lastDmSentAt = 0;
 let activeDmUid = null, dmUnsub = null;
 let settingsReturnFocus = null, accountReturnFocus = null;
@@ -1165,6 +1166,37 @@ function isFreshPresence(session) {
   const age = Date.now() + serverTimeOffset - seenAt;
   return age >= -5000 && age <= PRESENCE_STALE_MS;
 }
+function isStalePresence(session) {
+  return Boolean(session?.online === true && !isFreshPresence(session));
+}
+async function pruneStaleRoomPresence(code, presenceValue = latestPresence, ownerPresenceValue = latestOwnerPresence) {
+  if (!activeMember() || activeRoomCode !== code) return;
+  const inFlight = stalePresenceCleanupInFlight.get(code);
+  if (inFlight) return inFlight;
+  const updates = {};
+  Object.entries(presenceValue || {}).forEach(([uid, userPresence]) => {
+    if (!userPresence || typeof userPresence !== "object") return;
+    if (typeof userPresence.online === "boolean") {
+      if (isStalePresence(userPresence) && uid !== currentUser?.uid) updates[`rooms/${code}/presence/${uid}`] = null;
+      return;
+    }
+    Object.entries(userPresence).forEach(([sessionId, session]) => {
+      const currentTab = uid === currentUser?.uid && sessionId === activePresenceSessionKey;
+      if (isStalePresence(session) && !currentTab) updates[`rooms/${code}/presence/${uid}/${sessionId}`] = null;
+    });
+  });
+  Object.entries(ownerPresenceValue || {}).forEach(([sessionId, session]) => {
+    const currentOwnerTab = roomIsHost() && sessionId === activePresenceSessionKey;
+    if (isStalePresence(session) && !currentOwnerTab) updates[`rooms/${code}/ownerPresence/${sessionId}`] = null;
+  });
+  if (!Object.keys(updates).length) return;
+  const cleanup = update(ref(db), updates).catch((error) => {
+    console.warn("Could not prune stale room presence sessions", error);
+  });
+  stalePresenceCleanupInFlight.set(code, cleanup);
+  try { await cleanup; }
+  finally { stalePresenceCleanupInFlight.delete(code); }
+}
 function getOwnerOfflineCoordinator() {
   const candidates = [];
   Object.keys(latestParticipants || {}).sort().forEach((uid) => {
@@ -2154,11 +2186,14 @@ async function enterRoom(code) {
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/presence`), (snap) => {
-    renderPresence(snap.val() || {});
+    const presence = snap.val() || {};
+    renderPresence(presence);
+    void pruneStaleRoomPresence(code, presence, latestOwnerPresence);
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(ref(db, `${base}/ownerPresence`), (snap) => {
     latestOwnerPresence = snap.val() || {};
+    void pruneStaleRoomPresence(code, latestPresence, latestOwnerPresence);
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
   roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
@@ -2360,6 +2395,7 @@ async function leaveRoom(showToast = true) {
     // One room-level read checks both this account's other tabs and whether anyone remains.
     const presenceSnap = await get(ref(db, `rooms/${oldCode}/presence`));
     const presence = presenceSnap.val() || {};
+    await pruneStaleRoomPresence(oldCode, presence, latestOwnerPresence);
     const ownPresence = presence[currentUser.uid];
     if (ownPresence && typeof ownPresence === "object") {
       if (typeof ownPresence.online === "boolean") anotherTabIsPresent = isFreshPresence(ownPresence);
