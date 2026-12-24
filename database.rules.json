@@ -313,9 +313,8 @@
                 ".validate": false
               }
             },
-            ".read": "auth !== null && auth.uid === $uidB"
-          },
-          ".read": "auth !== null && auth.uid === $uidB"
+            ".read": "auth !== null && root.child('members').child(auth.uid).child('active').val() === true && (auth.uid === $uidA || auth.uid === $uidB) && root.child('members').child($uidA).child('active').val() === true && root.child('members').child($uidB).child('active').val() === true"
+          }
         }
       }
     }
