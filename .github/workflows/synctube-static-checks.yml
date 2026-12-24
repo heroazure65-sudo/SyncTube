@@ -124,6 +124,7 @@ jobs:
           assert "sessions.filter(isFreshPresence)" in app, "Presence UI does not filter stale sessions."
           assert "Object.values(ownPresence).some(isFreshPresence)" in app, "Other-tab leave checks do not ignore stale sessions."
           assert "clampPlaybackSeconds" in app, "Playback values are not clamped in the client."
+          assert "pruneStaleRoomPresence(code, presence, latestOwnerPresence)" in app, "Stale room presence is not cleaned up from listeners."
           PY
 
       - name: Validate account-based room access rules
@@ -148,6 +149,8 @@ jobs:
               "Instagram playback clears YouTube metadata": "newData.child('videoId').val() === ''" in room["playback"][".validate"] and "newData.child('queueIds').val() === ''" in room["playback"][".validate"],
               "playback position is bounded": "604800" in room["playback"]["positionSec"][".validate"],
               "integer timestamps are enforced": "% 1 === 0" in room["meta"]["createdAt"][".validate"] and "% 1 === 0" in room["playback"]["updatedAt"][".validate"],
+              "stale participant sessions can be pruned": "now - 180000" in room["presence"]["$uid"]["$sessionId"][".write"],
+              "stale owner sessions can be pruned": "now - 180000" in room["ownerPresence"]["$sessionId"][".write"],
               "public directory IDs use canonical room codes": "$roomId.matches(/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/)" in rules["publicRooms"]["$roomId"][".validate"],
               "private directory IDs use canonical room codes": "$roomId.matches(/^(?:[A-Z0-9]{6}|[A-Z0-9]{8})$/)" in rules["memberRooms"]["$uid"]["$roomId"][".validate"],
               "Instagram embed state remains valid": "embedded" in room["playback"]["state"][".validate"],
