@@ -2362,8 +2362,8 @@ async function leaveRoom(showToast = true) {
     const presence = presenceSnap.val() || {};
     const ownPresence = presence[currentUser.uid];
     if (ownPresence && typeof ownPresence === "object") {
-      if (ownPresence.online === true) anotherTabIsPresent = true;
-      else anotherTabIsPresent = Object.values(ownPresence).some((session) => session && typeof session === "object" && session.online === true);
+      if (typeof ownPresence.online === "boolean") anotherTabIsPresent = isFreshPresence(ownPresence);
+      else anotherTabIsPresent = Object.values(ownPresence).some(isFreshPresence);
     }
 
     // The last participant closes an empty room immediately instead of leaving an orphan.
