@@ -94,6 +94,7 @@ before(async () => {
         "member-user-2026": member("member", true),
         "invited-user-2026": member("member", true),
         "outsider-user-26": member("member", true),
+        "deactivation-user-2026": member("member", true),
         "paused-user-2026": member("member", false)
       },
       memberDirectory: {
@@ -654,7 +655,7 @@ test("the active owner cannot deactivate, demote or delete their own owner membe
   await assertFails(update(pathFor("owner-user-2026", "members/owner-user-2026"), { active: false }));
   await assertFails(update(pathFor("owner-user-2026", "members/owner-user-2026"), { role: "member" }));
   await assertFails(remove(pathFor("owner-user-2026", "members/owner-user-2026")));
-  await assertSucceeds(update(pathFor("owner-user-2026", "members/member-user-2026"), { active: false }));
+  await assertSucceeds(update(pathFor("owner-user-2026", "members/deactivation-user-2026"), { active: false }));
 });
 
 test("chat, presence and direct messages use the sender's current display name", async () => {
