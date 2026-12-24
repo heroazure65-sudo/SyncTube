@@ -110,7 +110,7 @@ function formatTime(timestamp) {
   if (Number.isNaN(date.getTime())) return "now";
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
-function userName() { return String(latestMemberDirectory?.[currentUser?.uid]?.displayName || memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
+function userName() { return boundedText(latestMemberDirectory?.[currentUser?.uid]?.displayName || memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0], 32, "Member"); }
 function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
@@ -448,7 +448,7 @@ function setupAppScreens() {
   bind("#profileNameForm", "submit", async (event) => {
     event.preventDefault();
     if (!currentUser || !activeMember()) return setMessage("#profileNameMessage", "Sign in with an approved account to change your name.", "error");
-    const displayName = $("#profileNameInput").value.trim().replace(/\\s+/g, " ").slice(0, 32);
+    const displayName = boundedText($("#profileNameInput").value, 32, "");
     if (displayName.length < 2) return setMessage("#profileNameMessage", "Use at least 2 characters.", "error");
     const button = $("#saveDisplayNameBtn");
     setBusy(button, true, "Saving…");
@@ -745,7 +745,7 @@ bind("#authForm", "submit", async (event) => {
     if (authMode === "signin") {
       await signInWithEmailAndPassword(auth, email, password);
     } else {
-      const displayName = $("#displayNameInput").value.trim() || email.split("@")[0];
+      const displayName = boundedText($("#displayNameInput").value, 32, email.split("@")[0]);
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(credential.user, { displayName });
       await sendEmailVerification(credential.user);
@@ -792,7 +792,7 @@ bind("#googleSignInBtn", "click", async () => {
 bind("#pendingProfileForm", "submit", async (event) => {
   event.preventDefault();
   if (!auth || !currentUser) return;
-  const displayName = $("#pendingDisplayNameInput").value.trim().replace(/\s+/g, " ").slice(0, 32);
+  const displayName = boundedText($("#pendingDisplayNameInput").value, 32, "");
   if (displayName.length < 2) {
     setMessage("#pendingMessage", "Choose a display name with at least 2 characters.", "error");
     return;
@@ -2224,7 +2224,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
   if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
 
   const roomVisibility = visibility === "public" ? "public" : "private";
-  const roomName = String(name || "The Watch Lounge").trim().replace(/\s+/g, " ").slice(0, 40) || "The Watch Lounge";
+  const roomName = boundedText(name, 40, "The Watch Lounge");
   const inviteIds = roomVisibility === "private"
     ? [...new Set(invitedUids.map((uid) => String(uid).trim()).filter(Boolean))].filter((uid) => uid !== currentUser.uid)
     : [];
@@ -2561,7 +2561,7 @@ function openDirectMessage(otherUid) {
 }
 bind("#dmForm","submit",async(event)=>{
   event.preventDefault(); if(!activeDmUid) return toast("Choose a member first.");
-  const textValue=$("#dmInput").value.trim().slice(0,500); if(!textValue) return;
+  const textValue=boundedText($("#dmInput").value,500,""); if(!textValue) return;
   if(Date.now()-lastDmSentAt<900) return toast("Please wait a moment before sending another message.");
   const sendButton=$("#dmForm button[type=submit]"); sendButton.disabled=true;
   try {
@@ -2574,7 +2574,7 @@ bind("#dmForm","submit",async(event)=>{
 bind("#chatForm", "submit", async (event) => {
   event.preventDefault();
   if (!activeRoomCode) return toast("Join a room before chatting");
-  const textValue = $("#chatInput").value.trim().slice(0, 240);
+  const textValue = boundedText($("#chatInput").value, 240, "");
   if (!textValue) return;
   const remaining = 1200 - (Date.now() - lastChatSentAt);
   if (remaining > 0) return toast("Please wait a moment before sending another message.");
