@@ -205,7 +205,7 @@ function setupAppScreens() {
   if (!workspace || !discover || !watch || $("#homeView")) return;
   const socialHeader = document.createElement("header");
   socialHeader.className = "social-mobile-header";
-  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="currentColor"/></svg></span><span class="brand-word">sync<span>tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open app settings" title="App settings">⚙</button>';
+  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M17 18.5c-3.8-2-6.3-5.7-7.2-10.2 4.8.8 8.2 3.8 10 8.4M16.5 21.7c-4.2-1.2-8.2-.7-11.2 1.5 3 3 6.8 3.7 11.1 2.6M31 18.5c3.8-2 6.3-5.7 7.2-10.2-4.8.8-8.2 3.8-10 8.4M31.5 21.7c4.2-1.2 8.2-.7 11.2 1.5-3 3-6.8 3.7-11.1 2.6" fill="none" stroke="#ff6b80" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M16.6 25c0-7.1 3-12 7.4-12s7.4 4.9 7.4 12-3.1 11.2-7.4 11.2S16.6 32.1 16.6 25Z" fill="none" stroke="#69b5ff" stroke-width="2.3"/><path d="M24 36c-.2 4.3 2.5 6.8 7.3 7.2" fill="none" stroke="#69b5ff" stroke-width="2.1" stroke-linecap="round"/><circle cx="21.1" cy="23" r="1.25" fill="#ff7185"/><circle cx="26.9" cy="23" r="1.25" fill="#ff7185"/><path d="M21.4 28.1q2.6 2.2 5.2 0" fill="none" stroke="#69b5ff" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="brand-word">Sync<span>Tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open app settings" title="App settings">⚙</button>';
   workspace.before(socialHeader);
   const desktopTopbarRight = document.querySelector(".topbar-right");
   if (desktopTopbarRight && !$("#desktopSettingsBtn")) {
@@ -291,7 +291,7 @@ function setupAppScreens() {
   homeHero.className = "home-welcome";
   const homeHeroCopy = document.createElement("div");
   homeHeroCopy.className = "home-welcome-copy";
-  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> YOUR PEOPLE. ONE SHARED SCREEN.</span><h2>One room.<br><em>Everyone in sync.</em></h2><p>Bring your people together around the videos you love.</p>';
+  homeHeroCopy.innerHTML = '<span class="home-kicker"><i aria-hidden="true"></i> WELCOME TO PANCHTUPI</span><h2>One room.<br><em>Everyone in sync.</em></h2><p>Watch YouTube together with synced playback, live room chat, and one shared queue.</p><div class="home-value-points" aria-label="Watch party features"><span>SYNCED PLAYBACK</span><span>LIVE ROOM CHAT</span><span>SHARED QUEUE</span></div>';
   const homeActions = document.createElement("div");
   homeActions.className = "home-actions home-welcome-actions";
   homeActions.innerHTML = '<button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room <span aria-hidden="true">↗</span></button><button class="btn btn-outline" id="homeJoinRoomBtn" type="button">Explore rooms</button>';
@@ -379,9 +379,8 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
-  bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
 
   if (ownerPanel) admin.append(ownerPanel);
 
@@ -548,29 +547,13 @@ function updateHomeCurrentRoom() {
   if (watch) watch.textContent = joined ? "Open Watch" : "Find a room";
   if (chat) chat.textContent = joined ? "Open live chat" : "Browse rooms";
 }
-const THEME_PREFERENCE_KEY = "synctube-theme";
-function getThemePreference() {
-  try {
-    const saved = localStorage.getItem(THEME_PREFERENCE_KEY);
-    return ["dark", "light", "system"].includes(saved) ? saved : "dark";
-  } catch { return "dark"; }
-}
-function applyTheme(preference = getThemePreference()) {
-  const selected = ["dark", "light", "system"].includes(preference) ? preference : "dark";
-  const systemPrefersLight = Boolean(window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
-  const theme = selected === "system" ? (systemPrefersLight ? "light" : "dark") : selected;
-  document.documentElement.dataset.theme = theme;
-  document.documentElement.dataset.themePreference = selected;
-  try { localStorage.setItem(THEME_PREFERENCE_KEY, selected); } catch {}
+function applyTheme() {
+  document.documentElement.dataset.theme = "dark";
+  document.documentElement.dataset.themePreference = "dark";
+  try { localStorage.setItem("synctube-theme", "dark"); } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === "light" ? "#f5f6fa" : "#101116";
-  const selector = $("#themePreferenceSelect");
-  if (selector && selector.value !== selected) selector.value = selected;
+  if (meta) meta.content = "#0b111b";
 }
-const themePreferenceMedia = window.matchMedia?.("(prefers-color-scheme: light)");
-themePreferenceMedia?.addEventListener?.("change", () => {
-  if (getThemePreference() === "system") applyTheme("system");
-});
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
   setupAppScreens();
