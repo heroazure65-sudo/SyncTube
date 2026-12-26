@@ -266,3 +266,25 @@
 
 /* The former green illustration is retired; retain only the night-sky fallback. */
 #homeView > #sakuraArtworkBackdrop.sakura-home-background{background:linear-gradient(180deg,#101b32 0%,#162b42 52%,#071b2a 100%)!important}
+
+
+/* Anti-slop surface corrections: no decorative glow or glass on non-media screens. */
+.gate-screen { background: var(--bg) !important; }
+.gate-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.sidebar, .topbar {
+  background: #0b111b !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#sakuraArtworkBackdrop:after {
+  background:
+    linear-gradient(90deg, rgba(5,12,23,.64) 0%, rgba(5,12,23,.32) 43%, rgba(5,12,23,.04) 84%),
+    linear-gradient(180deg, rgba(5,12,23,.08), rgba(5,12,23,.02) 48%, rgba(5,12,23,.30)) !important;
+}
