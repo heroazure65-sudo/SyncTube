@@ -285,7 +285,7 @@ function setupAppScreens() {
   rooms.className = "watch-rooms-gate";
   const roomsHeading = document.createElement("div");
   roomsHeading.className = "watch-rooms-heading";
-  roomsHeading.innerHTML = '<span class="eyebrow">ROOM DISCOVERY</span><h2>Find your next watch party</h2><p>Join a public room or open a private invitation. Your shared screen appears as soon as you join.</p>';
+  roomsHeading.innerHTML = '<h2>Find a room</h2><p>Join a public watch party or open a private invitation.</p>';
   rooms.append(roomsHeading);
   const watchSession = document.createElement("section");
   watchSession.id = "watchSession";
@@ -335,33 +335,36 @@ function setupAppScreens() {
   }
   const panchtupiWelcomeMessages = [
     "Welcome to Panchtupi",
-    "Enjoy your time in Panchtupi",
-    "Greetings from Panchtupi",
-    "A warm hello from Panchtupi",
-    "Make lovely memories in Panchtupi",
-    "Good times in Panchtupi",
-    "Take a moment to enjoy Panchtupi",
-    "Discover the charm of Panchtupi"
+    "Good to see you in Panchtupi",
+    "Hello from Panchtupi",
+    "Glad you are here, Panchtupi"
   ];
   const welcomeMessage = document.createElement("p");
   welcomeMessage.className = "home-welcome-line";
   welcomeMessage.textContent = panchtupiWelcomeMessages[Math.floor(Math.random() * panchtupiWelcomeMessages.length)];
-  welcomeMessage.setAttribute("aria-label", welcomeMessage.textContent);
-  home.append(welcomeMessage);
+
+  const homeIntro = document.createElement("section");
+  homeIntro.className = "home-intro";
+  homeIntro.setAttribute("aria-labelledby", "homeTitle");
+  homeIntro.innerHTML = '<h1 class="home-title" id="homeTitle">Your people.<br><span>One shared screen.</span></h1><p class="home-description">Start a room, share a video, and watch together.</p><div class="home-actions"><button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room</button><button class="btn btn-outline" id="homeExploreRoomsBtn" type="button">Explore rooms</button></div>';
+  homeIntro.prepend(welcomeMessage);
+  home.append(homeIntro);
+  $("#homeCreateRoomBtn")?.addEventListener("click", () => openRoomModal("create"));
+  $("#homeExploreRoomsBtn")?.addEventListener("click", () => navigateAppView("watch"));
 
   const publicRoomsCard = document.createElement("section");
-  publicRoomsCard.className = "feature-card room-directory-section";
+  publicRoomsCard.className = "room-directory-section";
   publicRoomsCard.id = "publicRoomsPanel";
   publicRoomsCard.setAttribute("role","tabpanel");
-  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">DISCOVER</span><h2>Public rooms</h2><p>Join a live public watch party hosted by an approved member.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
+  publicRoomsCard.innerHTML = '<div class="section-head"><h2>Public rooms</h2></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
   const privateRoomsCard = document.createElement("section");
-  privateRoomsCard.className = "feature-card room-directory-section";
+  privateRoomsCard.className = "room-directory-section";
   privateRoomsCard.id = "myRoomsPanel";
   privateRoomsCard.setAttribute("role","tabpanel");
-  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR SPACE</span><h2>My rooms and invitations</h2><p>Rooms you have joined and private invitations sent to your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Join with an old room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
+  privateRoomsCard.innerHTML = '<div class="section-head"><h2>My rooms and invitations</h2><button type="button" class="text-button" id="legacyRoomJoinBtn">Open with a room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
   const roomsToolbar = document.createElement("section");
   roomsToolbar.className = "rooms-toolbar";
-  roomsToolbar.innerHTML = '<label class="rooms-search" for="roomDirectorySearch"><span aria-hidden="true">⌕</span><input id="roomDirectorySearch" type="search" placeholder="Search rooms or hosts" autocomplete="off"></label><button class="btn btn-primary rooms-create-button" id="createRoomFromRoomsBtn" type="button">＋ Create room</button>';
+  roomsToolbar.innerHTML = '<label class="rooms-search" for="roomDirectorySearch"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 4.2 4.2"></path></svg><input id="roomDirectorySearch" type="search" placeholder="Search rooms" aria-label="Search rooms or hosts" autocomplete="off"></label><button class="btn btn-primary rooms-create-button" id="createRoomFromRoomsBtn" type="button">Create room</button>';
   const roomsTabs = document.createElement("div");
   roomsTabs.className = "rooms-switcher";
   roomsTabs.setAttribute("role","tablist");
@@ -426,9 +429,8 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="false">Sound: Off</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is off by default. Turn it on when you want the scene audio.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="false">Sound: Off</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is off by default. Turn it on when you want the scene audio.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
   profile.append(accountCard);
-  bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
 
   if (ownerPanel) admin.append(ownerPanel);
 
@@ -636,29 +638,13 @@ function updateHomeCurrentRoom() {
   if (watch) watch.textContent = joined ? "Open Watch" : "Find a room";
   if (chat) chat.textContent = joined ? "Open live chat" : "Browse rooms";
 }
-const THEME_PREFERENCE_KEY = "synctube-theme";
-function getThemePreference() {
-  try {
-    const saved = localStorage.getItem(THEME_PREFERENCE_KEY);
-    return ["dark", "light", "system"].includes(saved) ? saved : "dark";
-  } catch { return "dark"; }
-}
-function applyTheme(preference = getThemePreference()) {
-  const selected = ["dark", "light", "system"].includes(preference) ? preference : "dark";
-  const systemPrefersLight = Boolean(window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
-  const theme = selected === "system" ? (systemPrefersLight ? "light" : "dark") : selected;
-  document.documentElement.dataset.theme = theme;
-  document.documentElement.dataset.themePreference = selected;
-  try { localStorage.setItem(THEME_PREFERENCE_KEY, selected); } catch {}
+function applyTheme() {
+  document.documentElement.dataset.theme = "dark";
+  document.documentElement.dataset.themePreference = "dark";
+  try { localStorage.setItem("synctube-theme", "dark"); } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === "light" ? "#f5f6fa" : "#101116";
-  const selector = $("#themePreferenceSelect");
-  if (selector && selector.value !== selected) selector.value = selected;
+  if (meta) meta.content = "#0b111b";
 }
-const themePreferenceMedia = window.matchMedia?.("(prefers-color-scheme: light)");
-themePreferenceMedia?.addEventListener?.("change", () => {
-  if (getThemePreference() === "system") applyTheme("system");
-});
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
   setupAppScreens();
