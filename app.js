@@ -1062,12 +1062,16 @@ function listenRoomDirectory() {
           const slots = current && typeof current === "object" ? { ...current } : {};
           const limit = hasStaffPrivileges() ? Number.POSITIVE_INFINITY : 3;
           const ordered = legacyOwned.sort((a, b) => (Number(a[1].createdAt) || 0) - (Number(b[1].createdAt) || 0));
+          let changed = false;
+          let count = Object.values(slots).filter(value => value === true).length;
           for (const [roomId] of ordered) {
             if (slots[roomId] === true) continue;
-            if (Object.values(slots).filter(value => value === true).length >= limit) break;
+            if (count >= limit) break;
             slots[roomId] = true;
+            count += 1;
+            changed = true;
           }
-          return slots;
+          return changed ? slots : undefined;
         }).catch(error => console.warn("Could not migrate existing room ownership slots.", error));
       }
     }
