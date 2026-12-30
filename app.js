@@ -2194,9 +2194,9 @@ async function enterRoom(code) {
       const closedOwnerUid = roomMeta?.ownerUid || "";
       clearLastRoom(); cleanupRoomListeners(); clearOwnerOfflineTimer();
       void removePresenceSession(code).finally(async () => {
+        if (closedOwnerUid) { try { await remove(ref(db, `ownedRooms/${closedOwnerUid}/${code}`)); } catch { /* The owner slot can be cleaned by the room owner later. */ } }
         try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* Room closure may already have removed this path. */ }
         try { await remove(ref(db, `memberRooms/${currentUser.uid}/${code}`)); } catch { /* The account may not have an index entry. */ }
-        if (closedOwnerUid) { try { await remove(ref(db, `ownedRooms/${closedOwnerUid}/${code}`)); } catch { /* The owner slot can be cleaned by the room owner later. */ } }
         if (activeRoomCode === code) resetRoomUi();
       });
       toast(ownerLeftClosure ? "The room closed after its owner left." : "This room is no longer available.");
