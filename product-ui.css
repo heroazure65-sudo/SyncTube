@@ -1165,3 +1165,100 @@ input::placeholder, textarea::placeholder { color: #7f91a6; opacity: 1; }
 .legal-document { border-color: var(--st-line); border-radius: 18px; background: var(--st-surface); box-shadow: none; }
 .legal-back, .legal-footer a { color: #9ecfff; }
 .legal-document .eyebrow { color: var(--st-blue); }
+
+
+/* Startup session loader — a real, branded loading surface (indeterminate, not fake percentage). */
+.boot-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 28px 22px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(52, 109, 164, .13), transparent 43%),
+    #08111b;
+  color: #f3f7fc;
+  isolation: isolate;
+}
+.boot-loader::before {
+  content: "";
+  position: absolute;
+  width: min(420px, 86vw);
+  aspect-ratio: 1;
+  border: 1px solid rgba(104, 178, 255, .055);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.boot-loader-mark {
+  position: relative;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(104, 178, 255, .42);
+  border-right-color: rgba(255, 115, 129, .75);
+  border-bottom-color: rgba(255, 115, 129, .28);
+  border-radius: 14px;
+  background: rgba(17, 32, 47, .84);
+  box-shadow: 0 0 30px rgba(69, 148, 218, .13);
+  animation: synctube-loader-mark 2.4s linear infinite;
+}
+.boot-loader-mark > span {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--st-blue), var(--st-red));
+  box-shadow: 0 0 15px rgba(104, 178, 255, .28);
+}
+.boot-loader > strong {
+  margin-top: 19px;
+  color: transparent;
+  background: linear-gradient(100deg, #68b2ff 0 50%, #ff7381 50% 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  font-size: 23px;
+  font-weight: 780;
+  letter-spacing: -.065em;
+  line-height: 1;
+}
+.boot-loader > small {
+  margin-top: 10px;
+  color: #a8b7c8;
+  font-size: 12px;
+  letter-spacing: .015em;
+}
+.boot-loader-progress {
+  position: relative;
+  display: block;
+  width: min(228px, 62vw);
+  height: 3px;
+  margin-top: 25px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(168, 183, 200, .16);
+}
+.boot-loader-progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #68b2ff 0%, #8cc9ff 48%, #ff7381 100%);
+  box-shadow: 0 0 12px rgba(104, 178, 255, .28);
+  animation: synctube-loader-sweep 1.3s cubic-bezier(.55, .08, .35, .95) infinite;
+}
+@keyframes synctube-loader-sweep {
+  0% { transform: translateX(-115%); }
+  100% { transform: translateX(300%); }
+}
+@keyframes synctube-loader-mark {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-loader-mark, .boot-loader-progress > span { animation: none; }
+  .boot-loader-progress > span { width: 58%; transform: none; }
+}
