@@ -49,6 +49,7 @@ function saveLocalPlayerPrefs() {
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
+let ownedRoomIndexMigratedFor = "";
 let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
 let ownerOfflineTimer = null, ownerOfflineCountdownInterval = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
 let roomActionBusy = false, leaveRoomInFlight = null, lastChatSentAt = 0, lastDmSentAt = 0;
@@ -1051,6 +1052,25 @@ function listenRoomDirectory() {
   });
   privateRoomsUnsub = onValue(ref(db, `memberRooms/${currentUser.uid}`), (snapshot) => {
     latestPrivateRooms = snapshot.val() || {};
+    if (ownedRoomIndexMigratedFor !== currentUser.uid) {
+      ownedRoomIndexMigratedFor = currentUser.uid;
+      const legacyOwned = Object.entries(latestPrivateRooms).filter(([, room]) =>
+        room && room.ownerUid === currentUser.uid && room.status !== "closed"
+      );
+      if (legacyOwned.length) {
+        runTransaction(ref(db, `ownedRooms/${currentUser.uid}`), (current) => {
+          const slots = current && typeof current === "object" ? { ...current } : {};
+          const limit = hasStaffPrivileges() ? Number.POSITIVE_INFINITY : 3;
+          const ordered = legacyOwned.sort((a, b) => (Number(a[1].createdAt) || 0) - (Number(b[1].createdAt) || 0));
+          for (const [roomId] of ordered) {
+            if (slots[roomId] === true) continue;
+            if (Object.values(slots).filter(value => value === true).length >= limit) break;
+            slots[roomId] = true;
+          }
+          return slots;
+        }).catch(error => console.warn("Could not migrate existing room ownership slots.", error));
+      }
+    }
     renderRoomDirectory();
   }, (error) => {
     console.warn("Your rooms could not be loaded", error);
