@@ -6,6 +6,8 @@ on:
     branches: [main, "fix/audit-repairs-2026-12-22", "fix/sakura-home-scene-controls", "feat/panchtupi-home-greeting-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223", "fix/sakura-concurrent-water-ripples-20261223", "feat/synctube-axolotl-branding-20261223"]
     paths:
       - "index.html"
+      - "privacy-policy.html"
+      - "terms.html"
       - "app.js"
       - "sakura-artwork.js"
       - "sakura-artwork-loader.js"
@@ -28,6 +30,8 @@ on:
     branches: [main, "feat/sakura-home-webgl-local-r128-20261223", "fix/sakura-home-touch-through-ui-20261223", "feat/panchtupi-home-fixed-scene-window-20261223", "fix/panchtupi-place-only-scene-zoom-20261223", "fix/sakura-concurrent-water-ripples-20261223", "feat/synctube-axolotl-branding-20261223", "experience/unslopped-sync-tube-2026-12-26"]
     paths:
       - "index.html"
+      - "privacy-policy.html"
+      - "terms.html"
       - "app.js"
       - "sakura-artwork.js"
       - "sakura-artwork-loader.js"
