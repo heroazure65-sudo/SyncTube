@@ -42,7 +42,7 @@
             ".validate": "newData.val() === 'public' || newData.val() === 'private'"
           },
           "status": {
-            ".validate": "newData.val() === 'active' || newData.val() === 'closed'"
+            ".validate": "newData.val() === 'active' || newData.val() === 'closed' || newData.val() === 'scheduled'"
           },
           "ownerOfflineAt": {
             ".validate": "newData.isNumber()"
