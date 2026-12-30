@@ -1428,3 +1428,27 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .btn { transition: none; }
 }
+
+
+/* Authentication boot state */
+.boot-loader{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b111b;color:#edf3fb}
+.boot-loader.hidden{display:none!important}
+.boot-loader strong{font-size:18px;letter-spacing:.02em}
+.boot-loader small{color:#8e9bad;font-size:12px}
+.boot-loader-mark{width:42px;height:42px;border-radius:50%;border:3px solid rgba(107,157,224,.2);border-top-color:#70a7eb;border-right-color:#e35c69;animation:synctube-boot-spin .8s linear infinite}
+.boot-loader-mark span{display:block;width:6px;height:6px;margin:6px auto;border-radius:50%;background:#edf3fb}
+@keyframes synctube-boot-spin{to{transform:rotate(360deg)}}
+.legal-links{display:inline-flex;gap:12px;margin-left:12px}
+.legal-links a{color:#93b9e8;text-decoration:underline;text-underline-offset:3px}
+.room-directory-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.room-directory-schedule{display:block;margin-top:5px;color:#9ba8ba;font-size:11px}
+body.chatting-room-active #playerCard,body.chatting-room-active .watch-content-tabs,body.chatting-room-active #watchQueuePanel{display:none!important}
+.home-pet-card{display:flex;align-items:center;gap:12px;max-width:440px;margin:18px 0 22px;padding:12px 14px;border:1px solid rgba(137,160,190,.18);border-radius:16px;background:rgba(11,20,33,.58)}
+.home-pet-art{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;border-radius:14px;background:rgba(100,154,220,.12);font-size:27px}
+.home-pet-copy{min-width:0;flex:1}
+.home-pet-copy strong{font-size:13px;color:#edf3fb}
+.home-pet-copy p{margin:3px 0 7px;color:#93a1b4;font-size:11px}
+.home-pet-energy{height:5px;overflow:hidden;border-radius:10px;background:rgba(255,255,255,.1)}
+.home-pet-energy span{display:block;width:75%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#5c9fe8,#78c1a5);transition:width .35s ease}
+.home-pet-energy-value{min-width:34px;text-align:right;color:#c7d5e6;font-size:11px;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.boot-loader-mark{animation-duration:2.5s}.home-pet-energy span{transition:none}}
