@@ -1054,25 +1054,34 @@ function listenRoomDirectory() {
     latestPrivateRooms = snapshot.val() || {};
     if (ownedRoomIndexMigratedFor !== currentUser.uid) {
       ownedRoomIndexMigratedFor = currentUser.uid;
-      const legacyOwned = Object.entries(latestPrivateRooms).filter(([, room]) =>
-        room && room.ownerUid === currentUser.uid && room.status !== "closed"
-      );
-      if (legacyOwned.length) {
-        runTransaction(ref(db, `ownedRooms/${currentUser.uid}`), (current) => {
-          const slots = current && typeof current === "object" ? { ...current } : {};
-          const limit = hasStaffPrivileges() ? Number.POSITIVE_INFINITY : 3;
-          const ordered = legacyOwned.sort((a, b) => (Number(a[1].createdAt) || 0) - (Number(b[1].createdAt) || 0));
-          let changed = false;
-          let count = Object.values(slots).filter(value => value === true).length;
-          for (const [roomId] of ordered) {
-            if (slots[roomId] === true) continue;
-            if (count >= limit) break;
-            slots[roomId] = true;
-            count += 1;
-            changed = true;
+      const legacyOwned=Object.entries(latestPrivateRooms)
+        .filter(([,room])=>room&&room.ownerUid===currentUser.uid&&room.status!=="closed"&&!room.ownedSlot)
+        .sort((a,b)=>(Number(a[1].createdAt)||0)-(Number(b[1].createdAt)||0));
+      if(legacyOwned.length){
+        (async()=>{
+          const ownedRef=ref(db,`ownedRooms/${currentUser.uid}`);
+          const snapshot=await get(ownedRef),existing=snapshot.val()||{};
+          const used=new Set(Object.values(existing).filter(value=>typeof value==="string"));
+          const patches={};
+          for(const [roomId,room] of legacyOwned){
+            let chosen=Object.entries(existing).find(([,value])=>value===roomId)?.[0]||"";
+            if(!chosen){
+              chosen=["slot1","slot2","slot3"].find(slot=>!existing[slot]);
+              if(!chosen&&hasStaffPrivileges())chosen=`extra_${roomId}`;
+              if(!chosen)continue;
+              const reservation=await runTransaction(ref(db,`ownedRooms/${currentUser.uid}/${chosen}`),current=>{
+                if(current===null||current===roomId)return roomId;
+                return;
+              });
+              if(!reservation.committed||reservation.snapshot.val()!==roomId)continue;
+              existing[chosen]=roomId;used.add(roomId);
+            }
+            patches[`rooms/${roomId}/meta/ownedSlot`]=chosen;
+            patches[`memberRooms/${currentUser.uid}/${roomId}/ownedSlot`]=chosen;
+            if(room.visibility==="public")patches[`publicRooms/${roomId}/ownedSlot`]=chosen;
           }
-          return changed ? slots : undefined;
-        }).catch(error => console.warn("Could not migrate existing room ownership slots.", error));
+          if(Object.keys(patches).length)await update(ref(db),patches);
+        })().catch(error=>console.warn("Could not migrate existing room ownership slots.",error));
       }
     }
     renderRoomDirectory();
@@ -1253,7 +1262,7 @@ async function deleteScheduledRoom(roomCode,roomInfo){
  await update(ref(db,`rooms/${roomCode}/meta`),{status:"closed",closedAt:serverTimestamp()});
  if(roomInfo.visibility==="public"){try{await remove(ref(db,`publicRooms/${roomCode}`));}catch(error){console.warn("Public index cleanup failed.",error);}}
  try{await remove(ref(db,`memberRooms/${roomInfo.ownerUid}/${roomCode}`));}catch(error){console.warn("Owner index cleanup failed.",error);}
- try{await remove(ref(db,`ownedRooms/${roomInfo.ownerUid}/${roomCode}`));}catch(error){console.warn("Owned-room slot cleanup failed.",error);}
+ if(roomInfo.ownedSlot){try{await remove(ref(db,`ownedRooms/${roomInfo.ownerUid}/${roomInfo.ownedSlot}`));}catch(error){console.warn("Owned-room slot cleanup failed.",error);}}
  toast("Scheduled room deleted.");
 }
 
@@ -1278,6 +1287,7 @@ function roomDirectoryEntry(roomId, meta) {
     createdAt: Number(meta?.createdAt) || Date.now(),
     visibility: meta?.visibility === "public" ? "public" : "private",
     roomType:["live","chatting","scheduled"].includes(meta?.roomType)?meta.roomType:"live",status:meta?.status||"active",
+    ...(meta?.ownedSlot?{ownedSlot:String(meta.ownedSlot)}:{}),
     ...(Number(meta?.scheduledAt)>0?{scheduledAt:Number(meta.scheduledAt)}:{})
   };
 }
@@ -2216,9 +2226,10 @@ async function enterRoom(code) {
     if (!roomMeta || roomMeta.status === "closed") {
       const ownerLeftClosure = ownerOfflineRoomCode === code || Boolean(roomMeta?.closedAt);
       const closedOwnerUid = roomMeta?.ownerUid || "";
+      const closedOwnerSlot = roomMeta?.ownedSlot || "";
       clearLastRoom(); cleanupRoomListeners(); clearOwnerOfflineTimer();
       void removePresenceSession(code).finally(async () => {
-        if (closedOwnerUid) { try { await remove(ref(db, `ownedRooms/${closedOwnerUid}/${code}`)); } catch { /* The owner slot can be cleaned by the room owner later. */ } }
+        if (closedOwnerUid && closedOwnerSlot) { try { await remove(ref(db, `ownedRooms/${closedOwnerUid}/${closedOwnerSlot}`)); } catch { /* The owner slot can be cleaned by the room owner later. */ } }
         try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* Room closure may already have removed this path. */ }
         try { await remove(ref(db, `memberRooms/${currentUser.uid}/${code}`)); } catch { /* The account may not have an index entry. */ }
         if (activeRoomCode === code) resetRoomUi();
@@ -2336,6 +2347,7 @@ async function createRoom(name,visibility="private",invitedUids=[],roomType="liv
   const code = makeRoomCode(); // Internal room identifier; never displayed or shared as a join code.
   let metaCreated = false;
   let ownedRoomReserved = false;
+  let ownedSlotName = "";
   let participantAdded = false;
   let playbackCreated = false;
   const accessAdded = [];
@@ -2352,16 +2364,25 @@ async function createRoom(name,visibility="private",invitedUids=[],roomType="liv
   };
 
   try {
-    const ownedRoomRef=ref(db,`ownedRooms/${currentUser.uid}`);
-    const reservation=await runTransaction(ownedRoomRef,current=>{
-      const slots=current&&typeof current==="object"?{...current}:{};
-      if(slots[code]===true)return slots;
-      if(!hasStaffPrivileges()&&Object.values(slots).filter(value=>value===true).length>=3)return;
-      slots[code]=true;
-      return slots;
-    });
-    if(!reservation.committed)throw new Error("Regular accounts can create or own up to 3 rooms. Delete one before creating another.");
+    const fixedSlots=["slot1","slot2","slot3"];
+    for (const slotName of fixedSlots) {
+      const reservation=await runTransaction(ref(db,`ownedRooms/${currentUser.uid}/${slotName}`),current=>{
+        if(current===null || current===code) return code;
+        return;
+      });
+      if(reservation.committed && reservation.snapshot.val()===code){ownedSlotName=slotName;break;}
+    }
+    if(!ownedSlotName && hasStaffPrivileges()){
+      const extraSlot=`extra_${code}`;
+      const reservation=await runTransaction(ref(db,`ownedRooms/${currentUser.uid}/${extraSlot}`),current=>{
+        if(current===null || current===code) return code;
+        return;
+      });
+      if(reservation.committed && reservation.snapshot.val()===code) ownedSlotName=extraSlot;
+    }
+    if(!ownedSlotName)throw new Error("Regular accounts can create or own up to 3 rooms. Delete one before creating another.");
     ownedRoomReserved=true;
+    entry.ownedSlot=ownedSlotName;
 
     if(activeRoomCode&&roomKind!=="scheduled")await leaveRoom(false);
 
@@ -2370,7 +2391,7 @@ async function createRoom(name,visibility="private",invitedUids=[],roomType="liv
       ownerName: userName(),
       name: roomName,
       createdAt: serverTimestamp(),
-      visibility: roomVisibility, status:roomKind==="scheduled"?"scheduled":"active", roomType:roomKind,
+      visibility: roomVisibility, status:roomKind==="scheduled"?"scheduled":"active", roomType:roomKind, ownedSlot:ownedSlotName,
       ...(roomKind==="scheduled"?{scheduledAt:scheduledTime}:{})
     });
     metaCreated = true;
@@ -2420,7 +2441,7 @@ async function createRoom(name,visibility="private",invitedUids=[],roomType="liv
     for (const uid of indexAdded) { try { await remove(ref(db, `memberRooms/${uid}/${code}`)); } catch {} }
     for (const uid of accessAdded) { try { await remove(ref(db, `rooms/${code}/access/${uid}`)); } catch {} }
     if (metaCreated) { try { await remove(ref(db, `rooms/${code}/meta`)); } catch {} }
-    if (ownedRoomReserved) { try { await remove(ref(db, `ownedRooms/${currentUser.uid}/${code}`)); } catch {} }
+    if (ownedRoomReserved && ownedSlotName) { try { await remove(ref(db, `ownedRooms/${currentUser.uid}/${ownedSlotName}`)); } catch {} }
     throw error;
   } finally {
     roomActionBusy = false;
@@ -2547,7 +2568,7 @@ async function performLeaveRoom(showToast = true) {
       cleanup[`memberRooms/${currentUser.uid}/${oldCode}`] = null;
       try { await update(ref(db), cleanup); }
       catch (error) { console.warn("Room closed, but its discovery index needs cleanup.", error); }
-      if (oldRoomMeta?.ownerUid) { try { await remove(ref(db, `ownedRooms/${oldRoomMeta.ownerUid}/${oldCode}`)); } catch (error) { console.warn("Closed room ownership slot needs cleanup.", error); } }
+      if (oldRoomMeta?.ownerUid && oldRoomMeta?.ownedSlot) { try { await remove(ref(db, `ownedRooms/${oldRoomMeta.ownerUid}/${oldRoomMeta.ownedSlot}`)); } catch (error) { console.warn("Closed room ownership slot needs cleanup.", error); } }
     }
   } catch (error) {
     membershipRemoved = false;
