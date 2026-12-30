@@ -1145,14 +1145,17 @@ function makeRoomDirectoryCard(room, visibility) {
   titleWrap.append(title, owner);
   const tag = document.createElement("span");
   tag.className = "room-privacy-tag";
-  tag.textContent = visibility === "public" ? "PUBLIC" : "PRIVATE";
-  head.append(titleWrap, tag);
+  const kind=["live","chatting","scheduled"].includes(room.roomType)?room.roomType:"live",startsAt=Number(room.scheduledAt)||0;
+  const waiting=kind==="scheduled"&&room.status==="scheduled"&&startsAt>Date.now()+serverTimeOffset;
+  tag.textContent=`${kind.toUpperCase()} · ${visibility.toUpperCase()}`;
+  if(kind==="scheduled"&&startsAt){const schedule=document.createElement("small");schedule.className="room-directory-schedule";schedule.textContent=waiting?`Opens ${new Date(startsAt).toLocaleString()}`:"Scheduled room · available";titleWrap.append(schedule);}
+  head.append(titleWrap,tag);
   const join = document.createElement("button");
   join.type = "button";
   join.className = "btn btn-primary btn-small";
   const alreadyInside = activeRoomCode === room.roomId;
-  join.textContent = alreadyInside ? "You're here" : "Open room";
-  join.disabled = alreadyInside;
+  join.textContent=alreadyInside?"You're here":waiting&&room.ownerUid!==currentUser?.uid?"Not open yet":"Open room";
+  join.disabled=alreadyInside||(waiting&&room.ownerUid!==currentUser?.uid);
   join.addEventListener("click", async () => {
     if (!room.roomId) return;
     join.disabled = true;
@@ -1169,8 +1172,9 @@ function makeRoomDirectoryCard(room, visibility) {
       join.textContent = oldLabel;
     }
   });
-  card.append(head, join);
-  return card;
+  const actions=document.createElement("div");actions.className="room-directory-actions";actions.append(join);
+  if(kind==="scheduled"&&room.ownerUid===currentUser?.uid){const del=document.createElement("button");del.type="button";del.className="btn btn-outline btn-small";del.textContent="Delete";del.addEventListener("click",async()=>{del.disabled=true;try{await deleteScheduledRoom(room.roomId,room);}catch(error){toast(error.message||"Could not delete this room.");del.disabled=false;}});actions.append(del);}
+  card.append(head,actions);return card;
 }
 function renderRoomDirectory() {
   const publicList = $("#publicRoomList");
@@ -1220,6 +1224,14 @@ function renderPrivateRoomAccess(access) {
     list.append(item);
   });
 }
+async function deleteScheduledRoom(roomCode,roomInfo){
+ if(!currentUser||!roomInfo||roomInfo.ownerUid!==currentUser.uid||roomInfo.roomType!=="scheduled")throw new Error("Only this scheduled room's owner can delete it.");
+ await update(ref(db,`rooms/${roomCode}/meta`),{status:"closed",closedAt:serverTimestamp()});
+ if(roomInfo.visibility==="public"){try{await remove(ref(db,`publicRooms/${roomCode}`));}catch(error){console.warn("Public index cleanup failed.",error);}}
+ try{await remove(ref(db,`memberRooms/${currentUser.uid}/${roomCode}`));}catch(error){console.warn("Owner index cleanup failed.",error);}
+ toast("Scheduled room deleted.");
+}
+
 async function addPrivateRoomMember(uidValue) {
   if (!canHostEditRoom() || roomMeta?.visibility !== "private") throw new Error("Only the owner can manage a private room.");
   const uid = String(uidValue || "").trim();
@@ -1239,7 +1251,9 @@ function roomDirectoryEntry(roomId, meta) {
     roomId, name: boundedText(meta?.name, 40, "Watch room"),
     ownerUid: meta?.ownerUid || "", ownerName: boundedText(meta?.ownerName, 32, "SyncTube member"),
     createdAt: Number(meta?.createdAt) || Date.now(),
-    visibility: meta?.visibility === "public" ? "public" : "private"
+    visibility: meta?.visibility === "public" ? "public" : "private",
+    roomType:["live","chatting","scheduled"].includes(meta?.roomType)?meta.roomType:"live",status:meta?.status||"active",
+    ...(Number(meta?.scheduledAt)>0?{scheduledAt:Number(meta.scheduledAt)}:{})
   };
 }
 function clearOwnerOfflineTimer(hideDialog = true) {
@@ -1340,7 +1354,7 @@ function startOwnerOfflineCountdown(roomCode) {
   }, delay);
 }
 function syncOwnerOfflineState(roomCode) {
-  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
+  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active" || roomMeta.roomType === "scheduled") return;
   const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
   if (roomIsHost() || ownerOnline) {
     clearOwnerOfflineTimer();
@@ -2076,6 +2090,7 @@ function resetRoomUi() {
   clearOwnerOfflineTimer();
   if (document.body.classList.contains("player-fullscreen-active") || fullscreenChatPlaceholder) leaveCustomPlayerFullscreen();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
+  document.body.classList.remove("chatting-room-active");
   activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
   hideInstagramEmbed();
@@ -2143,7 +2158,7 @@ async function enterRoom(code) {
   const base = `rooms/${code}`;
   const metaSnap = await get(ref(db, `${base}/meta`));
   const nextRoomMeta = metaSnap.val() || null;
-  if (!nextRoomMeta || (nextRoomMeta.status && nextRoomMeta.status !== "active")) throw new Error("This room has closed or is no longer available.");
+  if (!nextRoomMeta || (nextRoomMeta.status && nextRoomMeta.status !== "active" && !(nextRoomMeta.status === "scheduled" && nextRoomMeta.ownerUid === currentUser.uid))) throw new Error("This room has closed or is no longer available.");
 
   // A session per tab means closing one tab does not mark another as offline.
   const sessionKey = push(ref(db, `${base}/presence/${currentUser.uid}`)).key;
@@ -2170,6 +2185,7 @@ async function enterRoom(code) {
 
   activeRoomCode = code;
   roomMeta = nextRoomMeta;
+  document.body.classList.toggle("chatting-room-active",nextRoomMeta.roomType==="chatting");
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
     if (!roomMeta || roomMeta.status === "closed") {
@@ -2260,7 +2276,7 @@ async function enterRoom(code) {
   updateRoomPageAvailability();
   renderRoomDirectory();
   $("#roomChip").classList.add("active");
-  $("#roomChipText").textContent = nextRoomMeta.visibility === "public" ? "Public room" : "Private room";
+  $("#roomChipText").textContent=nextRoomMeta.status==="scheduled"?"Scheduled room":nextRoomMeta.roomType==="chatting"?"Chatting room":nextRoomMeta.visibility==="public"?"Public room":"Private room";
   $("#roomStatus").classList.add("active");
   $("#roomStatus").innerHTML = "<i></i> LIVE";
   $("#roomFootPrivacy").textContent = nextRoomMeta.visibility === "public" ? "Anyone signed in can join" : "Only invited accounts can join";
@@ -2271,11 +2287,16 @@ async function enterRoom(code) {
 }
 
 
-async function createRoom(name, visibility = "private", invitedUids = []) {
-  if (!activeMember()) throw new Error("Sign in before creating a room.");
-  if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-
-  const roomVisibility = visibility === "public" ? "public" : "private";
+async function createRoom(name,visibility="private",invitedUids=[],roomType="live",scheduledAt=null){
+  if(!activeMember())throw new Error("Sign in before creating a room.");
+  if(roomActionBusy)throw new Error("A room action is already in progress. Please wait.");
+  const roomVisibility=visibility==="public"?"public":"private",roomKind=["live","chatting","scheduled"].includes(roomType)?roomType:"live",scheduledTime=Number(scheduledAt)||0;
+  if(roomKind==="scheduled"&&(!scheduledTime||scheduledTime<=Date.now()+serverTimeOffset))throw new Error("Choose a future start time for the scheduled room.");
+  if(!hasStaffPrivileges()){
+    const existingRoomsSnapshot=await get(ref(db,`memberRooms/${currentUser.uid}`)),existingRooms=existingRoomsSnapshot.val()||{};
+    const roomCount=Object.values(existingRooms).filter(room=>room&&room.status!=="closed").length;
+    if(roomCount>=3)throw new Error("Regular accounts can create or hold up to 3 rooms. Close one before creating another.");
+  }
   const roomName = String(name || "The Watch Lounge").trim().replace(/\s+/g, " ").slice(0, 40) || "The Watch Lounge";
   const inviteIds = roomVisibility === "private"
     ? [...new Set(invitedUids.map((uid) => String(uid).trim()).filter(Boolean))].filter((uid) => uid !== currentUser.uid)
@@ -2303,19 +2324,20 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
     ownerUid: currentUser.uid,
     ownerName: userName(),
     createdAt,
-    visibility: roomVisibility
+    visibility: roomVisibility, roomType:roomKind, status:roomKind==="scheduled"?"scheduled":"active",
+    ...(roomKind==="scheduled"?{scheduledAt:scheduledTime}:{})
   };
 
   try {
-    if (activeRoomCode) await leaveRoom(false);
+    if(activeRoomCode&&roomKind!=="scheduled")await leaveRoom(false);
 
     await set(ref(db, `rooms/${code}/meta`), {
       ownerUid: currentUser.uid,
       ownerName: userName(),
       name: roomName,
       createdAt: serverTimestamp(),
-      visibility: roomVisibility,
-      status: "active"
+      visibility: roomVisibility, status:roomKind==="scheduled"?"scheduled":"active", roomType:roomKind,
+      ...(roomKind==="scheduled"?{scheduledAt:scheduledTime}:{})
     });
     metaCreated = true;
 
@@ -2355,7 +2377,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
 
     await enterRoom(code);
     navigateAppView("watch");
-    toast(`${roomVisibility === "public" ? "Public" : "Private"} room created`);
+    toast(roomKind==="scheduled"?"Scheduled room created. It will stay until you delete it.":`${roomVisibility==="public"?"Public":"Private"} room created`);
   } catch (error) {
     // Roll back only the paths created by this attempt; production data is untouched.
     if (playbackCreated) { try { await remove(ref(db, `rooms/${code}/playback`)); } catch {} }
@@ -2384,8 +2406,20 @@ async function joinRoom(roomIdValue) {
   try {
     const metaSnap = await get(ref(db, `rooms/${code}/meta`));
     if (!metaSnap.exists()) throw new Error("This room has closed or is no longer available.");
-    const meta = metaSnap.val();
-    if (meta.status && meta.status !== "active") throw new Error("This room is closing or has already closed.");
+    let meta=metaSnap.val();
+    if(meta.status==="scheduled"){
+      const scheduledTime=Number(meta.scheduledAt)||0,now=Date.now()+serverTimeOffset;
+      if(!scheduledTime)throw new Error("This scheduled room has no valid start time.");
+      if(now<scheduledTime&&meta.ownerUid!==currentUser.uid)throw new Error(`This room opens ${new Date(scheduledTime).toLocaleString()}.`);
+      if(now>=scheduledTime){
+        const activation=await runTransaction(ref(db,`rooms/${code}/meta`),current=>{
+          if(!current||current.status!=="scheduled"||Number(current.scheduledAt)>Date.now()+serverTimeOffset)return;
+          return {...current,status:"active"};
+        });
+        if(activation.committed)meta=activation.snapshot.val();else{const fresh=await get(ref(db,`rooms/${code}/meta`));meta=fresh.val()||meta;}
+      }
+    }
+    if(meta.status!=="active"&&!(meta.status==="scheduled"&&meta.ownerUid===currentUser.uid))throw new Error("This room is not open yet or has already closed.");
 
     if (meta.visibility === "private" && meta.ownerUid !== currentUser.uid) {
       const accessSnap = await get(ref(db, `rooms/${code}/access/${currentUser.uid}`));
@@ -2460,7 +2494,7 @@ async function performLeaveRoom(showToast = true) {
 
     // The last participant closes an empty room immediately instead of leaving an orphan.
     // The RTDB rule independently confirms both presence and owner-presence are empty.
-    if (!hasAnyOnlinePresence(presence) && oldRoomMeta?.status === "active") {
+    if (!hasAnyOnlinePresence(presence) && oldRoomMeta?.status === "active" && oldRoomMeta?.roomType !== "scheduled") {
       try {
         const closeResult = await runTransaction(ref(db, `rooms/${oldCode}/meta`), (current) => {
           if (!current || current.status !== "active") return;
@@ -2487,7 +2521,7 @@ async function performLeaveRoom(showToast = true) {
   if (membershipRemoved && !anotherTabIsPresent) {
     try { await remove(ref(db, `rooms/${oldCode}/participants/${currentUser.uid}`)); }
     catch (error) { membershipRemoved = false; console.warn("Could not revoke participant record; check the room rules.", error); }
-    if (oldVisibility === "public" || roomClosed) {
+    if ((oldVisibility === "public" && !(oldRoomMeta?.roomType === "scheduled" && oldRoomMeta?.ownerUid === currentUser.uid)) || roomClosed) {
       try { await remove(ref(db, `memberRooms/${currentUser.uid}/${oldCode}`)); } catch { /* The room may have closed. */ }
     }
   }
@@ -2507,9 +2541,9 @@ function renderRoomMeta() {
   const messagesSubtitle = $("#messagesRoomSubtitle");
   if (messagesTitle) messagesTitle.textContent = roomMeta?.name || "Your room chat";
   if (messagesSubtitle) messagesSubtitle.textContent = activeRoomCode ? "Open your current watch-party conversation" : "Join a watch party to start chatting";
-  $("#roomVisibilityLabel").textContent = roomMeta?.visibility === "public" ? "PUBLIC ROOM" : "PRIVATE ROOM";
-  $("#roomStatus").classList.add("active");
-  $("#roomStatus").innerHTML = "<i></i> LIVE";
+  $("#roomVisibilityLabel").textContent=`${(roomMeta?.roomType||"live").toUpperCase()} · ${roomMeta?.visibility==="public"?"PUBLIC ROOM":"PRIVATE ROOM"}`;
+  $("#roomStatus").classList.add("active");$("#roomStatus").innerHTML=roomMeta?.status==="scheduled"?"<i></i> SCHEDULED":"<i></i> LIVE";
+  $("#deleteScheduledRoomBtn")?.classList.toggle("hidden",!(roomIsHost()&&roomMeta?.roomType==="scheduled"));
   $("#roomRoleValue").textContent = roomIsHost() ? "HOST" : "MEMBER";
   const accessCard = $("#roomAccessCard");
   if (accessCard) accessCard.classList.toggle("hidden", !(roomIsHost() && roomMeta?.visibility === "private"));
@@ -2662,6 +2696,7 @@ function openRoomModal(mode = "create") {
   $("#roomNameWrap").classList.toggle("hidden", legacy);
   $("#roomNameInput").required = !legacy;
   $("#roomCodeInput").required = legacy;
+  if(!legacy){$("#roomTypeSelect").value="live";$("#roomScheduleWrap")?.classList.add("hidden");}
   $("#roomVisibilityWrap").classList.toggle("hidden", legacy);
   $("#privateInviteWrap").classList.toggle("hidden", legacy || $("#roomVisibilitySelect").value !== "private");
   $("#roomCodeWrap").classList.toggle("hidden", !legacy);
@@ -2675,8 +2710,16 @@ bind("#createRoomBtn", "click", () => openRoomModal("create"));
 bind("#joinRoomBtn", "click", () => navigateAppView("explore"));
 bind("#roomJoinInline", "click", () => navigateAppView("explore"));
 bind("#roomVisibilitySelect", "change", () => {
-  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private");
+  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private" || $("#roomTypeSelect").value === "scheduled");
 });
+bind("#roomTypeSelect", "change", () => {
+  const type=$("#roomTypeSelect").value,scheduled=type==="scheduled";
+  $("#roomScheduleWrap")?.classList.toggle("hidden",!scheduled);
+  $("#privateInviteWrap")?.classList.toggle("hidden",scheduled||$("#roomVisibilitySelect").value!=="private");
+  $("#roomModalCopy").textContent=scheduled?"Choose when this room opens. It remains available until you delete it.":type==="chatting"?"A text-first room with a 50-message view. It closes when everyone leaves.":"A temporary watch room that closes when the last viewer leaves.";
+});
+bind("#deleteScheduledRoomBtn","click",async()=>{if(!activeRoomCode||roomMeta?.roomType!=="scheduled"||roomMeta?.ownerUid!==currentUser?.uid)return;try{await deleteScheduledRoom(activeRoomCode,roomMeta);}catch(error){toast(error.message||"Could not delete this scheduled room.");}});
+
 bind("#roomAccessForm", "submit", async (event) => {
   event.preventDefault();
   const select = $("#roomAccessMemberSelect");
@@ -2698,7 +2741,9 @@ bind("#roomModalForm", "submit", async (event) => {
     if (roomModalMode === "legacy") await joinRoom($("#roomCodeInput").value.trim().toUpperCase());
     else {
       const invited = $$("#privateInvitePicker input[type=checkbox]:checked").map((input) => input.value);
-      await createRoom($("#roomNameInput").value.trim(), $("#roomVisibilitySelect").value, invited);
+      const roomType=$("#roomTypeSelect")?.value||"live";
+      const scheduledAt=roomType==="scheduled"?new Date($("#roomScheduleInput").value).getTime():null;
+      await createRoom($("#roomNameInput").value.trim(),$("#roomVisibilitySelect").value,invited,roomType,scheduledAt);
     }
     closeRoomModal();
   } catch (error) { setMessage("#roomModalMessage", error.message || "Room action failed.", "error"); }
