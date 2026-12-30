@@ -89,6 +89,7 @@ function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
   // visibility boundary so stale app markup can never sit below login.
   document.body.dataset.gate = which;
+  $("#bootLoader")?.classList.toggle("hidden", which !== "loading");
   $("#authGate").classList.toggle("hidden", which !== "auth");
   $("#pendingGate").classList.toggle("hidden", which !== "pending");
   $("#appShell").classList.toggle("hidden", which !== "app");
@@ -118,6 +119,7 @@ function formatTime(timestamp) {
 }
 function userName() { return String(memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
 function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
+function hasStaffPrivileges() { return activeMember() && ["owner","staff","admin"].includes(memberProfile?.role); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
 function safePlaylistId(value) { return /^[A-Za-z0-9_-]{10,80}$/.test(value || "") ? value : ""; }
@@ -349,6 +351,9 @@ function setupAppScreens() {
   homeIntro.innerHTML = '<h1 class="home-title" id="homeTitle">Your people.<br><span>One shared screen.</span></h1><p class="home-description">Start a room, share a video, and watch together.</p><div class="home-actions"><button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room</button><button class="btn btn-outline" id="homeExploreRoomsBtn" type="button">Explore rooms</button></div>';
   homeIntro.prepend(welcomeMessage);
   home.append(homeIntro);
+  const homePet=document.createElement("section"); homePet.className="home-pet-card"; homePet.id="homePetCard";
+  homePet.innerHTML='<span class="home-pet-art" aria-hidden="true">🐶</span><div class="home-pet-copy"><strong>Your SyncTube pup</strong><p id="homePetMood">Happy to see you.</p><div class="home-pet-energy"><span id="homePetEnergyBar"></span></div></div><span class="home-pet-energy-value" id="homePetEnergyValue">75%</span>';
+  home.append(homePet);
   $("#homeCreateRoomBtn")?.addEventListener("click", () => openRoomModal("create"));
   $("#homeExploreRoomsBtn")?.addEventListener("click", () => navigateAppView("watch"));
 
@@ -489,7 +494,11 @@ function setupAppScreens() {
     const button = $("#saveDisplayNameBtn");
     setBusy(button, true, "Saving…");
     try {
-      await set(ref(db, `memberDirectory/${currentUser.uid}`), { displayName, updatedAt: Date.now() + serverTimeOffset });
+      const profileRef=ref(db,`memberDirectory/${currentUser.uid}`),profileSnap=await get(profileRef),previous=profileSnap.val()||{};
+      const changed=previous.displayName!==displayName,last=Number(previous.nameChangedAt)||0,remaining=1800000-(Date.now()+serverTimeOffset-last);
+      if(changed&&last&&remaining>0&&!hasStaffPrivileges())throw new Error(`You can change your name again in about ${Math.ceil(remaining/60000)} minutes.`);
+      await set(profileRef,{displayName,updatedAt:serverTimestamp(),nameChangedAt:changed||!last?serverTimestamp():last});
+      memberProfile={...(memberProfile||{}),displayName,nameChangedAt:changed?Date.now()+serverTimeOffset:last};
       memberProfile = { ...(memberProfile || {}), displayName };
       try { await updateProfile(currentUser, { displayName }); }
       catch (profileError) { console.warn("Firebase Auth display name could not be refreshed; SyncTube profile is saved.", profileError); }
@@ -946,7 +955,7 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     showGate("auth");
     return;
   }
-  showGate("pending");
+  showGate("loading");
   
   try {
     const snapshot = await get(ref(db, `members/${user.uid}`));
@@ -990,6 +999,7 @@ async function openApp() {
   if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
   if ($("#profileEmail")) $("#profileEmail").textContent = currentUser?.email || "Signed-in account";
   if ($("#profileAvatar")) $("#profileAvatar").textContent = initials(name);
+  updateHomePet();
   const profileRole = $("#profileRoleLabel");
   if (profileRole) profileRole.textContent = isOwner ? "ROOM OWNER" : "APPROVED MEMBER";
   $("#profileOwnerConsoleBtn")?.toggleAttribute("hidden", !isOwner);
@@ -1017,6 +1027,15 @@ async function openApp() {
   navigateAppView(savedView);
 }
 
+
+function updateHomePet(){
+ const bar=$("#homePetEnergyBar"),value=$("#homePetEnergyValue"),mood=$("#homePetMood");if(!bar||!value||!mood||!currentUser)return;
+ const today=(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;})();
+ const key=`synctube-home-pup:${currentUser.uid}`;let pet={energy:75,lastLogin:""};
+ try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved&&typeof saved==="object")pet={...pet,...saved};}catch{}
+ if(pet.lastLogin!==today){if(pet.lastLogin){const [y,m,d]=String(pet.lastLogin).split("-").map(Number),prev=new Date(y,(m||1)-1,d||1),now=new Date();const days=Math.max(1,Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-prev)/86400000));pet.energy=Math.max(0,Math.min(100,(Number(pet.energy)||0)-Math.max(0,days-1)*12+15));}pet.lastLogin=today;try{localStorage.setItem(key,JSON.stringify(pet));}catch{}}
+ const energy=Math.max(0,Math.min(100,Math.round(Number(pet.energy)||0)));bar.style.width=`${energy}%`;value.textContent=`${energy}%`;mood.textContent=energy>=75?"Full of energy. Let's play!":energy>=35?"A little sleepy. Come back tomorrow.":"Your pup misses you. Daily visits help.";
+}
 
 function listenRoomDirectory() {
   if (!currentUser) return;
@@ -1059,9 +1078,8 @@ async function ensureMemberDirectoryEntry() {
   const profileRef = ref(db, `memberDirectory/${currentUser.uid}`);
   try {
     const snapshot = await get(profileRef);
-    if (snapshot.val()?.displayName !== displayName) {
-      await set(profileRef, { displayName, updatedAt: serverTimestamp() });
-    }
+    const existing=snapshot.val()||{};
+    if(existing.displayName!==displayName||!Number(existing.nameChangedAt))await set(profileRef,{displayName,updatedAt:serverTimestamp(),nameChangedAt:Number(existing.nameChangedAt)||serverTimestamp()});
   } catch (error) {
     console.warn("Could not refresh approved member profile", error);
   }
@@ -2229,7 +2247,8 @@ async function enterRoom(code) {
     latestOwnerPresence = snap.val() || {};
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  const roomMessageWindow=nextRoomMeta.roomType==="chatting"?50:20;
+  roomUnsubs.push(onValue(query(ref(db,`${base}/chat`),limitToLast(roomMessageWindow)),snap=>renderChat(snap.val()||{}),error=>handleRoomListenerError(code,error)));
   if (roomIsHost() && nextRoomMeta.visibility === "private") {
     roomUnsubs.push(onValue(ref(db, `${base}/access`), (snap) => renderPrivateRoomAccess(snap.val() || {}), (error) => toast(`Private room access could not be loaded: ${error.message}`)));
   }
@@ -2590,7 +2609,7 @@ function openDirectMessage(otherUid) {
   $("#dmThreadHint").textContent="Private conversation · only you and this member";
   $("#dmInput").disabled=false; $("#dmForm button[type=submit]").disabled=false;
   renderDmContacts(); $("#dmMessages").textContent="Loading conversation…";
-  dmUnsub=onValue(query(ref(db,directMessagePath(otherUid)),limitToLast(50)),snapshot=>renderDmMessages(snapshot.val()||{}),error=>{
+  dmUnsub=onValue(query(ref(db,directMessagePath(otherUid)),limitToLast(70)),snapshot=>renderDmMessages(snapshot.val()||{}),error=>{
     console.warn("Private conversation unavailable",error);
     $("#dmMessages").textContent="Private messages are not enabled yet. The owner must apply the updated Realtime Database rules.";
   });
@@ -3200,7 +3219,7 @@ window.addEventListener("appinstalled", () => {
 });
 
 // Initial UI state and basic keyboard conveniences.
-showGate("auth");
+showGate(auth ? "loading" : "auth");
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => { /* share-to-app requires an installable PWA; app remains usable without SW */ });
 }
