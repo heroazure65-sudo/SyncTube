@@ -404,14 +404,13 @@ test("the final participant can close an empty room after removing its last pres
   }));
 });
 
-test("regular account ownership index is capped at three rooms", async () => {
+test("regular account can reserve three fixed room slots but no fourth slot", async () => {
   const uid="member-user-2026";
-  await assertFails(set(pathFor(uid,`ownedRooms/${uid}`),{
-    ROOMONE1:true,ROOMTWO2:true,ROOMTHRE3:true,ROOMFOUR4:true
-  }));
-  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}`),{
-    ROOMONE1:true,ROOMTWO2:true,ROOMTHRE3:true
-  }));
+  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}/slot1`),"ROOMONE1"));
+  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}/slot2`),"ROOMTWO2"));
+  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}/slot3`),"ROOMTHRE3"));
+  await assertFails(set(pathFor(uid,`ownedRooms/${uid}/slot4`),"ROOMFOUR4"));
+  await assertFails(set(pathFor(uid,`ownedRooms/${uid}/extra_ROOMFOUR4`),"ROOMFOUR4"));
 });
 
 test("owner may create a scheduled room and approved members can discover its metadata", async () => {
@@ -442,12 +441,12 @@ test("regular members must reserve an ownership slot before creating room metada
   const uid="member-user-2026",roomId="MEMBR001";
   await assertFails(set(pathFor(uid,`rooms/${roomId}/meta`),{
     ownerUid:uid,ownerName:"Member One",name:"Member Room",createdAt:serverTimestamp(),
-    visibility:"public",status:"active",roomType:"live"
+    visibility:"public",status:"active",roomType:"live",ownedSlot:"slot1"
   }));
-  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}`),{[roomId]:true}));
+  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}/slot1`),roomId));
   await assertSucceeds(set(pathFor(uid,`rooms/${roomId}/meta`),{
     ownerUid:uid,ownerName:"Member One",name:"Member Room",createdAt:serverTimestamp(),
-    visibility:"public",status:"active",roomType:"live"
+    visibility:"public",status:"active",roomType:"live",ownedSlot:"slot1"
   }));
 });
 
