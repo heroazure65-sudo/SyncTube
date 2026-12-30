@@ -288,7 +288,7 @@ function setupAppScreens() {
   rooms.className = "watch-rooms-gate";
   const roomsHeading = document.createElement("div");
   roomsHeading.className = "watch-rooms-heading";
-  roomsHeading.innerHTML = '<h2>Find a room</h2><p>Join a public watch party or open a private invitation.</p>';
+  roomsHeading.innerHTML = '<span class="eyebrow">WATCH TOGETHER</span><h2>Find a room</h2><p>Join a public watch party or open a private invitation.</p>';
   rooms.append(roomsHeading);
   const watchSession = document.createElement("section");
   watchSession.id = "watchSession";
@@ -298,6 +298,7 @@ function setupAppScreens() {
   const members = makeAppView("members", "People", "See who is in your room and who is here right now.");
   const profile = makeAppView("profile", "Profile", "Your account and room preferences.");
   const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
+  admin.querySelector(".view-heading")?.remove();
   const roomTabs = document.createElement("nav");
   roomTabs.className = "room-context-nav";
   roomTabs.setAttribute("aria-label", "Current room");
@@ -315,8 +316,49 @@ function setupAppScreens() {
     view.querySelector(".view-heading")?.after(tabs);
   });
   const adminIntro = document.createElement("section");
-  adminIntro.className = "feature-card admin-console-intro";
-  adminIntro.innerHTML = '<span class="eyebrow">OWNER WORKSPACE</span><h2>Administration</h2><p>Member approvals and account management live here, separately from the everyday watch-party experience. Changes are protected by Firebase rules as well as this owner-only interface.</p>';
+  adminIntro.className = "admin-console-hero";
+  adminIntro.innerHTML = '<div><span class="eyebrow">OWNER WORKSPACE</span><h2>Manage your community</h2><p>Review access requests and manage approved accounts. These tools are available only to the SyncTube owner.</p></div><span class="owner-console-access">OWNER ACCESS</span>';
+  if (ownerPanel) {
+    ownerPanel.classList.add("owner-console-board");
+    const ownerHeader = ownerPanel.querySelector(".owner-card-head");
+    const requestList = ownerPanel.querySelector("#approvalRequestList");
+    const memberList = ownerPanel.querySelector("#memberList");
+    const ownerMessage = ownerPanel.querySelector("#ownerMessage");
+    const makeOwnerHeading = (index, kicker, title, description) => {
+      const heading = document.createElement("div");
+      heading.className = "owner-section-heading";
+      heading.innerHTML = `<div><span class="eyebrow">${kicker}</span><h3>${title}</h3><p>${description}</p></div><span class="owner-section-index">${index}</span>`;
+      return heading;
+    };
+    const requestSection = document.createElement("section");
+    requestSection.className = "owner-console-section";
+    requestSection.append(makeOwnerHeading("01", "MEMBERSHIP", "Access requests", "Approve people you want to invite into SyncTube."));
+    if (ownerMessage) requestSection.append(ownerMessage);
+    if (requestList) requestSection.append(requestList);
+    const memberSection = document.createElement("section");
+    memberSection.className = "owner-console-section";
+    memberSection.append(makeOwnerHeading("02", "DIRECTORY", "Approved members", "Accounts currently allowed to enter the community."));
+    const memberSearch = document.createElement("label");
+    memberSearch.className = "owner-member-search";
+    memberSearch.innerHTML = '<span aria-hidden="true">⌕</span><input id="ownerMemberSearch" type="search" placeholder="Search approved members" aria-label="Search approved members" autocomplete="off">';
+    memberSection.append(memberSearch);
+    if (memberList) memberSection.append(memberList);
+    const addMemberForm = document.createElement("form");
+    addMemberForm.id = "addMemberForm";
+    addMemberForm.className = "owner-add-member-form";
+    addMemberForm.innerHTML = '<label for="memberUidInput"><strong>Approve by account UID</strong><small>Use this only when a member has shared their Firebase account UID with you.</small></label><div><input id="memberUidInput" name="uid" type="text" inputmode="text" autocomplete="off" maxlength="128" placeholder="Paste member UID"><button class="btn btn-primary btn-small" type="submit">Approve</button></div>';
+    memberSection.append(addMemberForm);
+    memberSection.querySelector("#ownerMemberSearch")?.addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLocaleLowerCase();
+      memberSection.querySelectorAll("#memberList > .member-item").forEach((row) => {
+        row.hidden = Boolean(query) && !row.textContent.toLocaleLowerCase().includes(query);
+      });
+    });
+    const ownerGrid = document.createElement("div");
+    ownerGrid.className = "owner-console-grid";
+    ownerGrid.append(requestSection, memberSection);
+    ownerPanel.replaceChildren(...[ownerHeader, ownerGrid].filter(Boolean));
+  }
   admin.append(adminIntro);
   const primaryNav = document.querySelector(".app-primary-nav");
   if (primaryNav) {
@@ -436,6 +478,15 @@ function setupAppScreens() {
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
   accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="false">Sound: Off</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is off by default. Turn it on when you want the scene audio.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  const sakuraSettings = accountCard.querySelector("#sakuraSettingsSection");
+  if (sakuraSettings) {
+    const settingsDisclosure = document.createElement("details");
+    settingsDisclosure.className = "sakura-settings-disclosure";
+    const settingsSummary = document.createElement("summary");
+    settingsSummary.innerHTML = '<span><strong>Home scene controls</strong><small>Sound, motion and visual quality</small></span><span class="disclosure-chevron" aria-hidden="true">⌄</span>';
+    sakuraSettings.before(settingsDisclosure);
+    settingsDisclosure.append(settingsSummary, sakuraSettings);
+  }
   profile.append(accountCard);
 
   if (ownerPanel) admin.append(ownerPanel);
@@ -3278,10 +3329,15 @@ async function listenOwnerMembers() {
     const members = snapshot.val() || {};
     const list = $("#memberList"); list.replaceChildren();
     Object.entries(members).slice(0, 30).forEach(([uid, member]) => {
-      const row = document.createElement("div"); row.className = "member-item";
-      const id = document.createElement("span"); id.textContent = member.displayName || member.email || "Member";
-      const role = document.createElement("span"); role.textContent = member.role === "owner" ? "OWNER" : member.active ? "ACTIVE" : "PAUSED";
-      row.append(id, role); list.append(row);
+      const row = document.createElement("div"); row.className = "member-item owner-member-item";
+      const identity = document.createElement("div"); identity.className = "approval-identity";
+      const name = document.createElement("strong"); name.textContent = member.displayName || member.email || "Member";
+      const detail = document.createElement("small"); detail.textContent = member.email || (member.role === "owner" ? "Workspace owner" : "Approved SyncTube account");
+      identity.append(name, detail);
+      const role = document.createElement("span"); role.className = `member-role-status ${member.active ? "is-active" : "is-paused"}`; role.textContent = member.role === "owner" ? "OWNER" : member.active ? "ACTIVE" : "PAUSED";
+      row.append(identity, role); list.append(row);
+      const query = ($("#ownerMemberSearch")?.value || "").trim().toLocaleLowerCase();
+      row.hidden = Boolean(query) && !row.textContent.toLocaleLowerCase().includes(query);
     });
   }, (error) => setMessage("#ownerMessage", `Member list error: ${error.message}`, "error"));
 }
