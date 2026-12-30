@@ -1061,7 +1061,6 @@ function listenRoomDirectory() {
         (async()=>{
           const ownedRef=ref(db,`ownedRooms/${currentUser.uid}`);
           const snapshot=await get(ownedRef),existing=snapshot.val()||{};
-          const used=new Set(Object.values(existing).filter(value=>typeof value==="string"));
           const patches={};
           for(const [roomId,room] of legacyOwned){
             let chosen=Object.entries(existing).find(([,value])=>value===roomId)?.[0]||"";
@@ -1074,7 +1073,7 @@ function listenRoomDirectory() {
                 return;
               });
               if(!reservation.committed||reservation.snapshot.val()!==roomId)continue;
-              existing[chosen]=roomId;used.add(roomId);
+              existing[chosen]=roomId;
             }
             patches[`rooms/${roomId}/meta/ownedSlot`]=chosen;
             patches[`memberRooms/${currentUser.uid}/${roomId}/ownedSlot`]=chosen;
