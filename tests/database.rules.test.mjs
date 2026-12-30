@@ -438,7 +438,7 @@ test("only the owner may manually close a scheduled room", async () => {
 });
 
 test("regular members must reserve an ownership slot before creating room metadata", async () => {
-  const uid="member-user-2026",roomId="MEMBR001";
+  const uid="invited-user-2026",roomId="MEMBR001";
   await assertFails(set(pathFor(uid,`rooms/${roomId}/meta`),{
     ownerUid:uid,ownerName:"Member One",name:"Member Room",createdAt:serverTimestamp(),
     visibility:"public",status:"active",roomType:"live",ownedSlot:"slot1"
