@@ -2468,3 +2468,264 @@ button,input,select,textarea { accent-color:var(--accent); }
 @media (prefers-reduced-motion:reduce) {
   .home-hero::before,.home-hero::after,.home-feature-rail,.room-directory-card { animation:none!important; transition:none!important; }
 }
+
+
+/* Actual mobile-first screens: these selectors match the DOM built by setupAppScreens(). */
+.watch-rooms-heading {
+  padding:24px 25px 22px;
+  border-radius:17px;
+  background:linear-gradient(120deg,rgba(17,34,52,.94),rgba(12,24,38,.94));
+}
+.watch-rooms-heading .eyebrow {
+  display:block;
+  margin:0 0 9px;
+  color:#83bfff;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.16em;
+}
+.watch-rooms-heading h2 { margin:0 0 7px; font-size:clamp(25px,3vw,34px); }
+.watch-rooms-heading p { max-width:460px; font-size:12px; line-height:1.6; }
+.room-directory-card { min-height:86px; }
+.room-directory-card-head { min-width:0; }
+.room-directory-card .room-privacy-tag { flex:0 0 auto; align-self:center; }
+.room-directory-actions { display:flex; flex:0 0 auto; gap:8px; }
+.room-directory-actions .btn { min-width:102px; }
+
+/* Private messages: a deliberate empty state instead of a tall blank chat canvas. */
+.dm-layout { min-height:min(620px,calc(100svh - 205px)); }
+.dm-contact-pane { background:rgba(10,19,30,.72); }
+.dm-contact-list .dm-empty {
+  padding:15px 10px;
+  color:#9aabc0;
+  font-size:12px;
+  line-height:1.5;
+}
+.dm-thread { min-height:0; }
+.dm-messages { min-height:0; max-height:none; }
+.dm-messages > .dm-empty {
+  display:grid;
+  place-items:center;
+  width:min(100%,320px);
+  min-height:180px;
+  margin:auto;
+  padding:25px;
+  border:1px dashed rgba(142,183,220,.18);
+  border-radius:14px;
+  background:rgba(255,255,255,.018);
+  color:#9aabc0;
+  font-size:12px;
+  line-height:1.65;
+}
+
+/* Profile: keep account identity visible and tuck advanced scene tuning away. */
+.social-profile-card { padding:0; }
+.social-profile-top { padding:25px 24px; }
+.profile-name-editor,
+.social-profile-actions,
+.social-profile-settings { padding-inline:22px; }
+.social-profile-actions { border-bottom:1px solid rgba(177,203,232,.1); }
+.social-profile-settings { padding-top:16px; padding-bottom:20px; }
+.social-instagram-row { padding:14px 0; }
+.sakura-settings-disclosure {
+  margin:8px 0 0;
+  border:1px solid rgba(88,168,255,.16);
+  border-radius:13px;
+  background:rgba(12,24,38,.68);
+}
+.sakura-settings-disclosure > summary {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  min-height:62px;
+  padding:13px 15px;
+  cursor:pointer;
+  list-style:none;
+}
+.sakura-settings-disclosure > summary::-webkit-details-marker { display:none; }
+.sakura-settings-disclosure > summary strong,
+.sakura-settings-disclosure > summary small { display:block; }
+.sakura-settings-disclosure > summary strong { color:#eaf4ff; font-size:12px; }
+.sakura-settings-disclosure > summary small { margin-top:4px; color:#91a4ba; font-size:10px; }
+.disclosure-chevron { color:#8ec4f6; font-size:20px; transition:transform .18s ease; }
+.sakura-settings-disclosure[open] .disclosure-chevron { transform:rotate(180deg); }
+.sakura-settings-disclosure #sakuraSettingsSection {
+  margin:0 12px 12px;
+  border:0;
+  border-top:1px solid rgba(177,203,232,.12);
+  border-radius:0;
+  background:transparent;
+}
+#sakuraSettingsSection input[type="range"] { accent-color:#58a8ff; }
+
+/* Owner workspace: compact, legible tools using existing Firebase actions only. */
+.admin-console-hero {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  margin:0 0 16px;
+  padding:4px 0 18px;
+  border:0;
+  border-bottom:1px solid rgba(177,203,232,.12);
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.admin-console-hero .eyebrow { color:#82bfff; }
+.admin-console-hero h2 { margin:7px 0 6px; font-size:clamp(26px,4vw,34px); }
+.admin-console-hero p { max-width:560px; color:#9eafc3; font-size:12px; line-height:1.6; }
+.owner-console-access {
+  flex:0 0 auto;
+  padding:8px 10px;
+  border:1px solid rgba(88,168,255,.2);
+  border-radius:8px;
+  color:#8dc8ff;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.1em;
+}
+.owner-console-board {
+  margin:0;
+  padding:18px;
+  border:1px solid rgba(177,203,232,.13);
+  border-radius:16px;
+  background:linear-gradient(145deg,rgba(16,29,44,.96),rgba(10,19,30,.98));
+  box-shadow:none;
+}
+.owner-console-board > .owner-card-head {
+  margin-bottom:17px;
+  padding:0 0 14px;
+  border-bottom:1px solid rgba(177,203,232,.12);
+}
+.owner-console-board .owner-card-head .eyebrow { color:#8bbfff; }
+.owner-console-grid {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:13px;
+}
+.owner-console-section {
+  min-width:0;
+  padding:14px;
+  border:1px solid rgba(177,203,232,.11);
+  border-radius:12px;
+  background:rgba(7,15,24,.36);
+}
+.owner-section-heading { margin:0 0 13px; }
+.owner-section-heading .eyebrow { color:#83bfff; font-size:9px; }
+.owner-section-heading h3 { margin:5px 0 4px; font-size:16px; }
+.owner-section-heading p { color:#8fa3ba; font-size:11px; line-height:1.5; }
+.owner-section-index { color:rgba(130,190,245,.4); font-size:20px; }
+.owner-console-section .member-list { display:grid; gap:7px; margin-top:0; }
+.owner-console-section .member-item {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
+  padding:10px;
+  border:1px solid rgba(177,203,232,.1);
+  border-radius:10px;
+  background:rgba(255,255,255,.025);
+}
+.owner-console-section .approval-identity strong { display:block; color:#eaf3fd; font-size:12px; overflow-wrap:anywhere; }
+.owner-console-section .approval-identity small { display:block; margin-top:4px; color:#879bb1; font-size:10px; overflow-wrap:anywhere; }
+.owner-console-section .approval-actions { flex-wrap:wrap; }
+.owner-console-section .approval-actions .btn { min-height:33px; padding-inline:10px; font-size:10px; }
+.owner-member-search {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0 0 10px;
+  padding:0 11px;
+  border:1px solid rgba(177,203,232,.14);
+  border-radius:9px;
+  background:#0a1521;
+  color:#88c4ff;
+}
+.owner-member-search span { font-size:19px; }
+.owner-member-search input {
+  width:100%;
+  min-width:0;
+  min-height:39px;
+  padding:7px 0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  font-size:11px;
+}
+.owner-member-search input:focus { border:0; box-shadow:none; }
+.member-role-status {
+  flex:0 0 auto;
+  padding:5px 7px;
+  border:1px solid rgba(88,168,255,.17);
+  border-radius:6px;
+  color:#8fc7ff;
+  font-size:9px;
+  font-weight:750;
+  letter-spacing:.06em;
+}
+.member-role-status.is-paused {
+  border-color:rgba(255,102,115,.22);
+  color:#ff9da5;
+}
+.owner-add-member-form {
+  display:grid;
+  gap:9px;
+  margin-top:13px;
+  padding:12px;
+  border:1px solid rgba(88,168,255,.16);
+  border-radius:10px;
+  background:rgba(88,168,255,.035);
+}
+.owner-add-member-form label strong { display:block; color:#e6f2ff; font-size:11px; }
+.owner-add-member-form label small { display:block; margin-top:4px; color:#859bb2; font-size:10px; line-height:1.5; }
+.owner-add-member-form > div { display:flex; gap:8px; }
+.owner-add-member-form input { flex:1; min-width:0; min-height:39px; font-size:11px; }
+.owner-add-member-form .btn { flex:0 0 auto; }
+.owner-console-section #ownerMessage { margin:0 0 9px; font-size:11px; }
+
+@media (max-width:760px) {
+  .watch-rooms-heading { padding:21px 18px 19px; }
+  .rooms-toolbar { flex-direction:column; }
+  .rooms-create-button { width:100%; }
+  .room-directory-card { align-items:stretch; flex-direction:column; gap:10px; padding:14px; }
+  .room-directory-card-head { display:flex; align-items:flex-start; flex-direction:column; gap:5px; }
+  .room-directory-card .room-privacy-tag { align-self:flex-start; }
+  .room-directory-actions { width:100%; }
+  .room-directory-actions .btn { flex:1; min-width:0; }
+  .dm-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    min-height:0;
+    border-radius:14px;
+  }
+  .dm-contact-pane { padding:13px; border-right:0; border-bottom:1px solid rgba(177,203,232,.12); }
+  .dm-pane-heading { margin-bottom:8px; }
+  .dm-contact-list { display:flex; gap:7px; max-height:none; overflow-x:auto; padding:6px 0 2px; }
+  .dm-contact-list .dm-empty { padding:11px 0 5px; }
+  .dm-contact { flex:0 0 auto; }
+  .dm-thread { min-height:300px; grid-template-rows:auto minmax(150px,1fr) auto; }
+  .dm-messages { min-height:190px; max-height:none; padding:13px; }
+  .dm-messages > .dm-empty { min-height:150px; }
+  .social-profile-top { padding:20px 17px; }
+  .profile-name-editor,.social-profile-actions,.social-profile-settings { padding-inline:16px; }
+  .admin-console-hero { align-items:flex-start; flex-direction:column; gap:12px; padding-bottom:15px; }
+  .owner-console-access { align-self:flex-start; }
+  .owner-console-board { padding:13px; }
+  .owner-console-grid { grid-template-columns:1fr; gap:10px; }
+  .owner-console-section { padding:12px; }
+  .owner-console-section .approval-request { align-items:flex-start; flex-direction:column; }
+  .owner-console-section .approval-actions { width:100%; }
+  .owner-console-section .approval-actions .btn { flex:1; }
+  .owner-add-member-form > div { flex-direction:column; }
+  .owner-add-member-form .btn { width:100%; }
+}
+@media (max-width:390px) {
+  .workspace { padding-inline:13px; }
+  .social-profile-actions .btn { flex:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .disclosure-chevron { transition:none; }
+}
