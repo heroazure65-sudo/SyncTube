@@ -587,7 +587,7 @@ function navigateAppView(view) {
   const bottomNavView = ["home", "watch", "chat", "profile"].includes(next) ? next :
     (["members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
   document.querySelectorAll("[data-app-view]").forEach((button) => {
-    const active = button.dataset.appView === bottomNavView;
+    const active = button.dataset.appView === (button.classList.contains("owner-nav-item") && next === "admin" ? "admin" : bottomNavView);
     button.classList.toggle("active", active);
     if (button.classList.contains("nav-item")) button.classList.toggle("selected", active);
     button.setAttribute("aria-current", active ? "page" : "false");
