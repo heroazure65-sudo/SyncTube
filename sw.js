@@ -1,6 +1,8 @@
 const CACHE_NAME = "synctube-shell-v58";
 const APP_FILES = [
   "./index.html",
+  "./privacy-policy.html",
+  "./terms.html",
   "./styles.css",
   "./product-ui.css",
   "./sakura-artwork-loader.js",
