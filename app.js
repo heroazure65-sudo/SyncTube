@@ -1173,7 +1173,7 @@ function makeRoomDirectoryCard(room, visibility) {
     }
   });
   const actions=document.createElement("div");actions.className="room-directory-actions";actions.append(join);
-  if(kind==="scheduled"&&room.ownerUid===currentUser?.uid){const del=document.createElement("button");del.type="button";del.className="btn btn-outline btn-small";del.textContent="Delete";del.addEventListener("click",async()=>{del.disabled=true;try{await deleteScheduledRoom(room.roomId,room);}catch(error){toast(error.message||"Could not delete this room.");del.disabled=false;}});actions.append(del);}
+  if(kind==="scheduled"&&(room.ownerUid===currentUser?.uid||hasStaffPrivileges())){const del=document.createElement("button");del.type="button";del.className="btn btn-outline btn-small";del.textContent="Delete";del.addEventListener("click",async()=>{del.disabled=true;try{await deleteScheduledRoom(room.roomId,room);}catch(error){toast(error.message||"Could not delete this room.");del.disabled=false;}});actions.append(del);}
   card.append(head,actions);return card;
 }
 function renderRoomDirectory() {
@@ -1225,11 +1225,11 @@ function renderPrivateRoomAccess(access) {
   });
 }
 async function deleteScheduledRoom(roomCode,roomInfo){
- if(!currentUser||!roomInfo||roomInfo.ownerUid!==currentUser.uid||roomInfo.roomType!=="scheduled")throw new Error("Only this scheduled room's owner can delete it.");
+ if(!currentUser||!roomInfo||roomInfo.roomType!=="scheduled"||(!hasStaffPrivileges()&&roomInfo.ownerUid!==currentUser.uid))throw new Error("Only the host or SyncTube staff can delete this scheduled room.");
  await update(ref(db,`rooms/${roomCode}/meta`),{status:"closed",closedAt:serverTimestamp()});
  if(roomInfo.visibility==="public"){try{await remove(ref(db,`publicRooms/${roomCode}`));}catch(error){console.warn("Public index cleanup failed.",error);}}
- try{await remove(ref(db,`memberRooms/${currentUser.uid}/${roomCode}`));}catch(error){console.warn("Owner index cleanup failed.",error);}
- try{await remove(ref(db,`ownedRooms/${currentUser.uid}/${roomCode}`));}catch(error){console.warn("Owned-room slot cleanup failed.",error);}
+ try{await remove(ref(db,`memberRooms/${roomInfo.ownerUid}/${roomCode}`));}catch(error){console.warn("Owner index cleanup failed.",error);}
+ try{await remove(ref(db,`ownedRooms/${roomInfo.ownerUid}/${roomCode}`));}catch(error){console.warn("Owned-room slot cleanup failed.",error);}
  toast("Scheduled room deleted.");
 }
 
@@ -2555,7 +2555,7 @@ function renderRoomMeta() {
   if (messagesSubtitle) messagesSubtitle.textContent = activeRoomCode ? "Open your current watch-party conversation" : "Join a watch party to start chatting";
   $("#roomVisibilityLabel").textContent=`${(roomMeta?.roomType||"live").toUpperCase()} · ${roomMeta?.visibility==="public"?"PUBLIC ROOM":"PRIVATE ROOM"}`;
   $("#roomStatus").classList.add("active");$("#roomStatus").innerHTML=roomMeta?.status==="scheduled"?"<i></i> SCHEDULED":"<i></i> LIVE";
-  $("#deleteScheduledRoomBtn")?.classList.toggle("hidden",!(roomIsHost()&&roomMeta?.roomType==="scheduled"));
+  $("#deleteScheduledRoomBtn")?.classList.toggle("hidden",!(roomMeta?.roomType==="scheduled"&&(roomIsHost()||hasStaffPrivileges())));
   $("#roomRoleValue").textContent = roomIsHost() ? "HOST" : "MEMBER";
   const accessCard = $("#roomAccessCard");
   if (accessCard) accessCard.classList.toggle("hidden", !(roomIsHost() && roomMeta?.visibility === "private"));
@@ -2730,7 +2730,7 @@ bind("#roomTypeSelect", "change", () => {
   $("#privateInviteWrap")?.classList.toggle("hidden",scheduled||$("#roomVisibilitySelect").value!=="private");
   $("#roomModalCopy").textContent=scheduled?"Choose when this room opens. It remains available until you delete it.":type==="chatting"?"A text-first room with a 50-message view. It closes when everyone leaves.":"A temporary watch room that closes when the last viewer leaves.";
 });
-bind("#deleteScheduledRoomBtn","click",async()=>{if(!activeRoomCode||roomMeta?.roomType!=="scheduled"||roomMeta?.ownerUid!==currentUser?.uid)return;try{await deleteScheduledRoom(activeRoomCode,roomMeta);}catch(error){toast(error.message||"Could not delete this scheduled room.");}});
+bind("#deleteScheduledRoomBtn","click",async()=>{if(!activeRoomCode||roomMeta?.roomType!=="scheduled"||(!roomIsHost()&&!hasStaffPrivileges()))return;try{await deleteScheduledRoom(activeRoomCode,roomMeta);}catch(error){toast(error.message||"Could not delete this scheduled room.");}});
 
 bind("#roomAccessForm", "submit", async (event) => {
   event.preventDefault();
