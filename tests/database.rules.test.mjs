@@ -189,7 +189,8 @@ test("public discovery and approved-member directory require approval", async ()
 test("approved accounts can update only their own member-directory profile", async () => {
   await assertSucceeds(set(pathFor("member-user-2026", "memberDirectory/member-user-2026"), {
     displayName: "Updated Member",
-    updatedAt: serverTimestamp()
+    updatedAt: serverTimestamp(),
+    nameChangedAt: serverTimestamp()
   }));
   await assertFails(set(pathFor("member-user-2026", "memberDirectory/invited-user-2026"), {
     displayName: "Impersonated Member",
@@ -400,3 +401,38 @@ test("the final participant can close an empty room after removing its last pres
     closedAt: Date.now()
   }));
 });
+
+test("regular account ownership index is capped at three rooms", async () => {
+  const uid="member-user-2026";
+  await assertFails(set(pathFor(uid,`ownedRooms/${uid}`),{
+    ROOMONE1:true,ROOMTWO2:true,ROOMTHRE3:true,ROOMFOUR4:true
+  }));
+  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}`),{
+    ROOMONE1:true,ROOMTWO2:true,ROOMTHRE3:true
+  }));
+});
+
+test("owner may create a scheduled room and approved members can discover its metadata", async () => {
+  const owner="owner-user-2026",roomId="SCHED001",scheduledAt=Date.now()+3600000;
+  await assertSucceeds(set(pathFor(owner,`rooms/${roomId}/meta`),{
+    ownerUid:owner,ownerName:"Room Owner",name:"Scheduled Room",createdAt:serverTimestamp(),
+    visibility:"public",status:"scheduled",roomType:"scheduled",scheduledAt
+  }));
+  await assertSucceeds(set(pathFor(owner,`publicRooms/${roomId}`),{
+    roomId,name:"Scheduled Room",ownerUid:owner,ownerName:"Room Owner",createdAt:now,
+    visibility:"public",status:"scheduled",roomType:"scheduled",scheduledAt
+  }));
+  await assertSucceeds(get(pathFor("member-user-2026",`rooms/${roomId}/meta`)));
+});
+
+test("only the owner may manually close a scheduled room", async () => {
+  const owner="owner-user-2026",roomId="SCHED002",scheduledAt=Date.now()+3600000;
+  await assertSucceeds(set(pathFor(owner,`rooms/${roomId}/meta`),{
+    ownerUid:owner,ownerName:"Room Owner",name:"Scheduled Room",createdAt:serverTimestamp(),
+    visibility:"private",status:"scheduled",roomType:"scheduled",scheduledAt
+  }));
+  await assertFails(update(pathFor("invited-user-2026",`rooms/${roomId}/meta`),{
+    status:"closed",closedAt:Date.now()
+  }));
+});
+
