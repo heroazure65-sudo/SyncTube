@@ -436,3 +436,25 @@ test("only the owner may manually close a scheduled room", async () => {
   }));
 });
 
+test("regular members must reserve an ownership slot before creating room metadata", async () => {
+  const uid="member-user-2026",roomId="MEMBR001";
+  await assertFails(set(pathFor(uid,`rooms/${roomId}/meta`),{
+    ownerUid:uid,ownerName:"Member One",name:"Member Room",createdAt:serverTimestamp(),
+    visibility:"public",status:"active",roomType:"live"
+  }));
+  await assertSucceeds(set(pathFor(uid,`ownedRooms/${uid}`),{[roomId]:true}));
+  await assertSucceeds(set(pathFor(uid,`rooms/${roomId}/meta`),{
+    ownerUid:uid,ownerName:"Member One",name:"Member Room",createdAt:serverTimestamp(),
+    visibility:"public",status:"active",roomType:"live"
+  }));
+});
+
+test("scheduled rooms allow only their owner into the pre-start lobby", async () => {
+  const uid="owner-user-2026",roomId="SCHED003",scheduledAt=Date.now()+3600000;
+  await assertSucceeds(set(pathFor(uid,`rooms/${roomId}/meta`),{
+    ownerUid:uid,ownerName:"Room Owner",name:"Scheduled Lobby",createdAt:serverTimestamp(),
+    visibility:"public",status:"scheduled",roomType:"scheduled",scheduledAt
+  }));
+  await assertSucceeds(set(pathFor(uid,`rooms/${roomId}/participants/${uid}`),true));
+  await assertFails(set(pathFor("member-user-2026",`rooms/${roomId}/participants/member-user-2026`),true));
+});
