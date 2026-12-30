@@ -1470,3 +1470,265 @@ body.chatting-room-active #playerCard,body.chatting-room-active .watch-content-t
 .legal-footer{display:flex;gap:18px;flex-wrap:wrap;margin-top:36px;padding-top:20px;border-top:1px solid rgba(151,174,204,.17)}
 .legal-footer a{color:#a9c8ed;font-size:13px}
 @media(max-width:560px){.legal-page{padding:12px 10px 34px}.legal-document{padding:22px 18px;border-radius:16px}.legal-document p,.legal-document li{font-size:13px}}
+
+
+/* Lifelike interaction pass — subtle depth, tactile feedback and ambient motion.
+   This is visual-only: no layout, feature, data or room-lifecycle changes. */
+:root {
+  --accent: #5da8ff;
+  --accent-bright: #9acfff;
+  --accent-red: #ff6b80;
+  --accent-ink: #071b31;
+}
+
+body {
+  background:
+    radial-gradient(1100px 580px at 68% -18%, rgba(74,137,207,.075), transparent 62%),
+    var(--bg);
+}
+
+.sidebar {
+  background: linear-gradient(180deg, #101c2b 0%, #0d1724 56%, #0b1420 100%);
+  box-shadow: 9px 0 28px rgba(0,0,0,.13);
+}
+
+.topbar {
+  background: linear-gradient(180deg, rgba(15,25,39,.98), rgba(11,17,27,.97));
+}
+
+.nav-item {
+  position: relative;
+  transition: background .2s ease, color .2s ease, transform .2s cubic-bezier(.2,.75,.25,1);
+}
+.nav-item::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 2px;
+  border-radius: 3px;
+  background: var(--accent-bright);
+  content: "";
+  opacity: 0;
+  transform: scaleY(.55);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.nav-item.selected::before,
+.nav-item[aria-current="page"]::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+@media (hover:hover) {
+  .nav-item:hover { transform: translateX(2px); }
+}
+
+.btn,
+.player-tool-btn,
+.icon-btn,
+.rooms-switcher button,
+.social-bottom-nav .bottom-nav-item {
+  transition:
+    color .18s ease,
+    background-color .18s ease,
+    border-color .18s ease,
+    box-shadow .18s ease,
+    transform .18s cubic-bezier(.2,.75,.25,1);
+}
+.btn-primary,
+.search-bar button,
+.chat-form button,
+.dm-form button,
+.social-bottom-nav .bottom-nav-create {
+  background: linear-gradient(180deg, #75baff 0%, #4d9cf1 100%);
+  color: #061b30;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 4px 12px rgba(45,132,222,.14);
+}
+.btn-primary:hover,
+.search-bar button:hover,
+.chat-form button:hover,
+.dm-form button:hover {
+  background: linear-gradient(180deg, #91caff 0%, #62aaff 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 6px 17px rgba(45,132,222,.2);
+}
+.btn-outline:hover,
+.player-tool-btn:hover,
+.icon-btn:hover {
+  border-color: rgba(116,184,255,.48);
+  background-color: rgba(93,168,255,.09);
+}
+@media (hover:hover) {
+  .btn:not(:disabled):hover { transform: translateY(-1px); }
+}
+.btn:not(:disabled):active,
+.player-tool-btn:active,
+.icon-btn:active {
+  transform: translateY(1px) scale(.985);
+  box-shadow: none;
+}
+
+.field-wrap input,
+.field-wrap select,
+.field-wrap textarea,
+.profile-name-form input,
+.rooms-search,
+.chat-form,
+.dm-form {
+  background-image: linear-gradient(180deg, rgba(255,255,255,.018), transparent 58%);
+  transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+.field-wrap input:focus,
+.field-wrap select:focus,
+.field-wrap textarea:focus,
+.profile-name-form input:focus,
+.rooms-search:focus-within,
+.chat-form:focus-within,
+.dm-form:focus-within {
+  border-color: rgba(93,168,255,.68);
+  box-shadow: 0 0 0 3px rgba(93,168,255,.11);
+}
+
+.avatar,
+.top-avatar,
+.account-avatar,
+.nav-profile-avatar,
+.dm-contact-avatar,
+.social-account-avatar {
+  border: 1px solid rgba(172,207,244,.18);
+  background: linear-gradient(145deg, #31577e 0%, #1a3553 58%, #14283e 100%);
+  color: #f4f8ff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 3px 9px rgba(0,0,0,.16);
+}
+.social-account-avatar {
+  background: linear-gradient(145deg, #3d709e 0%, #21466d 58%, #152f4a 100%);
+}
+.dm-contact.active {
+  background: rgba(93,168,255,.13);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.dm-message.mine {
+  background: linear-gradient(145deg, #245887 0%, #1b4268 100%);
+  border: 1px solid rgba(127,190,248,.16);
+}
+.owner-tag {
+  background: rgba(93,168,255,.12);
+  color: var(--accent-bright);
+  border: 1px solid rgba(93,168,255,.16);
+}
+
+.room-directory-card {
+  transition: background .2s ease, transform .2s cubic-bezier(.2,.75,.25,1), box-shadow .2s ease;
+}
+.room-directory-card:hover {
+  background: rgba(93,168,255,.035);
+  box-shadow: inset 2px 0 0 rgba(93,168,255,.55);
+  transform: translateX(2px);
+}
+.room-card,
+.social-profile-card,
+.members-card,
+.owner-card,
+.dm-layout,
+.watch-live-panel .chat-box {
+  box-shadow: 0 13px 34px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.025);
+}
+.player-frame {
+  border-color: rgba(154,207,255,.16);
+  box-shadow: 0 22px 52px rgba(0,0,0,.34), 0 1px 0 rgba(255,255,255,.035) inset;
+}
+.player-empty {
+  background:
+    radial-gradient(ellipse at 50% 36%, rgba(53,100,147,.32), transparent 54%),
+    linear-gradient(145deg, #17283b 0%, #0c1420 70%);
+}
+
+.live-dot,
+.room-chip-dot {
+  position: relative;
+  box-shadow: 0 0 0 2px rgba(114,214,177,.08);
+}
+.live-dot::after,
+.room-chip.active .room-chip-dot::after {
+  position: absolute;
+  inset: -4px;
+  border: 1px solid rgba(114,214,177,.32);
+  border-radius: 50%;
+  content: "";
+  animation: synctube-presence 2.8s ease-out infinite;
+}
+@keyframes synctube-presence {
+  0% { opacity: .72; transform: scale(.72); }
+  85%, 100% { opacity: 0; transform: scale(1.75); }
+}
+
+.chat-message,
+.dm-message {
+  animation: synctube-message-arrive .22s ease-out both;
+}
+@keyframes synctube-message-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.home-pet-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: rgba(126,174,224,.23);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(87,151,211,.12), transparent 60%),
+    linear-gradient(135deg, rgba(18,37,57,.92), rgba(11,23,36,.9));
+  box-shadow: 0 12px 32px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.06);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.home-pet-card::after {
+  position: absolute;
+  z-index: -1;
+  right: -30px;
+  bottom: -42px;
+  width: 130px;
+  height: 100px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(76,145,207,.1), transparent 72%);
+  content: "";
+  pointer-events: none;
+}
+.home-pet-art {
+  position: relative;
+  border: 1px solid rgba(143,190,236,.2);
+  background: radial-gradient(circle at 36% 25%, rgba(150,203,247,.22), rgba(69,126,179,.12) 62%, rgba(17,38,59,.35));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 5px 14px rgba(0,0,0,.18);
+  transform-origin: 50% 85%;
+  animation: synctube-pup-idle 4.2s ease-in-out infinite;
+}
+@keyframes synctube-pup-idle {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  46% { transform: translateY(-2px) rotate(-2deg); }
+  54% { transform: translateY(-1px) rotate(1deg); }
+}
+.home-pet-copy strong { color: #f0f6ff; }
+.home-pet-copy p { color: #a8bad0; }
+.home-pet-energy { background: rgba(255,255,255,.13); }
+.home-pet-energy span {
+  background: linear-gradient(90deg, #4e9be9 0%, #79c4c0 100%);
+}
+.home-pet-energy-value { color: #d7e7f8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item,
+  .btn,
+  .player-tool-btn,
+  .icon-btn,
+  .rooms-switcher button,
+  .social-bottom-nav .bottom-nav-item,
+  .room-directory-card,
+  .home-pet-card,
+  .home-pet-art,
+  .chat-message,
+  .dm-message {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .live-dot::after,
+  .room-chip.active .room-chip-dot::after { animation: none !important; }
+}
