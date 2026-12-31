@@ -1426,3 +1426,19 @@ input::placeholder, textarea::placeholder { color: #7f91a6; opacity: 1; }
 .home-screen-active #desktopSettingsBtn {
   display: none !important;
 }
+
+/* Let the black Home canvas reach the full workspace edges. */
+body.home-screen-active .workspace {
+  padding: 0 !important;
+  background: #000000 !important;
+}
+body.home-screen-active #homeView {
+  width: 100%;
+  min-height: calc(100svh - 132px);
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #000000 !important;
+}
