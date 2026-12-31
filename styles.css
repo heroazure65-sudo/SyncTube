@@ -951,3 +951,34 @@ html, body{touch-action:pan-y!important}
   .social-mobile-header .brand-mark{width:34px;height:34px}
   .social-mobile-header .brand-word{font-size:20px}
 }
+
+
+/* Center the SyncTube identity in the upper app header. */
+@media (min-width:761px){
+  .sidebar > .brand{display:none}
+  .topbar{position:sticky}
+  .topbar .mobile-brand{
+    position:absolute;
+    left:50%;
+    top:50%;
+    z-index:3;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    white-space:nowrap;
+  }
+  .topbar .mobile-brand .brand-mark{width:32px;height:32px}
+  .topbar .mobile-brand .brand-word{font-size:20px}
+}
+@media (max-width:760px){
+  .social-mobile-header{position:sticky}
+  .social-mobile-header > .brand{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    white-space:nowrap;
+  }
+}
