@@ -371,28 +371,7 @@ function setupAppScreens() {
       primaryNav.append(button);
     }
   }
-  const panchtupiWelcomeMessages = [
-    "Welcome to Panchtupi",
-    "Good to see you in Panchtupi",
-    "Hello from Panchtupi",
-    "Glad you are here, Panchtupi"
-  ];
-  const welcomeMessage = document.createElement("p");
-  welcomeMessage.className = "home-welcome-line";
-  welcomeMessage.textContent = panchtupiWelcomeMessages[Math.floor(Math.random() * panchtupiWelcomeMessages.length)];
-
-  const homeIntro = document.createElement("section");
-  homeIntro.className = "home-intro";
-  homeIntro.setAttribute("aria-labelledby", "homeTitle");
-  homeIntro.innerHTML = '<h1 class="home-title" id="homeTitle">Your people.<br><span>One shared screen.</span></h1><p class="home-description">Start a room, share a video, and watch together.</p><div class="home-actions"><button class="btn btn-primary" id="homeCreateRoomBtn" type="button">Start a room</button><button class="btn btn-outline" id="homeExploreRoomsBtn" type="button">Explore rooms</button></div>';
-  homeIntro.prepend(welcomeMessage);
-  home.append(homeIntro);
-  const homePet=document.createElement("section"); homePet.className="home-pet-card"; homePet.id="homePetCard";
-  homePet.innerHTML='<span class="home-pet-art" aria-hidden="true">🐶</span><div class="home-pet-copy"><strong>Your SyncTube pup</strong><p id="homePetMood">Happy to see you.</p><div class="home-pet-energy"><span id="homePetEnergyBar"></span></div></div><span class="home-pet-energy-value" id="homePetEnergyValue">75%</span>';
-  home.append(homePet);
-  $("#homeCreateRoomBtn")?.addEventListener("click", () => openRoomModal("create"));
-  $("#homeExploreRoomsBtn")?.addEventListener("click", () => navigateAppView("watch"));
-
+  // Home intentionally starts as an empty, pure-black canvas.
   const publicRoomsCard = document.createElement("section");
   publicRoomsCard.className = "room-directory-section";
   publicRoomsCard.id = "publicRoomsPanel";
@@ -630,6 +609,7 @@ function navigateAppView(view) {
   });
   const bottomNavView = ["home", "watch", "chat", "profile"].includes(next) ? next :
     (["members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
+  document.body.classList.toggle("home-screen-active", next === "home");
   document.querySelectorAll("[data-app-view]").forEach((button) => {
     const active = button.dataset.appView === (button.classList.contains("owner-nav-item") && next === "admin" ? "admin" : bottomNavView);
     button.classList.toggle("active", active);
