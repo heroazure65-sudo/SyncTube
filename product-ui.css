@@ -1442,3 +1442,20 @@ body.home-screen-active #homeView {
   box-shadow: none !important;
   background: #000000 !important;
 }
+
+/* Home: extend pure black through the brand header and lock vertical page scrolling. */
+body.home-screen-active .social-mobile-header {
+  background: #000000 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+html:has(body.home-screen-active),
+body.home-screen-active {
+  height: 100% !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+body.home-screen-active .workspace {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
