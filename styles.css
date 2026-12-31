@@ -933,7 +933,7 @@ html, body{touch-action:pan-y!important}
 #homeView > #sakuraArtworkBackdrop canvas.sakura-scene-canvas{pointer-events:auto!important}
 
 
-/* SyncTube app brand: compact axolotl icon with a blue/red wordmark. */
+/* SyncTube app brand: exact approved 3D S artwork. */
 .brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
 .app-shell .brand-word,
 .social-mobile-header .brand-word,
@@ -1005,17 +1005,17 @@ html, body{touch-action:pan-y!important}
 .social-mobile-header > .brand .brand-mark{
   display:grid!important;
   place-items:center!important;
-  width:44px!important;
-  height:44px!important;
-  overflow:hidden!important;
-  border:1px solid rgba(255,255,255,.14)!important;
-  border-radius:50%!important;
-  background:#101014!important;
+  width:46px!important;
+  height:46px!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
 }
 .topbar .mobile-brand .brand-mark img,
 .social-mobile-header > .brand .brand-mark img{
   display:block!important;
   width:100%!important;
   height:100%!important;
-  object-fit:cover!important;
+  object-fit:contain!important;
 }
