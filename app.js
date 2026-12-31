@@ -274,14 +274,7 @@ function setupAppScreens() {
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
   const home = makeAppView("home", "Home", "");
   home.querySelector(".view-heading")?.remove();
-  // Keep the artwork inside Home's own stacking context; the app shell paints above body-level backgrounds.
-  const sakuraBackdrop = $("#sakuraArtworkBackdrop");
-  if (sakuraBackdrop) {
-    sakuraBackdrop.classList.add("sakura-home-background");
-    home.prepend(sakuraBackdrop);
-  }
-  // Gemini's single canvas scene is loaded into this Home-only backdrop.
-  // No body-level iframe is used, so other screens cannot be covered.
+  // Home uses a plain black background; no WebGL scene is mounted.
   const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
