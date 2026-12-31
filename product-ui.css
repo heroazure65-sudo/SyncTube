@@ -1405,3 +1405,13 @@ input::placeholder, textarea::placeholder { color: #7f91a6; opacity: 1; }
   }
   .home-pet-card { display: none; }
 }
+
+
+/* Home background: pure black, with no artwork, gradients or WebGL canvas. */
+#homeView {
+  background: #000000 !important;
+}
+#homeView::before,
+#homeView::after {
+  background: none !important;
+}
