@@ -1415,3 +1415,14 @@ input::placeholder, textarea::placeholder { color: #7f91a6; opacity: 1; }
 #homeView::after {
   background: none !important;
 }
+
+
+/* Home is intentionally blank while its new design is guided step by step. */
+#homeView {
+  background: #000000 !important;
+  min-height: calc(100svh - 132px);
+}
+.home-screen-active .social-mobile-header .social-header-settings,
+.home-screen-active #desktopSettingsBtn {
+  display: none !important;
+}
