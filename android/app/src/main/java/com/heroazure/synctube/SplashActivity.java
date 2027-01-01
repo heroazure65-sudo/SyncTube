@@ -36,7 +36,12 @@ public final class SplashActivity extends Activity {
         launched = true;
 
         try {
-            startActivity(new Intent(this, LauncherActivity.class));
+            // Android Browser Helper requires LauncherActivity to be a task root.
+            // Supplying NEW_TASK here prevents its internal restart trampoline from
+            // relaunching itself after this splash Activity has already finished.
+            Intent launchIntent = new Intent(this, LauncherActivity.class);
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launchIntent);
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
             finish();
         } catch (RuntimeException exception) {
