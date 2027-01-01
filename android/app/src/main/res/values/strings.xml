@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">SyncTube</string>
     <string name="provider_authority">com.heroazure.synctube.nativetwa.fileprovider</string>
+    <string name="asset_statements" translatable="false">[{&quot;relation&quot;:[&quot;delegate_permission/common.handle_all_urls&quot;],&quot;target&quot;:{&quot;namespace&quot;:&quot;web&quot;,&quot;site&quot;:&quot;https://synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app&quot;}}]</string>
 </resources>
