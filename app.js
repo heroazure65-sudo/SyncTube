@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const $ = (selector) => document.querySelector(selector);
-const $ = (selector) => [...document.querySelectorAll(selector)];
+const $$ = (selector) => [...document.querySelectorAll(selector)];
 function setAmbientMusicRoomState(active) {
   window.dispatchEvent(new CustomEvent("synctube:room-state", { detail: { active: active === true } }));
 }
