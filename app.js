@@ -760,6 +760,7 @@ if (configReady) {
   $("#authSubmit").disabled = true;
   $("#signUpTab").disabled = true;
   $("#googleSignInBtn").disabled = true;
+  showGate("auth");
 }
 
 // Cloudflare Turnstile: client widget + same-origin Vercel Siteverify endpoint.
@@ -1107,9 +1108,8 @@ async function openApp() {
   try { await restoreSavedRoom(); }
   finally { setRoomControlsBusy(false); }
   processIncomingShare();
-  let savedView = "home";
-  try { savedView = sessionStorage.getItem("synctube-active-view") || "home"; } catch {}
-  navigateAppView(savedView);
+  // Every fresh authenticated launch starts on Home, not a previously open panel.
+  navigateAppView("home");
 }
 
 
