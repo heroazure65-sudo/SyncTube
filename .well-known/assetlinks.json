@@ -53,5 +53,17 @@
         "14:99:BD:F5:4D:A5:E2:2F:CD:82:E4:02:C7:99:19:9F:07:1E:FF:99:F0:5B:67:E6:E9:B7:4B:1C:C9:6A:4B:C9"
       ]
     }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.heroazure.synctube.personalpreview",
+      "sha256_cert_fingerprints": [
+        "B5:67:1E:69:EE:6E:D0:53:70:A6:EF:54:77:18:DB:47:0A:A8:04:25:9D:CA:C8:AE:2E:D2:E0:F8:E3:03:7E:6D"
+      ]
+    }
   }
 ]
