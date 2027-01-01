@@ -3,7 +3,7 @@ android {
     namespace "com.heroazure.synctube.nativetwa"
     compileSdk 35
     defaultConfig {
-        applicationId "com.heroazure.synctube.nativetwa"
+        applicationId "dev.pntr.synctube"
         minSdk 23
         targetSdk 34
         versionCode 1
