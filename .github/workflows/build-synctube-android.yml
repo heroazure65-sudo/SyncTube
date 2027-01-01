@@ -1,4 +1,4 @@
-name: Build SyncTube Android WebView preview
+name: Build SyncTube Android TWA preview
 
 on:
   workflow_dispatch:
@@ -10,13 +10,19 @@ on:
       - ".github/workflows/build-synctube-android.yml"
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: synctube-android-preview-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,22 +39,99 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
-      - name: Build the native SyncTube WebView app
+      - name: Build the SyncTube Trusted Web Activity
         working-directory: android
         run: gradle --no-daemon assembleDebug
-      - name: Record APK signing fingerprint
+      - name: Add the exact APK signer to Digital Asset Links
         shell: bash
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           test -s "$APK"
-          "$APKSIGNER" verify --print-certs "$APK" | tee android/app/build/outputs/apk/debug/signing-info.txt
+          test -x "$APKSIGNER"
+
+          SIGNER_INFO="$("$APKSIGNER" verify --print-certs "$APK")"
+          printf '%s\n' "$SIGNER_INFO"
+          FINGERPRINT_HEX="$(printf '%s\n' "$SIGNER_INFO" | awk -F': ' '/certificate SHA-256 digest/ { gsub(/:/, "", $2); print toupper($2); exit }')"
+          if ! [[ "$FINGERPRINT_HEX" =~ ^[[:xdigit:]]{64}$ ]]; then
+            echo "Could not read the APK signing certificate SHA-256 fingerprint."
+            exit 1
+          fi
+          FINGERPRINT="$(printf '%s' "$FINGERPRINT_HEX" | sed 's/../&:/g; s/:$//')"
+          printf 'APK signer SHA-256: %s\n' "$FINGERPRINT" | tee android/app/build/outputs/apk/debug/signing-info.txt
+
+          export TWA_SHA256_FINGERPRINT="$FINGERPRINT"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(".well-known/assetlinks.json")
+          statements = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+          package_name = "com.heroazure.synctube.personalpreview"
+          fingerprint = os.environ["TWA_SHA256_FINGERPRINT"]
+
+          statement = next(
+              (item for item in statements
+               if item.get("target", {}).get("namespace") == "android_app"
+               and item.get("target", {}).get("package_name") == package_name),
+              None
+          )
+          if statement is None:
+              statement = {
+                  "relation": ["delegate_permission/common.handle_all_urls"],
+                  "target": {
+                      "namespace": "android_app",
+                      "package_name": package_name,
+                      "sha256_cert_fingerprints": []
+                  }
+              }
+              statements.append(statement)
+
+          fingerprints = statement["target"].setdefault("sha256_cert_fingerprints", [])
+          if fingerprint not in fingerprints:
+              fingerprints.append(fingerprint)
+
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(json.dumps(statements, indent=2) + chr(10), encoding="utf-8")
+          json.loads(path.read_text(encoding="utf-8"))
+          print(f"Association updated for {package_name}: {fingerprint}")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .well-known/assetlinks.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Trust the exact signer of the SyncTube TWA preview APK"
+            BRANCH="$GITHUB_REF_NAME"
+            git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+            git rebase "refs/remotes/origin/$BRANCH"
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: synctube-webview-android-preview
+          name: synctube-twa-android-preview
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/debug/signing-info.txt
+            .well-known/assetlinks.json
           if-no-files-found: error
           retention-days: 14
+      - name: Verify the published Digital Asset Links file
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app/.well-known/assetlinks.json"
+          EXPECTED="$(sed -n 's/^APK signer SHA-256: //p' android/app/build/outputs/apk/debug/signing-info.txt)"
+          for attempt in $(seq 1 30); do
+            CODE="$(curl -sS --max-time 10 -o /tmp/assetlinks.json -w '%{http_code}' "$URL" || true)"
+            if [ "$CODE" = "200" ] && grep -Fq "$EXPECTED" /tmp/assetlinks.json && grep -Fq '"com.heroazure.synctube.personalpreview"' /tmp/assetlinks.json; then
+              echo "Published assetlinks.json matches this APK signer."
+              exit 0
+            fi
+            echo "Waiting for the preview deployment to publish the matching association (attempt $attempt/30; HTTP $CODE)."
+            sleep 5
+          done
+          echo "APK built and artifact uploaded, but the live association could not be verified from this runner."

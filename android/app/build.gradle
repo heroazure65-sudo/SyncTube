@@ -8,8 +8,8 @@ android {
         applicationId "com.heroazure.synctube.personalpreview"
         minSdk 24
         targetSdk 35
-        versionCode 4
-        versionName "0.3.0-preview"
+        versionCode 5
+        versionName "0.3.1-preview"
     }
 
     compileOptions {
@@ -27,5 +27,6 @@ android {
 }
 
 dependencies {
-    // The Android system WebView renders the website inside the native SyncTube window.
+    // Chrome Trusted Web Activity launcher; uses the user's installed browser.
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
 }

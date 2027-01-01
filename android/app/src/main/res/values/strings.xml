@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SyncTube Preview</string>
-    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app\"}}]</string>
+    <string name="provider_authority">com.heroazure.synctube.personalpreview.fileprovider</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app/\"}}]</string>
 </resources>
