@@ -1,13 +1,15 @@
 // SyncTube ambient soundtrack. Browsers may block audible autoplay until the
 // visitor interacts with the page; playback retries on the first interaction.
 const TRACKS = [
-  "https://raw.githubusercontent.com/heroazure65-sudo/SchoolFriends/main/dance_in_the_bamboo_grove.mp3"
+  "https://raw.githubusercontent.com/heroazure65-sudo/SchoolFriends/main/dance_in_the_bamboo_grove.mp3",
+  "https://raw.githubusercontent.com/heroazure65-sudo/SchoolFriends/main/dhoop_ka_ek_pal.mp3",
+  "https://raw.githubusercontent.com/heroazure65-sudo/SchoolFriends/main/light_through_the_grove.mp3"
 ];
 
 const audio = new Audio();
 audio.preload = "auto";
 audio.volume = 0.24;
-audio.loop = TRACKS.length === 1;
+audio.loop = false;
 let roomActive = false;
 let userInteracted = false;
 let currentTrack = 0;
