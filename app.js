@@ -11,7 +11,10 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const $ = (selector) => document.querySelector(selector);
-const $$ = (selector) => [...document.querySelectorAll(selector)];
+const $ = (selector) => [...document.querySelectorAll(selector)];
+function setAmbientMusicRoomState(active) {
+  window.dispatchEvent(new CustomEvent("synctube:room-state", { detail: { active: active === true } }));
+}
 // Bind defensively: one missing optional control must never abort the entire app module.
 function bind(selector, eventName, handler, options) {
   const element = $(selector);
@@ -1037,6 +1040,7 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
     if (ownerRequestsUnsub) { ownerRequestsUnsub(); ownerRequestsUnsub = null; }
     activeRoomCode = null; roomMeta = null; sharedPlayback = null; memberProfile = null;
+    setAmbientMusicRoomState(false);
     activePresenceRef = null; activePresenceRoomCode = null; isOwner = false; latestParticipants = {}; latestPresence = {};
     showGate("auth");
     return;
@@ -2208,6 +2212,7 @@ function resetRoomUi() {
   clearOwnerOfflineTimer();
   if (document.body.classList.contains("player-fullscreen-active") || fullscreenChatPlaceholder) leaveCustomPlayerFullscreen();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
+  setAmbientMusicRoomState(false);
   document.body.classList.remove("chatting-room-active");
   activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
@@ -2302,6 +2307,7 @@ async function enterRoom(code) {
   }
 
   activeRoomCode = code;
+  setAmbientMusicRoomState(true);
   roomMeta = nextRoomMeta;
   document.body.classList.toggle("chatting-room-active",nextRoomMeta.roomType==="chatting");
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
