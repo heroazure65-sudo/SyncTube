@@ -16,15 +16,15 @@
   <link rel="stylesheet" href="./product-ui.css">
   <link rel="stylesheet" href="./turnstile.css">
 </head>
-<body data-gate="auth">
-  <div id="bootLoader" class="boot-loader hidden" role="status" aria-live="polite">
+<body data-gate="loading">
+  <div id="bootLoader" class="boot-loader" role="status" aria-live="polite">
     <span class="boot-loader-mark" aria-hidden="true"><span></span></span>
     <strong>SyncTube</strong>
     <small>Checking your session…</small>
     <span class="boot-loader-progress" aria-hidden="true"><span></span></span>
   </div>
 
-  <section id="authGate" class="gate-screen">
+  <section id="authGate" class="gate-screen hidden">
     <div class="gate-card">
       <div class="auth-intro">
         <a class="brand brand-large" href="#" aria-label="SyncTube home">
