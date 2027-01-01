@@ -449,7 +449,7 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="false">Sound: Off</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is off by default. Turn it on when you want the scene audio.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="false">Sound: Off</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is off by default. Turn it on when you want the scene audio.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button><button class="btn btn-quiet social-close-app" id="profileCloseAppBtn" type="button" aria-label="Close SyncTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/><path d="M4 12h11"/><path d="M20 4v16"/></svg><span>Close SyncTube</span></button></div>';
   const sakuraSettings = accountCard.querySelector("#sakuraSettingsSection");
   if (sakuraSettings) {
     const settingsDisclosure = document.createElement("details");
@@ -460,6 +460,66 @@ function setupAppScreens() {
     settingsDisclosure.append(settingsSummary, sakuraSettings);
   }
   profile.append(accountCard);
+
+  // A small in-app exit action keeps normal navigation inside SyncTube.
+  // In a Trusted Web Activity, window.close() can close the Chrome-owned TWA tab.
+  const closeAppSheet = document.createElement("div");
+  closeAppSheet.id = "closeAppSheet";
+  closeAppSheet.className = "settings-backdrop hidden";
+  closeAppSheet.setAttribute("role", "dialog");
+  closeAppSheet.setAttribute("aria-modal", "true");
+  closeAppSheet.setAttribute("aria-labelledby", "closeAppTitle");
+  closeAppSheet.innerHTML = '<section class="settings-sheet close-app-sheet"><div class="sheet-grabber" aria-hidden="true"></div><div class="settings-sheet-head"><div><span class="eyebrow">SYNC TUBE</span><h2 id="closeAppTitle">Close SyncTube?</h2></div><button class="sheet-close" id="dismissCloseAppBtn" type="button" aria-label="Keep SyncTube open">×</button></div><p class="close-app-copy">Your room and account will stay saved. You can open SyncTube again anytime.</p><p class="close-app-fallback" id="closeAppFallback" role="status" aria-live="polite" hidden>Chrome kept SyncTube open. Use your phone’s Back gesture once to leave.</p><div class="close-app-actions"><button class="btn btn-outline" id="keepSyncTubeOpenBtn" type="button">Keep open</button><button class="btn btn-primary" id="confirmCloseAppBtn" type="button">Close app</button></div></section>';
+  document.body.append(closeAppSheet);
+
+  let closeAppReturnFocus = null;
+  const openCloseAppSheet = () => {
+    closeAppReturnFocus = document.activeElement;
+    $("#closeAppFallback").hidden = true;
+    $("#confirmCloseAppBtn").disabled = false;
+    $("#confirmCloseAppBtn").textContent = "Close app";
+    closeAppSheet.classList.remove("hidden");
+    closeAppSheet.setAttribute("aria-hidden", "false");
+    document.body.classList.add("sheet-open");
+    $("#keepSyncTubeOpenBtn").focus();
+  };
+  const dismissCloseAppSheet = () => {
+    closeAppSheet.classList.add("hidden");
+    closeAppSheet.setAttribute("aria-hidden", "true");
+    if ($("#playerSettingsSheet")?.classList.contains("hidden")
+        && $("#accountSheet")?.classList.contains("hidden")
+        && $("#videoRatingSheet")?.classList.contains("hidden")) {
+      document.body.classList.remove("sheet-open");
+    }
+    closeAppReturnFocus?.focus?.();
+    closeAppReturnFocus = null;
+  };
+  $("#profileCloseAppBtn")?.addEventListener("click", openCloseAppSheet);
+  $("#dismissCloseAppBtn")?.addEventListener("click", dismissCloseAppSheet);
+  $("#keepSyncTubeOpenBtn")?.addEventListener("click", dismissCloseAppSheet);
+  closeAppSheet.addEventListener("click", (event) => {
+    if (event.target === closeAppSheet) dismissCloseAppSheet();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !closeAppSheet.classList.contains("hidden")) {
+      dismissCloseAppSheet();
+    }
+  });
+  $("#confirmCloseAppBtn")?.addEventListener("click", () => {
+    const button = $("#confirmCloseAppBtn");
+    const fallback = $("#closeAppFallback");
+    button.disabled = true;
+    button.textContent = "Closing…";
+    // Call synchronously from the user's tap so Chrome retains user activation.
+    try { window.close(); } catch { /* The fallback below remains available. */ }
+    window.setTimeout(() => {
+      if (!document.hidden && document.visibilityState === "visible") {
+        fallback.hidden = false;
+        button.disabled = false;
+        button.textContent = "Try again";
+      }
+    }, 700);
+  });
 
   if (ownerPanel) admin.append(ownerPanel);
 
