@@ -1,17 +1,22 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.heroazure.synctube",
       "sha256_cert_fingerprints": [
         "11:EC:1B:70:1B:3C:D5:8A:90:42:23:55:CE:C1:B4:13:3D:3C:1C:FC:F0:BE:72:21:F5:C5:AC:05:92:CE:0D:92",
-        "39:9B:4A:47:E6:8D:69:85:1F:5C:0C:C7:50:ED:EB:1C:05:C9:DA:70:CF:A4:C1:86:B6:02:2B:5E:D4:38:26:7C"
+        "39:9B:4A:47:E6:8D:69:85:1F:5C:0C:C7:50:ED:EB:1C:05:C9:DA:70:CF:A4:C1:86:B6:02:2B:5E:D4:38:26:7C",
+        "E0:F7:47:8B:76:59:03:FB:1C:04:2F:78:5C:88:69:5D:74:26:3E:D9:07:32:5B:C6:69:4E:B3:5E:05:49:F8:1F"
       ]
     }
   },
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.heroazure.synctube.twastest",
@@ -21,7 +26,9 @@
     }
   },
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.heroazure.synctube.twafallbacktest",
@@ -31,7 +38,9 @@
     }
   },
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.heroazure.synctube.nativetwa",
