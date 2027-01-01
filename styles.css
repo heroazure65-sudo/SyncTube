@@ -565,6 +565,19 @@ body.player-fullscreen-active .settings-backdrop{z-index:220}
 .profile-setting-row small{display:block;max-width:480px;margin-top:4px;color:var(--muted);font-size:11px;line-height:1.5}
 .social-coming-soon{color:var(--muted);font-size:10px;white-space:nowrap}
 .social-signout{justify-self:start;min-width:120px}
+.social-close-app{
+  justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:36px;
+  margin-top:2px;padding:0 2px;color:var(--subtle);font-size:11px;font-weight:550;
+}
+.social-close-app:hover{color:var(--text)}
+.social-close-app svg{width:15px;height:15px;flex:0 0 auto}
+.close-app-sheet{width:min(460px,100%)}
+.close-app-sheet .settings-sheet-head{margin-bottom:8px}
+.close-app-copy{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.close-app-fallback{margin:12px 0 0;padding:10px 11px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:11px;line-height:1.55}
+.close-app-fallback[hidden]{display:none!important}
+.close-app-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+.close-app-actions button{min-height:42px}
 #membersView{max-width:850px}
 #membersPageContent .room-metrics{margin-bottom:18px}
 .members-card{background:var(--surface)}
