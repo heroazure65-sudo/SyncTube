@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.SyncTube" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#69AFFF</item>
+        <item name="android:windowBackground">@color/synctube_black</item>
+        <item name="android:statusBarColor">@color/synctube_black</item>
+        <item name="android:navigationBarColor">@color/synctube_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:navigationBarDividerColor">@color/synctube_black</item>
+    </style>
+</resources>
