@@ -10,7 +10,7 @@
   "background_color": "#0b0b12",
   "theme_color": "#0b0b12",
   "icons": [
-    { "src": "./assets/synctube-s-mark.jpg", "sizes": "240x256", "type": "image/jpeg", "purpose": "any" }
+    { "src": "./assets/synctube-orbit-mark.webp", "sizes": "512x512", "type": "image/webp", "purpose": "any" }
   ],
   "share_target": {
     "action": "./index.html",

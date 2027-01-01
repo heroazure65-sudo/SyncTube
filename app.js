@@ -251,7 +251,7 @@ function setupAppScreens() {
   if (!workspace || !discover || !watch || $("#homeView")) return;
   const socialHeader = document.createElement("header");
   socialHeader.className = "social-mobile-header";
-  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><img src="./assets/synctube-s-mark.jpg" alt="" width="104" height="104"></span><span class="brand-word"><span class="brand-sync">Sync</span><span class="brand-tube">Tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open app settings" title="App settings">⚙</button>';
+  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><img src="./assets/synctube-orbit-mark.webp" alt="" width="104" height="104"></span><span class="brand-word"><span class="brand-sync">Sync</span><span class="brand-tube">Tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open app settings" title="App settings">⚙</button>';
   workspace.before(socialHeader);
   const desktopTopbarRight = document.querySelector(".topbar-right");
   if (desktopTopbarRight && !$("#desktopSettingsBtn")) {

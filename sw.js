@@ -1,4 +1,4 @@
-const CACHE_NAME = "synctube-shell-v74";
+const CACHE_NAME = "synctube-shell-v75";
 const APP_FILES = [
   "./index.html",
   "./privacy-policy.html",
@@ -11,9 +11,9 @@ const APP_FILES = [
   "./app.js",
   "./firebase-config.js",
   "./manifest.webmanifest",
-  "./assets/synctube-s-mark.jpg",
-  "./assets/synctube-s-mark.jpg",
-  "./assets/synctube-s-mark.jpg"
+  "./assets/synctube-orbit-mark.webp",
+  "./assets/synctube-orbit-mark.webp",
+  "./assets/synctube-orbit-mark.webp"
 ];
 
 self.addEventListener("install", (event) => {
