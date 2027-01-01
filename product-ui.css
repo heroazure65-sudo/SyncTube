@@ -1468,8 +1468,8 @@ body.home-screen-active .workspace {
 .social-header-notifications:focus-visible{outline:2px solid var(--st-text);outline-offset:3px}
 
 
-/* Pin notification controls to the physical left edge, independent of flex ordering. */
-.social-mobile-header{position:relative;gap:10px;padding-left:64px}
-.social-header-notifications{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:2}
-.topbar{position:relative;padding-left:68px}
-.topbar>.notification-bell-btn{position:absolute;left:18px;top:50%;transform:translateY(-50%);margin:0;flex:0 0 34px}
+/* Notification bell: opposite edge, with no glass/card container. */
+.social-mobile-header{position:relative;gap:10px;padding-right:64px}
+.social-header-notifications{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:2;border:0;background:transparent;box-shadow:none;border-radius:0;width:40px;height:40px}
+.topbar{position:relative;padding-right:68px}
+.topbar>.notification-bell-btn{position:absolute;right:18px;top:50%;transform:translateY(-50%);margin:0;flex:0 0 34px;border:0;background:transparent;box-shadow:none;border-radius:0;color:var(--st-text)}
