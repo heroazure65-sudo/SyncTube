@@ -62,7 +62,7 @@ jobs:
 
           path = Path(".well-known/assetlinks.json")
           statements = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-          package_name = "com.heroazure.synctube"
+          package_name = "com.heroazure.synctube.personalpreview"
           fingerprint = os.environ["TWA_SHA256_FINGERPRINT"]
 
           statement = next(
