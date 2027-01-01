@@ -1459,3 +1459,10 @@ body.home-screen-active .workspace {
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }
+
+
+/* Compact notification affordance in the mobile header. */
+.social-header-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.social-header-notifications{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:1px solid var(--st-line);border-radius:11px;background:rgba(255,255,255,.025);color:var(--st-text)}
+.social-header-notifications svg{width:22px;height:22px}
+.social-header-notifications:focus-visible{outline:2px solid var(--st-text);outline-offset:3px}
