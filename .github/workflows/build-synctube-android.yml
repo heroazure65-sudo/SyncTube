@@ -37,16 +37,15 @@ jobs:
           test -s "$APK"
           test -x "$APKSIGNER"
           SIGNER_INFO="$("$APKSIGNER" verify --print-certs "$APK")"
-          printf '%s\\n' "$SIGNER_INFO"
-          FINGERPRINT_RAW="$(printf '%s\\n' "$SIGNER_INFO" | sed -nE 's/.*certificate SHA-256 digest: ([[:xdigit:]:]+).*/\\1/p' | head -n 1)"
-          FINGERPRINT_HEX="$(printf '%s' "$FINGERPRINT_RAW" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          printf '%s\n' "$SIGNER_INFO"
+          FINGERPRINT_HEX="$(printf '%s\n' "$SIGNER_INFO" | grep -oE '[[:xdigit:]]{64}' | head -n 1 | tr '[:lower:]' '[:upper:]')"
           if ! [[ "$FINGERPRINT_HEX" =~ ^[[:xdigit:]]{64}$ ]]; then
             echo "Could not read the APK signing certificate SHA-256 fingerprint."
             exit 1
           fi
           FINGERPRINT="$(printf '%s' "$FINGERPRINT_HEX" | sed 's/../&:/g; s/:$//')"
           echo "TWA_SHA256_FINGERPRINT=$FINGERPRINT" >> "$GITHUB_ENV"
-          printf 'TWA signer SHA-256: %s\\n' "$FINGERPRINT" | tee android/app/build/outputs/apk/debug/signing-info.txt
+          printf 'TWA signer SHA-256: %s\n' "$FINGERPRINT" | tee android/app/build/outputs/apk/debug/signing-info.txt
       - uses: actions/upload-artifact@v4
         with:
           name: synctube-personal-android-app
