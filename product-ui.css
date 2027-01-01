@@ -1466,3 +1466,9 @@ body.home-screen-active .workspace {
 .social-header-notifications{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:1px solid var(--st-line);border-radius:11px;background:rgba(255,255,255,.025);color:var(--st-text)}
 .social-header-notifications svg{width:22px;height:22px}
 .social-header-notifications:focus-visible{outline:2px solid var(--st-text);outline-offset:3px}
+
+
+/* Keep the notification bell at the leading edge of the header. */
+.social-mobile-header{gap:10px}
+.social-header-notifications{order:-1}
+.topbar>.notification-bell-btn{margin-right:10px;flex:0 0 34px}
