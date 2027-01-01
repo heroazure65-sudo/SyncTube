@@ -1,15 +1,18 @@
 plugins { id "com.android.application" }
+
 android {
     namespace "com.heroazure.synctube.nativetwa"
     compileSdk 35
+
     defaultConfig {
         applicationId "com.heroazure.synctube.nativetwa"
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "1.2.0"
+        versionCode 4
+        versionName "1.3.0"
     }
 }
+
 configurations.configureEach {
     resolutionStrategy {
         force "androidx.browser:browser:1.8.0"
