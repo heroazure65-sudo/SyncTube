@@ -3,6 +3,8 @@
     <style name="Theme.SyncTube" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#69AFFF</item>
+        <item name="android:colorPrimary">@color/synctube_black</item>
+        <item name="android:colorPrimaryDark">@color/synctube_black</item>
         <item name="android:windowBackground">@color/synctube_black</item>
         <item name="android:statusBarColor">@color/synctube_black</item>
         <item name="android:navigationBarColor">@color/synctube_black</item>
