@@ -1,27 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SyncTube" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#69AFFF</item>
-        <item name="android:colorPrimary">@color/synctube_black</item>
-        <item name="android:colorPrimaryDark">@color/synctube_black</item>
         <item name="android:windowBackground">@color/synctube_black</item>
         <item name="android:statusBarColor">@color/synctube_black</item>
         <item name="android:navigationBarColor">@color/synctube_black</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:navigationBarDividerColor">@color/synctube_black</item>
+        <item name="android:windowActionModeOverlay">true</item>
     </style>
 
-    <!-- LauncherActivity is only a transparent trampoline into Chrome.
-         Chrome applies the black TWA system-bar colors after handoff. -->
-    <style name="Theme.SyncTube.Launcher" parent="@android:style/Theme.Translucent.NoTitleBar">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">false</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+    <style name="SplashTheme" parent="AppTheme">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

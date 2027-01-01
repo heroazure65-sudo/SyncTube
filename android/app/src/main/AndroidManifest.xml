@@ -1,92 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Android 11+ requires visibility declarations for queried Custom Tabs services. -->
-    <queries>
-        <package android:name="com.android.chrome" />
-        <intent>
-            <action android:name="android.support.customtabs.action.CustomTabsService" />
-        </intent>
-    </queries>
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"
-        android:label="@string/app_name"
+        android:hardwareAccelerated="true"
         android:icon="@drawable/synctube_logo"
+        android:label="@string/app_name"
         android:roundIcon="@drawable/synctube_logo"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SyncTube"
-        android:hardwareAccelerated="true"
+        android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
 
         <meta-data
             android:name="asset_statements"
             android:resource="@string/asset_statements" />
 
+        <!-- Original SyncTube entry point: a native splash/trampoline Activity. -->
         <activity
-            android:name=".SyncTubeLauncherActivity"
+            android:name=".SplashActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="true"
-            android:theme="@style/Theme.SyncTube.Launcher">
-            <meta-data
-                android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="https://synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app/" />
-
-            <!-- Pin this personal wrapper to Chrome rather than allowing provider selection
-                 to silently downgrade the app to an ordinary browser tab. -->
-            <meta-data
-                android:name="android.support.customtabs.trusted.LAUNCHING_BROWSER"
-                android:value="com.android.chrome" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.LAUNCHING_BROWSER_NAME"
-                android:value="Google Chrome" />
-
-            <meta-data
-                android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
-                android:resource="@color/synctube_black" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR"
-                android:resource="@color/synctube_black" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR"
-                android:resource="@color/synctube_black" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE"
-                android:resource="@drawable/synctube_logo" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY"
-                android:value="@string/provider_authority" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.ADDITIONAL_TRUSTED_ORIGINS"
-                android:resource="@array/trusted_origins" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION"
-                android:value="250" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION"
-                android:value="portrait" />
-
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app" />
-            </intent-filter>
+            android:screenOrientation="unspecified"
+            android:theme="@style/SplashTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
+        <!-- The stock Android Browser Helper activity remains a separate Activity. -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/filepaths" />
-        </provider>
+                android:name="android.support.customtabs.trusted.DEFAULT_URL"
+                android:value="https://synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app/" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR"
+                android:resource="@color/synctube_black" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR"
+                android:resource="@color/synctube_black" />
+        </activity>
     </application>
 </manifest>

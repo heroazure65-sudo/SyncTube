@@ -7,8 +7,10 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/build-synctube-android.yml"
+
 permissions:
-  contents: read
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,38 +21,90 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Set up Android SDK
+        with:
+          gradle-version: "8.13"
+      - name: Configure Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
-      - name: Install Android build tools
-        run: sdkmanager --install "build-tools;35.0.0"
-      - name: Build debug APK
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Build the restored native-to-TWA launcher
         working-directory: android
         run: gradle --no-daemon assembleDebug
-      - name: Verify APK signing certificate
+      - name: Generate and publish the exact APK Digital Asset Links fingerprint
         shell: bash
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           test -s "$APK"
           test -x "$APKSIGNER"
+
           SIGNER_INFO="$("$APKSIGNER" verify --print-certs "$APK")"
           printf '%s\n' "$SIGNER_INFO"
-          FINGERPRINT_HEX="$(printf '%s\n' "$SIGNER_INFO" | grep -oE '[[:xdigit:]]{64}' | head -n 1 | tr '[:lower:]' '[:upper:]')"
+          FINGERPRINT_HEX="$(printf '%s\n' "$SIGNER_INFO" | awk -F': ' '/certificate SHA-256 digest/ { gsub(/:/, "", $2); print toupper($2); exit }')"
           if ! [[ "$FINGERPRINT_HEX" =~ ^[[:xdigit:]]{64}$ ]]; then
             echo "Could not read the APK signing certificate SHA-256 fingerprint."
             exit 1
           fi
           FINGERPRINT="$(printf '%s' "$FINGERPRINT_HEX" | sed 's/../&:/g; s/:$//')"
-          echo "TWA_SHA256_FINGERPRINT=$FINGERPRINT" >> "$GITHUB_ENV"
-          printf 'TWA signer SHA-256: %s\n' "$FINGERPRINT" | tee android/app/build/outputs/apk/debug/signing-info.txt
+          printf 'APK signer SHA-256: %s\n' "$FINGERPRINT" | tee android/app/build/outputs/apk/debug/signing-info.txt
+
+          export TWA_SHA256_FINGERPRINT="$FINGERPRINT"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(".well-known/assetlinks.json")
+          statements = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+          package_name = "com.heroazure.synctube"
+          fingerprint = os.environ["TWA_SHA256_FINGERPRINT"]
+
+          statement = next(
+              (item for item in statements
+               if item.get("target", {}).get("namespace") == "android_app"
+               and item.get("target", {}).get("package_name") == package_name),
+              None
+          )
+          if statement is None:
+              statement = {
+                  "relation": ["delegate_permission/common.handle_all_urls"],
+                  "target": {
+                      "namespace": "android_app",
+                      "package_name": package_name,
+                      "sha256_cert_fingerprints": []
+                  }
+              }
+              statements.append(statement)
+
+          fingerprints = statement["target"].setdefault("sha256_cert_fingerprints", [])
+          if fingerprint not in fingerprints:
+              fingerprints.append(fingerprint)
+
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(json.dumps(statements, indent=2) + "\n", encoding="utf-8")
+          json.loads(path.read_text(encoding="utf-8"))
+          print(f"Association updated for {package_name}: {fingerprint}")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .well-known/assetlinks.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Trust the exact signer of the restored SyncTube Android APK"
+            git push origin HEAD:experience/unslopped-sync-tube-2026-12-26
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: synctube-personal-android-app
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/debug/signing-info.txt
+            .well-known/assetlinks.json
           if-no-files-found: error
           retention-days: 14
