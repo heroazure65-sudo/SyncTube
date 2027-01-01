@@ -63,7 +63,8 @@
       "package_name": "com.heroazure.synctube.personalpreview",
       "sha256_cert_fingerprints": [
         "B5:67:1E:69:EE:6E:D0:53:70:A6:EF:54:77:18:DB:47:0A:A8:04:25:9D:CA:C8:AE:2E:D2:E0:F8:E3:03:7E:6D",
-        "0A:FD:89:01:67:84:37:3F:EF:C5:D6:51:72:A4:EC:30:83:AD:5A:C0:6E:A9:80:FF:B9:D6:25:9B:56:85:AB:75"
+        "0A:FD:89:01:67:84:37:3F:EF:C5:D6:51:72:A4:EC:30:83:AD:5A:C0:6E:A9:80:FF:B9:D6:25:9B:56:85:AB:75",
+        "09:14:77:A6:09:52:F0:1D:EA:1D:BE:19:82:23:65:78:D5:5F:37:7E:A4:80:AE:55:3F:2A:BB:9F:F8:8E:E0:17"
       ]
     }
   }
