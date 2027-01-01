@@ -1468,7 +1468,8 @@ body.home-screen-active .workspace {
 .social-header-notifications:focus-visible{outline:2px solid var(--st-text);outline-offset:3px}
 
 
-/* Keep the notification bell at the leading edge of the header. */
-.social-mobile-header{gap:10px}
-.social-header-notifications{order:-1}
-.topbar>.notification-bell-btn{margin-right:10px;flex:0 0 34px}
+/* Pin notification controls to the physical left edge, independent of flex ordering. */
+.social-mobile-header{position:relative;gap:10px;padding-left:64px}
+.social-header-notifications{position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:2}
+.topbar{position:relative;padding-left:68px}
+.topbar>.notification-bell-btn{position:absolute;left:18px;top:50%;transform:translateY(-50%);margin:0;flex:0 0 34px}
