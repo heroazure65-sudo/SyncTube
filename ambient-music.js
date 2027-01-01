@@ -27,7 +27,7 @@ function loadNextTrack() {
 }
 
 async function playAmbient() {
-  if (roomActive || !audio.src) return;
+  if (roomActive || !appVisible || document.hidden || !audio.src) return;
   try {
     await audio.play();
     waitingForGesture = false;
@@ -68,6 +68,25 @@ window.addEventListener("touchstart", unlockPlayback, true);
 window.addEventListener("synctube:room-state", (event) => {
   syncRoomState(event.detail?.active === true);
 });
+
+// Never keep ambient audio running while the app is backgrounded or closing.
+// Android TWA fires visibilitychange/pagehide when its activity is left.
+let appVisible = !document.hidden;
+function stopForBackground() {
+  appVisible = false;
+  audio.pause();
+}
+function resumeFromForeground() {
+  appVisible = !document.hidden;
+  if (appVisible && !roomActive) void playAmbient();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopForBackground();
+  else resumeFromForeground();
+});
+window.addEventListener("pagehide", stopForBackground);
+window.addEventListener("freeze", stopForBackground);
+window.addEventListener("pageshow", resumeFromForeground);
 
 loadNextTrack();
 void playAmbient();
