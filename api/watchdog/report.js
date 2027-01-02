@@ -3,6 +3,7 @@
 const { createHash, randomUUID } = require("node:crypto");
 const ALLOWED_HOSTNAME = "synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app";
 const WATCHDOG_REPOSITORY = "heroazure65-sudo/SyncTube-Watchdog";
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const REPORT_WINDOW_MS = 6 * 60 * 60 * 1000;
 const MAX_REPORTS_PER_WINDOW = 12;
 const rateBuckets = new Map();
@@ -76,8 +77,9 @@ function normalizeReport(input) {
 }
 
 function allowRate(req) {
-  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-  const address = forwarded || "unknown";
+  const direct = String(req.headers["x-real-ip"] || "").trim();
+  const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").pop().trim();
+  const address = direct || forwarded || "unknown";
   const key = createHash("sha256").update(address).digest("hex").slice(0, 20);
   const now = Date.now();
   let bucket = rateBuckets.get(key);
@@ -114,6 +116,8 @@ module.exports = async function handler(req, res) {
   }
 
   const token = process.env.WATCHDOG_GITHUB_TOKEN;
+  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
+  if (!turnstileSecret) return respond(res, 503, { success: false, error: "report_protection_not_configured" });
   if (!token) return respond(res, 503, { success: false, error: "report_storage_not_configured" });
 
   const body = parseBody(req.body);
@@ -122,15 +126,40 @@ module.exports = async function handler(req, res) {
   if (!body || bodySize > 8192) return respond(res, 400, { success: false, error: "invalid_report" });
 
   const report = normalizeReport(body);
-  if (!report) return respond(res, 400, { success: false, error: "invalid_report" });
+  const turnstileToken = typeof body.turnstileToken === "string" ? body.turnstileToken : "";
+  if (!report || !turnstileToken || turnstileToken.length > 2048) {
+    return respond(res, 400, { success: false, error: "invalid_report_or_proof" });
+  }
   if (!allowRate(req)) return respond(res, 429, { success: false, error: "rate_limited" });
 
-  const filename = "report-" + new Date().toISOString().replace(/[:.]/g, "-") + "-" + randomUUID().slice(0, 8) + ".json";
-  const content = Buffer.from(JSON.stringify(report, null, 2) + "\n", "utf8").toString("base64");
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
-
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
+    const verificationResponse = await fetch(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        secret: turnstileSecret,
+        response: turnstileToken,
+        idempotency_key: randomUUID(),
+        ...(typeof req.headers["x-real-ip"] === "string" ? { remoteip: req.headers["x-real-ip"] } : {})
+      }),
+      signal: controller.signal
+    });
+    if (!verificationResponse.ok) {
+      return respond(res, 502, { success: false, error: "report_protection_unavailable" });
+    }
+    const verification = await verificationResponse.json();
+    if (
+      verification?.success !== true ||
+      verification?.hostname !== ALLOWED_HOSTNAME ||
+      verification?.action !== "synctube_watchdog"
+    ) {
+      return respond(res, 403, { success: false, error: "report_protection_failed" });
+    }
+
+    const filename = "report-" + new Date().toISOString().replace(/[:.]/g, "-") + "-" + randomUUID().slice(0, 8) + ".json";
+    const content = Buffer.from(JSON.stringify(report, null, 2) + "\n", "utf8").toString("base64");
     const githubResponse = await fetch(
       "https://api.github.com/repos/" + WATCHDOG_REPOSITORY + "/contents/reports/" + filename,
       {
