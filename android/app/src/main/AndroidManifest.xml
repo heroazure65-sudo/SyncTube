@@ -46,7 +46,7 @@
                 android:resource="@color/navigationColorDark" />
             <meta-data
                 android:name="android.support.customtabs.trusted.DISPLAY_MODE"
-                android:value="default" />
+                android:value="immersive" />
             <meta-data
                 android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE"
                 android:resource="@drawable/synctube_logo" />
