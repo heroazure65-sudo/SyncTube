@@ -20,8 +20,9 @@
   <div id="bootLoader" class="boot-loader" role="status" aria-live="polite">
     <span class="boot-loader-mark" aria-hidden="true"><span></span></span>
     <strong>SyncTube</strong>
-    <small>Checking your session…</small>
+    <small id="bootLoaderMessage">Checking your session…</small>
     <span class="boot-loader-progress" aria-hidden="true"><span></span></span>
+    <button id="bootLoaderRetry" class="btn btn-outline hidden" type="button">Retry</button>
   </div>
 
   <section id="authGate" class="gate-screen hidden">
