@@ -295,15 +295,37 @@ function setupAppScreens() {
   home.append(homeLyrics);
   const lyricsLine = homeLyrics.querySelector(".home-lyrics-line");
   let lyricsTrackIndex = -1;
-  const dhoopLyrics = [[11.3,"Dhoop aayi khidki pe dabi paon si"],[17,"Lakdi ke farsh pe dhoor ke sitaare"],[22.6,"Chup chap betha hoon main yahaan pe"],[28.2,"Zindagi ruki hai is ek mod pe"],[33.9,"Sab kuch shaant hai"],[39.5,"Bas ye subah hai"],[45.2,"Kuch na maangoon main"],[50.8,"Bas ye pal mera hai"],[56.5,"Hawa mein tairte chhote se tinke"],[62.1,"Meri hi tarah thode be-parwaah hain"],[67.8,"Koi jaldi nahi koi fikar nahi"],[73.4,"Ye thahra sa pal mera rasta hai"],[79.1,"Sab kuch shaant hai"],[84.8,"Bas ye subah hai"],[90.4,"Kuch na maangoon main"],[96.1,"Bas ye pal mera hai"],[112.9,"Bas ye subah hai..."],[118.8,"Mera hi pal hai..."],[124.7,"(Shaant hai sab kuch)"],[130,"Khidki ki dhoop ki tarah..."]];
+  // Per-line windows from the audio review. Explicit end times clear the overlay during pauses.
+  const dhoopLyrics = [
+    { start: 11.00, end: 16.50, text: "Dhoop aayi khidki pe dabi paon si" },
+    { start: 16.80, end: 22.00, text: "Lagdi ke farsh pe dhoor ke sitaare" },
+    { start: 22.40, end: 27.00, text: "Chup chap baitha hoon main yahaan pe" },
+    { start: 27.50, end: 33.50, text: "Zindagi ruki hai is ek mod pe" },
+    { start: 35.50, end: 38.50, text: "Sab kuch shaant hai" },
+    { start: 38.80, end: 43.80, text: "Bas ye subah hai" },
+    { start: 46.20, end: 49.00, text: "Kuch na maangoon main" },
+    { start: 49.30, end: 54.50, text: "Bas ye pal mera hai" },
+    { start: 56.00, end: 61.00, text: "Hawa mein tairte chhote se tinke" },
+    { start: 61.30, end: 66.20, text: "Meri hi tarah thode be-parwaah hain" },
+    { start: 67.00, end: 71.80, text: "Koi jaldi nahi koi fikar nahi" },
+    { start: 72.20, end: 77.80, text: "Ye thahra sa pal mera rasta hai" },
+    { start: 80.00, end: 83.00, text: "Sab kuch shaant hai" },
+    { start: 83.20, end: 88.50, text: "Bas ye subah hai" },
+    { start: 90.60, end: 93.60, text: "Kuch na maangoon main" },
+    { start: 93.80, end: 98.50, text: "Bas ye pal mera hai" },
+    { start: 124.00, end: 126.90, text: "Sab kuch shaant hai" },
+    { start: 127.00, end: 129.00, text: "Mera hi pal hai" },
+    { start: 129.20, end: 131.00, text: "Shaant hai sab kuch" },
+    { start: 131.30, end: 133.80, text: "Khidki ki dhoop ki tarah" }
+  ];
   const updateHomeLyrics = (trackIndex, currentTime = 0) => {
     if (trackIndex !== 1) {
       homeLyrics.classList.add("hidden");
       lyricsTrackIndex = trackIndex;
       return;
     }
-    const active = [...dhoopLyrics].reverse().find(([start]) => currentTime >= start);
-    const nextText = active ? active[1] : "";
+    const active = dhoopLyrics.find(({ start, end }) => currentTime >= start && currentTime < end);
+    const nextText = active?.text || "";
     if (lyricsTrackIndex !== trackIndex) lyricsLine.textContent = "";
     lyricsTrackIndex = trackIndex;
     if (lyricsLine.textContent !== nextText) {
