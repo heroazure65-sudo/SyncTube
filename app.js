@@ -660,6 +660,7 @@ function setupAppScreens() {
     });
   };
   $("#roomDirectorySearch")?.addEventListener("input", filterRooms);
+  $("#roomsGoogleSearchInput")?.addEventListener("input", (event) => { const field = $("#roomDirectorySearch"); if (field) { field.value = event.target.value; filterRooms(); } });
   [$("#publicRoomList"), $("#privateRoomList")].filter(Boolean).forEach((list) => {
     new MutationObserver(filterRooms).observe(list, { childList: true, subtree: true });
   });
@@ -1367,38 +1368,71 @@ function listenRoomDirectoryAndMembers() {
   listenMemberDirectory();
   void ensureMemberDirectoryEntry();
 }
+const roomCardUnsubs = new Map();
+function stopRoomCardListeners(roomId) {
+  const listeners = roomCardUnsubs.get(roomId);
+  if (listeners) listeners.forEach((unsub) => unsub());
+  roomCardUnsubs.delete(roomId);
+}
 function makeRoomDirectoryCard(room, visibility) {
   const card = document.createElement("article");
   card.className = "room-directory-card";
-  const head = document.createElement("div");
-  head.className = "room-directory-card-head";
-  const titleWrap = document.createElement("div");
+  card.dataset.roomId = room.roomId;
   const title = document.createElement("h3");
+  title.className = "room-card-title";
   title.textContent = boundedText(room.name, 40, "Watch room");
-  const owner = document.createElement("p");
-  owner.textContent = `Hosted by ${boundedText(room.ownerName, 32, "SyncTube member")}`;
-  titleWrap.append(title, owner);
+  const kind = ["live","chatting","scheduled"].includes(room.roomType) ? room.roomType : "live";
+  const startsAt = Number(room.scheduledAt) || 0;
+  const waiting = kind === "scheduled" && room.status === "scheduled" && startsAt > Date.now() + serverTimeOffset;
+  const poster = document.createElement("div");
+  poster.className = "room-card-poster";
+  const posterImage = document.createElement("img");
+  posterImage.alt = "";
+  posterImage.loading = "lazy";
+  posterImage.hidden = true;
+  const fallback = document.createElement("div");
+  fallback.className = "room-card-poster-fallback";
+  fallback.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 10.5 37 24 17 37.5v-27Z"/></svg><span>Waiting for the host to choose a video</span>';
+  poster.append(posterImage, fallback);
+  const footer = document.createElement("div");
+  footer.className = "room-card-footer";
+  const host = document.createElement("div");
+  host.className = "room-card-host";
+  const avatar = document.createElement("span");
+  avatar.className = "room-card-avatar";
+  const hostCopy = document.createElement("span");
+  hostCopy.className = "room-card-host-copy";
+  const hostName = document.createElement("strong");
+  const profile = latestMemberDirectory?.[room.ownerUid] || {};
+  hostName.textContent = boundedText(profile.displayName || room.ownerName, 32, "SyncTube member");
+  const hostLabel = document.createElement("small");
+  hostLabel.textContent = "HOST";
+  hostCopy.append(hostName, hostLabel);
+  host.append(avatar, hostCopy);
+  const avatarUrl = safeAvatarUrl(profile.photoURL || profile.avatarUrl || profile.photoUrl || "");
+  avatar.textContent = initials(profile.displayName || room.ownerName);
+  if (avatarUrl) { avatar.style.backgroundImage = `url("${avatarUrl}")`; avatar.classList.add("has-photo"); }
+  const online = document.createElement("span");
+  online.className = "room-card-online";
+  online.innerHTML = '<i aria-hidden="true"></i><span>Checking…</span>';
+  footer.append(host, online);
+  const actions = document.createElement("div");
+  actions.className = "room-card-actions";
   const tag = document.createElement("span");
   tag.className = "room-privacy-tag";
-  const kind=["live","chatting","scheduled"].includes(room.roomType)?room.roomType:"live",startsAt=Number(room.scheduledAt)||0;
-  const waiting=kind==="scheduled"&&room.status==="scheduled"&&startsAt>Date.now()+serverTimeOffset;
-  tag.textContent=`${kind.toUpperCase()} · ${visibility.toUpperCase()}`;
-  if(kind==="scheduled"&&startsAt){const schedule=document.createElement("small");schedule.className="room-directory-schedule";schedule.textContent=waiting?`Opens ${new Date(startsAt).toLocaleString()}`:"Scheduled room · available";titleWrap.append(schedule);}
-  head.append(titleWrap,tag);
+  tag.textContent = waiting ? "SCHEDULED" : visibility === "private" ? "PRIVATE" : kind.toUpperCase();
   const join = document.createElement("button");
   join.type = "button";
   join.className = "btn btn-primary btn-small";
   const alreadyInside = activeRoomCode === room.roomId;
-  join.textContent=alreadyInside?"You're here":waiting&&room.ownerUid!==currentUser?.uid?"Not open yet":"Open room";
-  join.disabled=alreadyInside||(waiting&&room.ownerUid!==currentUser?.uid);
+  join.textContent = alreadyInside ? "You're here" : waiting && room.ownerUid !== currentUser?.uid ? "Not open yet" : "Join room";
+  join.disabled = alreadyInside || (waiting && room.ownerUid !== currentUser?.uid);
   join.addEventListener("click", async () => {
-    if (!room.roomId) return;
     join.disabled = true;
     const oldLabel = join.textContent;
-    join.textContent = "Opening…";
-    try {
-      await joinRoom(room.roomId);
-    } catch (error) {
+    join.textContent = "Joining…";
+    try { await joinRoom(room.roomId); }
+    catch (error) {
       if (/closed|no longer available|not found/i.test(error.message || "")) {
         try { await remove(ref(db, `memberRooms/${currentUser.uid}/${room.roomId}`)); } catch {}
       }
@@ -1407,37 +1441,46 @@ function makeRoomDirectoryCard(room, visibility) {
       join.textContent = oldLabel;
     }
   });
-  const actions=document.createElement("div");actions.className="room-directory-actions";actions.append(join);
-  if(kind==="scheduled"&&(room.ownerUid===currentUser?.uid||hasStaffPrivileges())){const del=document.createElement("button");del.type="button";del.className="btn btn-outline btn-small";del.textContent="Delete";del.addEventListener("click",async()=>{del.disabled=true;try{await deleteScheduledRoom(room.roomId,room);}catch(error){toast(error.message||"Could not delete this room.");del.disabled=false;}});actions.append(del);}
-  card.append(head,actions);return card;
+  actions.append(tag, join);
+  card.append(title, poster, footer, actions);
+  const playbackUnsub = onValue(ref(db, `rooms/${room.roomId}/playback`), (snapshot) => {
+    const playback = snapshot.val() || {};
+    const videoId = safeVideoId(playback.videoId);
+    if (playback.provider === "youtube" && videoId) {
+      posterImage.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      posterImage.hidden = false;
+      fallback.hidden = true;
+    } else {
+      posterImage.hidden = true;
+      fallback.hidden = false;
+      fallback.querySelector("span").textContent = playback.provider === "instagram" ? "Instagram video shared" : "Waiting for the host to choose a video";
+    }
+  }, () => { fallback.hidden = false; });
+  const presenceUnsub = onValue(ref(db, `rooms/${room.roomId}/presence`), (snapshot) => {
+    const sessions = snapshot.val() || {};
+    const count = Object.values(sessions).reduce((total, userSessions) => total + Object.values(userSessions || {}).filter((session) => session?.online === true).length, 0);
+    online.querySelector("span").textContent = `${count} online`;
+  }, () => { online.querySelector("span").textContent = "Online count unavailable"; });
+  roomCardUnsubs.set(room.roomId, [playbackUnsub, presenceUnsub]);
+  return card;
 }
 function renderRoomDirectory() {
-  const publicList = $("#publicRoomList");
-  const privateList = $("#privateRoomList");
-  if (publicList) {
-    publicList.replaceChildren();
-    const rooms = Object.values(latestPublicRooms || {})
-      .filter((room) => room && room.visibility === "public" && room.roomId)
-      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  for (const roomId of [...roomCardUnsubs.keys()]) stopRoomCardListeners(roomId);
+  const publicList = $("#publicRoomList"), privateList = $("#privateRoomList");
+  const publicRooms = Object.values(latestPublicRooms || {}).filter((room) => room && room.visibility === "public" && room.roomId).sort((a,b) => Number(b.createdAt||0)-Number(a.createdAt||0));
+  const privateRooms = Object.values(latestPrivateRooms || {}).filter((room) => room && (room.visibility === "private" || room.visibility === "public") && room.roomId).sort((a,b) => Number(b.createdAt||0)-Number(a.createdAt||0));
+  const fill = (list, rooms, visibility, emptyText) => {
+    if (!list) return;
+    list.replaceChildren();
     if (!rooms.length) {
       const empty = document.createElement("div");
       empty.className = "directory-empty";
-      empty.textContent = "No public rooms are live right now. Create one and start a watch party.";
-      publicList.append(empty);
-    } else rooms.forEach((room) => publicList.append(makeRoomDirectoryCard(room, "public")));
-  }
-  if (privateList) {
-    privateList.replaceChildren();
-    const rooms = Object.values(latestPrivateRooms || {})
-      .filter((room) => room && (room.visibility === "private" || room.visibility === "public") && room.roomId)
-      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-    if (!rooms.length) {
-      const empty = document.createElement("div");
-      empty.className = "directory-empty";
-      empty.textContent = "Your rooms and private invitations will appear here.";
-      privateList.append(empty);
-    } else rooms.forEach((room) => privateList.append(makeRoomDirectoryCard(room, room.visibility === "private" ? "private" : "public")));
-  }
+      empty.textContent = emptyText;
+      list.append(empty);
+    } else rooms.forEach((room) => list.append(makeRoomDirectoryCard(room, visibility)));
+  };
+  fill(publicList, publicRooms, "public", "No public rooms are live right now. Start a watch party and invite your friends.");
+  fill(privateList, privateRooms, "private", "Your private rooms and invitations will appear here.");
 }
 function renderPrivateRoomAccess(access) {
   latestPrivateRoomAccess = access || {};
