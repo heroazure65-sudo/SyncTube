@@ -134,3 +134,22 @@ test("applies a best-effort per-IP burst limit", async () => {
     else process.env.WATCHDOG_GITHUB_TOKEN = previousToken;
   }
 });
+
+test("rejects reports outside the allowed timestamp window", async () => {
+  const previousToken = process.env.WATCHDOG_GITHUB_TOKEN;
+  const previousFetch = global.fetch;
+  process.env.WATCHDOG_GITHUB_TOKEN = "test-only-token";
+  global.fetch = async () => { throw new Error("GitHub should not be called"); };
+
+  try {
+    const stale = makePayload();
+    stale.generatedAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const response = makeResponse();
+    await handler(makeRequest("198.51.100.206", stale), response);
+    assert.equal(response.statusCode, 400);
+  } finally {
+    global.fetch = previousFetch;
+    if (previousToken === undefined) delete process.env.WATCHDOG_GITHUB_TOKEN;
+    else process.env.WATCHDOG_GITHUB_TOKEN = previousToken;
+  }
+});
