@@ -1,0 +1,32 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "com.heroazure.synctube"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.heroazure.synctube.personalpreview"
+        minSdk 24
+        targetSdk 35
+        versionCode 5
+        versionName "0.3.1-preview"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug { }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+dependencies {
+    // Chrome Trusted Web Activity launcher; uses the user's installed browser.
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
+}

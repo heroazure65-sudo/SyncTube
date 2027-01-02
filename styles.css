@@ -565,6 +565,19 @@ body.player-fullscreen-active .settings-backdrop{z-index:220}
 .profile-setting-row small{display:block;max-width:480px;margin-top:4px;color:var(--muted);font-size:11px;line-height:1.5}
 .social-coming-soon{color:var(--muted);font-size:10px;white-space:nowrap}
 .social-signout{justify-self:start;min-width:120px}
+.social-close-app{
+  justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:36px;
+  margin-top:2px;padding:0 2px;color:var(--subtle);font-size:11px;font-weight:550;
+}
+.social-close-app:hover{color:var(--text)}
+.social-close-app svg{width:15px;height:15px;flex:0 0 auto}
+.close-app-sheet{width:min(460px,100%)}
+.close-app-sheet .settings-sheet-head{margin-bottom:8px}
+.close-app-copy{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+.close-app-fallback{margin:12px 0 0;padding:10px 11px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:11px;line-height:1.55}
+.close-app-fallback[hidden]{display:none!important}
+.close-app-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+.close-app-actions button{min-height:42px}
 #membersView{max-width:850px}
 #membersPageContent .room-metrics{margin-bottom:18px}
 .members-card{background:var(--surface)}
@@ -933,7 +946,7 @@ html, body{touch-action:pan-y!important}
 #homeView > #sakuraArtworkBackdrop canvas.sakura-scene-canvas{pointer-events:auto!important}
 
 
-/* SyncTube app brand: compact axolotl icon with a blue/red wordmark. */
+/* SyncTube app brand: exact approved 3D S artwork. */
 .brand-mark img{display:block;width:100%;height:100%;object-fit:contain}
 .app-shell .brand-word,
 .social-mobile-header .brand-word,
@@ -950,4 +963,72 @@ html, body{touch-action:pan-y!important}
 @media(max-width:760px){
   .social-mobile-header .brand-mark{width:34px;height:34px}
   .social-mobile-header .brand-word{font-size:20px}
+}
+
+
+/* Center the SyncTube identity in the upper app header. */
+@media (min-width:761px){
+  .sidebar > .brand{display:none}
+  .topbar{position:sticky}
+  .topbar .mobile-brand{
+    position:absolute;
+    left:50%;
+    top:50%;
+    z-index:3;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    white-space:nowrap;
+  }
+  .topbar .mobile-brand .brand-mark{width:32px;height:32px}
+  .topbar .mobile-brand .brand-word{font-size:20px}
+}
+@media (max-width:760px){
+  .social-mobile-header{position:sticky}
+  .social-mobile-header > .brand{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    white-space:nowrap;
+  }
+}
+
+
+/* Icon-only SyncTube identity: circular axolotl mark centered in the upper header. */
+.topbar .mobile-brand,
+.social-mobile-header > .brand{
+  position:absolute!important;
+  left:50%!important;
+  top:50%!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:46px!important;
+  height:46px!important;
+  margin:0!important;
+  transform:translate(-50%,-50%)!important;
+  pointer-events:none!important;
+}
+.topbar .mobile-brand .brand-word,
+.social-mobile-header > .brand .brand-word{display:none!important}
+.topbar .mobile-brand .brand-mark,
+.social-mobile-header > .brand .brand-mark{
+  display:grid!important;
+  place-items:center!important;
+  width:46px!important;
+  height:46px!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+}
+.topbar .mobile-brand .brand-mark img,
+.social-mobile-header > .brand .brand-mark img{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  object-fit:contain!important;
 }

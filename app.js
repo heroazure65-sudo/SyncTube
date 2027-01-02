@@ -1,4 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
+import "./ambient-music.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
@@ -12,6 +13,9 @@ import {
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
+function setAmbientMusicRoomState(active) {
+  window.dispatchEvent(new CustomEvent("synctube:room-state", { detail: { active: active === true } }));
+}
 // Bind defensively: one missing optional control must never abort the entire app module.
 function bind(selector, eventName, handler, options) {
   const element = $(selector);
@@ -49,6 +53,7 @@ function saveLocalPlayerPrefs() {
 let publicRoomsUnsub = null, privateRoomsUnsub = null, memberDirectoryUnsub = null;
 let ownerPendingApprovalIds = new Set(), ownerApprovalInitialised = false;
 let latestPublicRooms = {}, latestPrivateRooms = {}, latestMemberDirectory = {}, latestOwnerPresence = {}, latestPrivateRoomAccess = {};
+let ownedRoomIndexMigratedFor = "";
 let activePresenceRef = null, activePresenceRoomCode = null, activePresenceSessionKey = null, activeOwnerPresenceRef = null, activeOwnerPresenceRoomCode = null;
 let ownerOfflineTimer = null, ownerOfflineCountdownInterval = null, ownerOfflineRoomCode = null, ownerOfflineStartAt = 0;
 let roomActionBusy = false, leaveRoomInFlight = null, lastChatSentAt = 0, lastDmSentAt = 0;
@@ -89,6 +94,12 @@ function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
   // visibility boundary so stale app markup can never sit below login.
   document.body.dataset.gate = which;
+  $("#bootLoader")?.classList.toggle("hidden", which !== "loading" && which !== "error");
+  const loaderMessage = $("#bootLoaderMessage");
+  if (loaderMessage) loaderMessage.textContent = which === "error"
+    ? "SyncTube couldn't finish checking your session. Check your connection and retry."
+    : "Checking your session…";
+  $("#bootLoaderRetry")?.classList.toggle("hidden", which !== "error");
   $("#authGate").classList.toggle("hidden", which !== "auth");
   $("#pendingGate").classList.toggle("hidden", which !== "pending");
   $("#appShell").classList.toggle("hidden", which !== "app");
@@ -105,6 +116,15 @@ function showGate(which) {
     });
   }
 }
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+bind("#bootLoaderRetry", "click", () => window.location.reload());
+
 function setBusy(button, busy, label = "Working…") {
   if (!button) return;
   if (busy) { button.dataset.originalHtml = button.innerHTML; button.textContent = label; button.disabled = true; }
@@ -118,6 +138,7 @@ function formatTime(timestamp) {
 }
 function userName() { return String(memberProfile?.displayName || currentUser?.displayName || currentUser?.email?.split("@")[0] || "Member").trim().slice(0, 32) || "Member"; }
 function activeMember() { return Boolean(currentUser && memberProfile?.active === true); }
+function hasStaffPrivileges() { return activeMember() && ["owner","staff","admin"].includes(memberProfile?.role); }
 function roomIsHost() { return Boolean(activeRoomCode && roomMeta?.ownerUid === currentUser?.uid); }
 function safeVideoId(value) { return /^[A-Za-z0-9_-]{11}$/.test(value || "") ? value : ""; }
 function safePlaylistId(value) { return /^[A-Za-z0-9_-]{10,80}$/.test(value || "") ? value : ""; }
@@ -248,7 +269,7 @@ function setupAppScreens() {
   if (!workspace || !discover || !watch || $("#homeView")) return;
   const socialHeader = document.createElement("header");
   socialHeader.className = "social-mobile-header";
-  socialHeader.innerHTML = '<a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><img src="./assets/synctube-axolotl-mark.svg" alt="" width="104" height="104"></span><span class="brand-word"><span class="brand-sync">Sync</span><span class="brand-tube">Tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open app settings" title="App settings">⚙</button>';
+  socialHeader.innerHTML = '<button class="social-header-notifications" type="button" aria-label="Notifications" title="Notifications"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none" /><path d="M10 5a2 2 0 0 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" /><path d="M21 6.727a11.05 11.05 0 0 0 -2.794 -3.727" /><path d="M3 6.727a11.05 11.05 0 0 1 2.792 -3.727" /></svg></button><a class="brand" href="#top" aria-label="SyncTube home"><span class="brand-mark"><img src="./assets/synctube-orbit-mark.webp" alt="" width="104" height="104"></span><span class="brand-word"><span class="brand-sync">Sync</span><span class="brand-tube">Tube</span></span></a><span class="social-header-room" id="socialHeaderRoomStatus" hidden><i aria-hidden="true"></i><span id="socialHeaderRoomName"></span></span><span class="social-header-actions"><button class="social-header-settings" id="globalSettingsBtn" type="button" aria-label="Open app settings" title="App settings">⚙</button></span>';
   workspace.before(socialHeader);
   const desktopTopbarRight = document.querySelector(".topbar-right");
   if (desktopTopbarRight && !$("#desktopSettingsBtn")) {
@@ -260,6 +281,14 @@ function setupAppScreens() {
     desktopSettingsButton.setAttribute("aria-label", "Open app settings");
     desktopSettingsButton.title = "App settings";
     desktopTopbarRight.insertBefore(desktopSettingsButton, $("#topAvatar"));
+    const notificationButton = document.createElement("button");
+    notificationButton.type = "button";
+    notificationButton.className = "icon-btn notification-bell-btn";
+    notificationButton.setAttribute("aria-label", "Notifications");
+    notificationButton.title = "Notifications";
+    notificationButton.innerHTML = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\" /><path d=\"M10 5a2 2 0 0 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6\" /><path d=\"M9 17v1a3 3 0 0 0 6 0v-1\" /><path d=\"M21 6.727a11.05 11.05 0 0 0 -2.794 -3.727\" /><path d=\"M3 6.727a11.05 11.05 0 0 1 2.792 -3.727\" /></svg>";
+    const desktopTopbar = document.querySelector(".topbar");
+    if (desktopTopbar) desktopTopbar.insertBefore(notificationButton, desktopTopbar.firstChild);
   }
   const welcome = discover.querySelector(".welcome-row");
   const importCard = discover.querySelector(".playlist-intro");
@@ -271,21 +300,72 @@ function setupAppScreens() {
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
   const home = makeAppView("home", "Home", "");
   home.querySelector(".view-heading")?.remove();
-  // Keep the artwork inside Home's own stacking context; the app shell paints above body-level backgrounds.
-  const sakuraBackdrop = $("#sakuraArtworkBackdrop");
-  if (sakuraBackdrop) {
-    sakuraBackdrop.classList.add("sakura-home-background");
-    home.prepend(sakuraBackdrop);
-  }
-  // Gemini's single canvas scene is loaded into this Home-only backdrop.
-  // No body-level iframe is used, so other screens cannot be covered.
+  const homeLyrics = document.createElement("div");
+  homeLyrics.className = "home-lyrics hidden";
+  homeLyrics.id = "homeAmbientLyrics";
+  homeLyrics.setAttribute("role", "status");
+  homeLyrics.setAttribute("aria-live", "off");
+  homeLyrics.innerHTML = '<span class="home-lyrics-track">DHOOP KA EK PAL</span><span class="home-lyrics-line"></span>';
+  home.append(homeLyrics);
+  const lyricsLine = homeLyrics.querySelector(".home-lyrics-line");
+  let lyricsTrackIndex = -1;
+  // Per-line windows from the audio review. Explicit end times clear the overlay during pauses.
+  const dhoopLyrics = [
+    { start: 11.00, end: 16.50, text: "Dhoop aayi khidki pe dabi paon si" },
+    { start: 16.80, end: 22.00, text: "Lagdi ke farsh pe dhoor ke sitaare" },
+    { start: 22.40, end: 27.00, text: "Chup chap baitha hoon main yahaan pe" },
+    { start: 27.50, end: 33.50, text: "Zindagi ruki hai is ek mod pe" },
+    { start: 35.50, end: 38.50, text: "Sab kuch shaant hai" },
+    { start: 38.80, end: 43.80, text: "Bas ye subah hai" },
+    { start: 46.20, end: 49.00, text: "Kuch na maangoon main" },
+    { start: 49.30, end: 54.50, text: "Bas ye pal mera hai" },
+    { start: 56.00, end: 61.00, text: "Hawa mein tairte chhote se tinke" },
+    { start: 61.30, end: 66.20, text: "Meri hi tarah thode be-parwaah hain" },
+    { start: 67.00, end: 71.80, text: "Koi jaldi nahi koi fikar nahi" },
+    { start: 72.20, end: 77.80, text: "Ye thahra sa pal mera rasta hai" },
+    { start: 80.00, end: 83.00, text: "Sab kuch shaant hai" },
+    { start: 83.20, end: 88.50, text: "Bas ye subah hai" },
+    { start: 90.60, end: 93.60, text: "Kuch na maangoon main" },
+    { start: 93.80, end: 98.50, text: "Bas ye pal mera hai" },
+    { start: 124.00, end: 126.90, text: "Sab kuch shaant hai" },
+    { start: 127.00, end: 129.00, text: "Mera hi pal hai" },
+    { start: 129.20, end: 131.00, text: "Shaant hai sab kuch" },
+    { start: 131.30, end: 133.80, text: "Khidki ki dhoop ki tarah" }
+  ];
+  const updateHomeLyrics = (trackIndex, currentTime = 0) => {
+    if (trackIndex !== 1) {
+      homeLyrics.classList.add("hidden");
+      lyricsTrackIndex = trackIndex;
+      return;
+    }
+    const active = dhoopLyrics.find(({ start, end }) => currentTime >= start && currentTime < end);
+    const nextText = active?.text || "";
+    if (lyricsTrackIndex !== trackIndex) lyricsLine.textContent = "";
+    lyricsTrackIndex = trackIndex;
+    if (lyricsLine.textContent !== nextText) {
+      homeLyrics.classList.remove("is-visible");
+      window.setTimeout(() => {
+        lyricsLine.textContent = nextText;
+        homeLyrics.classList.toggle("hidden", !nextText);
+        requestAnimationFrame(() => homeLyrics.classList.toggle("is-visible", Boolean(nextText)));
+      }, 160);
+    }
+  };
+  window.addEventListener("synctube:ambient-track", (event) => updateHomeLyrics(event.detail?.trackIndex ?? -1, 0));
+  window.addEventListener("synctube:ambient-time", (event) => updateHomeLyrics(event.detail?.trackIndex ?? -1, event.detail?.currentTime ?? 0));
+  // Home uses a plain black background; no WebGL scene is mounted.
   const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
+  const roomsSearch = document.createElement("label");
+  roomsSearch.className = "rooms-google-search";
+  roomsSearch.setAttribute("role", "search");
+  roomsSearch.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 4.2 4.2"></path></svg><input id="roomsGoogleSearchInput" type="search" placeholder="Search SyncTube" aria-label="Search SyncTube" autocomplete="off" enterkeyhint="search">';
+
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
   rooms.className = "watch-rooms-gate";
   const roomsHeading = document.createElement("div");
   roomsHeading.className = "watch-rooms-heading";
-  roomsHeading.innerHTML = '<span class="eyebrow">ROOM DISCOVERY</span><h2>Find your next watch party</h2><p>Join a public room or open a private invitation. Your shared screen appears as soon as you join.</p>';
+  roomsHeading.innerHTML = '<span class="eyebrow">WATCH TOGETHER</span><h2>Find a room</h2><p>Join a public watch party or open a private invitation.</p>';
   rooms.append(roomsHeading);
   const watchSession = document.createElement("section");
   watchSession.id = "watchSession";
@@ -295,6 +375,7 @@ function setupAppScreens() {
   const members = makeAppView("members", "People", "See who is in your room and who is here right now.");
   const profile = makeAppView("profile", "Profile", "Your account and room preferences.");
   const admin = makeAppView("admin", "Owner console", "Manage SyncTube membership and room operations. These controls are available only to the owner.");
+  admin.querySelector(".view-heading")?.remove();
   const roomTabs = document.createElement("nav");
   roomTabs.className = "room-context-nav";
   roomTabs.setAttribute("aria-label", "Current room");
@@ -312,8 +393,49 @@ function setupAppScreens() {
     view.querySelector(".view-heading")?.after(tabs);
   });
   const adminIntro = document.createElement("section");
-  adminIntro.className = "feature-card admin-console-intro";
-  adminIntro.innerHTML = '<span class="eyebrow">OWNER WORKSPACE</span><h2>Administration</h2><p>Member approvals and account management live here, separately from the everyday watch-party experience. Changes are protected by Firebase rules as well as this owner-only interface.</p>';
+  adminIntro.className = "admin-console-hero";
+  adminIntro.innerHTML = '<div><span class="eyebrow">OWNER WORKSPACE</span><h2>Manage your community</h2><p>Review access requests and manage approved accounts. These tools are available only to the SyncTube owner.</p></div><span class="owner-console-access">OWNER ACCESS</span>';
+  if (ownerPanel) {
+    ownerPanel.classList.add("owner-console-board");
+    const ownerHeader = ownerPanel.querySelector(".owner-card-head");
+    const requestList = ownerPanel.querySelector("#approvalRequestList");
+    const memberList = ownerPanel.querySelector("#memberList");
+    const ownerMessage = ownerPanel.querySelector("#ownerMessage");
+    const makeOwnerHeading = (index, kicker, title, description) => {
+      const heading = document.createElement("div");
+      heading.className = "owner-section-heading";
+      heading.innerHTML = `<div><span class="eyebrow">${kicker}</span><h3>${title}</h3><p>${description}</p></div><span class="owner-section-index">${index}</span>`;
+      return heading;
+    };
+    const requestSection = document.createElement("section");
+    requestSection.className = "owner-console-section";
+    requestSection.append(makeOwnerHeading("01", "MEMBERSHIP", "Access requests", "Approve people you want to invite into SyncTube."));
+    if (ownerMessage) requestSection.append(ownerMessage);
+    if (requestList) requestSection.append(requestList);
+    const memberSection = document.createElement("section");
+    memberSection.className = "owner-console-section";
+    memberSection.append(makeOwnerHeading("02", "DIRECTORY", "Approved members", "Accounts currently allowed to enter the community."));
+    const memberSearch = document.createElement("label");
+    memberSearch.className = "owner-member-search";
+    memberSearch.innerHTML = '<span aria-hidden="true">⌕</span><input id="ownerMemberSearch" type="search" placeholder="Search approved members" aria-label="Search approved members" autocomplete="off">';
+    memberSection.append(memberSearch);
+    if (memberList) memberSection.append(memberList);
+    const addMemberForm = document.createElement("form");
+    addMemberForm.id = "addMemberForm";
+    addMemberForm.className = "owner-add-member-form";
+    addMemberForm.innerHTML = '<label for="memberUidInput"><strong>Approve by account UID</strong><small>Use this only when a member has shared their Firebase account UID with you.</small></label><div><input id="memberUidInput" name="uid" type="text" inputmode="text" autocomplete="off" maxlength="128" placeholder="Paste member UID"><button class="btn btn-primary btn-small" type="submit">Approve</button></div>';
+    memberSection.append(addMemberForm);
+    memberSection.querySelector("#ownerMemberSearch")?.addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLocaleLowerCase();
+      memberSection.querySelectorAll("#memberList > .member-item").forEach((row) => {
+        row.hidden = Boolean(query) && !row.textContent.toLocaleLowerCase().includes(query);
+      });
+    });
+    const ownerGrid = document.createElement("div");
+    ownerGrid.className = "owner-console-grid";
+    ownerGrid.append(requestSection, memberSection);
+    ownerPanel.replaceChildren(...[ownerHeader, ownerGrid].filter(Boolean));
+  }
   admin.append(adminIntro);
   const primaryNav = document.querySelector(".app-primary-nav");
   if (primaryNav) {
@@ -333,35 +455,20 @@ function setupAppScreens() {
       primaryNav.append(button);
     }
   }
-  const panchtupiWelcomeMessages = [
-    "Welcome to Panchtupi",
-    "Enjoy your time in Panchtupi",
-    "Greetings from Panchtupi",
-    "A warm hello from Panchtupi",
-    "Make lovely memories in Panchtupi",
-    "Good times in Panchtupi",
-    "Take a moment to enjoy Panchtupi",
-    "Discover the charm of Panchtupi"
-  ];
-  const welcomeMessage = document.createElement("p");
-  welcomeMessage.className = "home-welcome-line";
-  welcomeMessage.textContent = panchtupiWelcomeMessages[Math.floor(Math.random() * panchtupiWelcomeMessages.length)];
-  welcomeMessage.setAttribute("aria-label", welcomeMessage.textContent);
-  home.append(welcomeMessage);
-
+  // Home intentionally starts as an empty, pure-black canvas.
   const publicRoomsCard = document.createElement("section");
-  publicRoomsCard.className = "feature-card room-directory-section";
+  publicRoomsCard.className = "room-directory-section";
   publicRoomsCard.id = "publicRoomsPanel";
   publicRoomsCard.setAttribute("role","tabpanel");
-  publicRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">DISCOVER</span><h2>Public rooms</h2><p>Join a live public watch party hosted by an approved member.</p></div></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
+  publicRoomsCard.innerHTML = '<div class="section-head"><h2>Public rooms</h2></div><div id="publicRoomList" class="room-directory-list"><p class="directory-empty">Loading public rooms…</p></div>';
   const privateRoomsCard = document.createElement("section");
-  privateRoomsCard.className = "feature-card room-directory-section";
+  privateRoomsCard.className = "room-directory-section";
   privateRoomsCard.id = "myRoomsPanel";
   privateRoomsCard.setAttribute("role","tabpanel");
-  privateRoomsCard.innerHTML = '<div class="section-head"><div><span class="eyebrow">YOUR SPACE</span><h2>My rooms and invitations</h2><p>Rooms you have joined and private invitations sent to your account.</p></div><button type="button" class="text-button" id="legacyRoomJoinBtn">Join with an old room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
+  privateRoomsCard.innerHTML = '<div class="section-head"><h2>My rooms and invitations</h2><button type="button" class="text-button" id="legacyRoomJoinBtn">Open with a room code</button></div><div id="privateRoomList" class="room-directory-list"><p class="directory-empty">Loading your rooms…</p></div>';
   const roomsToolbar = document.createElement("section");
   roomsToolbar.className = "rooms-toolbar";
-  roomsToolbar.innerHTML = '<label class="rooms-search" for="roomDirectorySearch"><span aria-hidden="true">⌕</span><input id="roomDirectorySearch" type="search" placeholder="Search rooms or hosts" autocomplete="off"></label><button class="btn btn-primary rooms-create-button" id="createRoomFromRoomsBtn" type="button">＋ Create room</button>';
+  roomsToolbar.innerHTML = '<label class="rooms-search" for="roomDirectorySearch"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 4.2 4.2"></path></svg><input id="roomDirectorySearch" type="search" placeholder="Search rooms" aria-label="Search rooms or hosts" autocomplete="off"></label><button class="btn btn-primary rooms-create-button" id="createRoomFromRoomsBtn" type="button">Create room</button>';
   const roomsTabs = document.createElement("div");
   roomsTabs.className = "rooms-switcher";
   roomsTabs.setAttribute("role","tablist");
@@ -386,7 +493,36 @@ function setupAppScreens() {
   if (queuePanel) watchQueuePanel.append(queuePanel);
   if (footer) watchQueuePanel.append(footer);
   watchSession.append(playerCard, watchTabs, liveChatPanel, watchQueuePanel, roomPanel);
-  watchView.append(rooms, watchSession);
+  watchView.append(roomsSearch, rooms, watchSession);
+
+  // Hide SyncTube's own bottom navigation while the mobile search keyboard is open.
+  const roomsSearchInput = roomsSearch.querySelector("#roomsGoogleSearchInput");
+  if (roomsSearchInput) {
+    const visualViewport = window.visualViewport;
+    let roomsViewportBaseline = Math.max(window.innerHeight, visualViewport?.height || 0);
+    const updateRoomsKeyboardState = () => {
+      const focused = document.activeElement === roomsSearchInput;
+      const currentHeight = visualViewport?.height || window.innerHeight;
+      if (!focused) {
+        document.body.classList.remove("rooms-keyboard-open");
+        roomsViewportBaseline = Math.max(window.innerHeight, currentHeight);
+        return;
+      }
+      const keyboardOpen = window.matchMedia("(max-width: 760px)").matches
+        && (roomsViewportBaseline - currentHeight > 110);
+      document.body.classList.toggle("rooms-keyboard-open", keyboardOpen);
+    };
+    roomsSearchInput.addEventListener("focus", () => {
+      roomsViewportBaseline = Math.max(window.innerHeight, visualViewport?.height || 0);
+      requestAnimationFrame(updateRoomsKeyboardState);
+      window.setTimeout(updateRoomsKeyboardState, 180);
+      window.setTimeout(updateRoomsKeyboardState, 420);
+    });
+    roomsSearchInput.addEventListener("blur", () => window.setTimeout(updateRoomsKeyboardState, 80));
+    visualViewport?.addEventListener("resize", updateRoomsKeyboardState);
+    window.addEventListener("resize", updateRoomsKeyboardState);
+    document.addEventListener("visibilitychange", updateRoomsKeyboardState);
+  }
   const setWatchContent = (tab) => {
     const showQueue = tab === "queue";
     liveChatPanel.hidden = showQueue;
@@ -426,9 +562,77 @@ function setupAppScreens() {
 
   const accountCard = document.createElement("section");
   accountCard.className = "feature-card profile-card social-profile-card";
-  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row appearance-setting-row"><div><strong>Appearance</strong><small>Choose light, dark, or follow your device setting.</small></div><select id="themePreferenceSelect" aria-label="Appearance theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="false">Sound: Off</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is off by default. Turn it on when you want the scene audio.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button></div>';
+  accountCard.innerHTML = '<div class="social-profile-top"><div class="social-profile-avatar-wrap"><div class="account-avatar social-account-avatar" id="profileAvatar">S</div></div><div class="social-profile-identity"><h2 id="profileDisplayName">SyncTube member</h2><p id="profileEmail">Google account</p><span class="social-member-label" id="profileRoleLabel">APPROVED MEMBER</span></div></div><div class="profile-name-editor"><div class="profile-name-editor-head"><span><strong>Display name</strong><small>This is the name other members see.</small></span><button class="btn btn-outline btn-small" id="editDisplayNameBtn" type="button">Edit name</button></div><form id="profileNameForm" class="profile-name-form hidden"><label for="profileNameInput">Your SyncTube name</label><input id="profileNameInput" name="displayName" type="text" maxlength="32" minlength="2" autocomplete="nickname" required placeholder="Enter a display name"><div class="profile-name-form-actions"><button class="btn btn-outline btn-small" id="cancelDisplayNameBtn" type="button">Cancel</button><button class="btn btn-primary btn-small" id="saveDisplayNameBtn" type="submit">Save name</button></div><p id="profileNameMessage" class="form-message" role="status" aria-live="polite"></p></form></div><div class="social-profile-actions"><button class="btn btn-outline btn-small" id="profileAccountDetailsBtn" type="button">Account details</button><button class="btn btn-outline btn-small" id="profileMyRoomsBtn" type="button">My rooms</button></div><div class="social-profile-settings"><div class="profile-setting-row social-instagram-row"><div><strong>Instagram embeds</strong><small>Supported public Reels and posts can appear in rooms. Playback remains controlled by Instagram.</small></div><span class="social-coming-soon">Embed only</span></div><section class="sakura-settings-section" id="sakuraSettingsSection" aria-labelledby="sakuraSettingsTitle"><div class="sakura-settings-head"><div><span class="eyebrow">BACKGROUND &amp; AUDIO</span><h3 id="sakuraSettingsTitle">Cherry blossom scene</h3></div><button class="btn btn-outline btn-small" id="sakuraSoundToggle" type="button" aria-pressed="false">Sound: Off</button></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Wind chimes volume</span><span id="sakuraSoundVolVal">55%</span></div><input id="sakuraSoundVolume" type="range" min="0" max="1" step="0.05" value="0.55" aria-label="Wind chimes volume"></div><div class="sakura-settings-row"><div><strong>Scene quality</strong><small>Balances sharpness and battery usage.</small></div><select id="sakuraQualitySelect" aria-label="Cherry blossom scene quality"><option value="high">High</option><option value="mobile">Mobile</option><option value="eco">Eco</option></select></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Breeze</span><span id="sakuraBreezeVal">1.0×</span></div><input id="sakuraBreezeRange" type="range" min="0.2" max="2.0" step="0.1" value="1.0" aria-label="Cherry blossom breeze"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Lantern glow</span><span id="sakuraLanternVal">1.00×</span></div><input id="sakuraLanternRange" type="range" min="0.4" max="1.6" step="0.05" value="1.0" aria-label="Cherry blossom lantern glow"></div><div class="sakura-range-row"><div class="sakura-range-label"><span>Touch sensitivity</span><span id="sakuraTouchSensitivityVal">1.0×</span></div><input id="sakuraTouchSensitivity" type="range" min="0.5" max="2" step="0.1" value="1" aria-label="Background touch sensitivity"></div><div class="sakura-settings-actions"><button class="btn btn-outline btn-small" id="sakuraMotionToggle" type="button">Pause motion</button><button class="btn btn-outline btn-small" id="sakuraResetBtn" type="button">Reset view</button></div><p class="sakura-settings-note">Sound is off by default. Turn it on when you want the scene audio.</p></section><button class="btn btn-outline btn-wide" id="profileOwnerConsoleBtn" type="button" hidden>Owner console</button><button class="btn btn-outline social-signout" id="profileSignOutBtn" type="button">Sign out</button><button class="btn btn-quiet social-close-app" id="profileCloseAppBtn" type="button" aria-label="Close SyncTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/><path d="M4 12h11"/><path d="M20 4v16"/></svg><span>Close SyncTube</span></button></div>';
+  const sakuraSettings = accountCard.querySelector("#sakuraSettingsSection");
+  if (sakuraSettings) {
+    const settingsDisclosure = document.createElement("details");
+    settingsDisclosure.className = "sakura-settings-disclosure";
+    const settingsSummary = document.createElement("summary");
+    settingsSummary.innerHTML = '<span><strong>Home scene controls</strong><small>Sound, motion and visual quality</small></span><span class="disclosure-chevron" aria-hidden="true">⌄</span>';
+    sakuraSettings.before(settingsDisclosure);
+    settingsDisclosure.append(settingsSummary, sakuraSettings);
+  }
   profile.append(accountCard);
-  bind("#themePreferenceSelect", "change", (event) => applyTheme(event.target.value));
+
+  // A small in-app exit action keeps normal navigation inside SyncTube.
+  // In a Trusted Web Activity, window.close() can close the Chrome-owned TWA tab.
+  const closeAppSheet = document.createElement("div");
+  closeAppSheet.id = "closeAppSheet";
+  closeAppSheet.className = "settings-backdrop hidden";
+  closeAppSheet.setAttribute("role", "dialog");
+  closeAppSheet.setAttribute("aria-modal", "true");
+  closeAppSheet.setAttribute("aria-labelledby", "closeAppTitle");
+  closeAppSheet.innerHTML = '<section class="settings-sheet close-app-sheet"><div class="sheet-grabber" aria-hidden="true"></div><div class="settings-sheet-head"><div><span class="eyebrow">SYNC TUBE</span><h2 id="closeAppTitle">Close SyncTube?</h2></div><button class="sheet-close" id="dismissCloseAppBtn" type="button" aria-label="Keep SyncTube open">×</button></div><p class="close-app-copy">Your room and account will stay saved. You can open SyncTube again anytime.</p><p class="close-app-fallback" id="closeAppFallback" role="status" aria-live="polite" hidden>Chrome kept SyncTube open. Use your phone’s Back gesture once to leave.</p><div class="close-app-actions"><button class="btn btn-outline" id="keepSyncTubeOpenBtn" type="button">Keep open</button><button class="btn btn-primary" id="confirmCloseAppBtn" type="button">Close app</button></div></section>';
+  document.body.append(closeAppSheet);
+
+  let closeAppReturnFocus = null;
+  const openCloseAppSheet = () => {
+    closeAppReturnFocus = document.activeElement;
+    $("#closeAppFallback").hidden = true;
+    $("#confirmCloseAppBtn").disabled = false;
+    $("#confirmCloseAppBtn").textContent = "Close app";
+    closeAppSheet.classList.remove("hidden");
+    closeAppSheet.setAttribute("aria-hidden", "false");
+    document.body.classList.add("sheet-open");
+    $("#keepSyncTubeOpenBtn").focus();
+  };
+  const dismissCloseAppSheet = () => {
+    closeAppSheet.classList.add("hidden");
+    closeAppSheet.setAttribute("aria-hidden", "true");
+    if ($("#playerSettingsSheet")?.classList.contains("hidden")
+        && $("#accountSheet")?.classList.contains("hidden")
+        && $("#videoRatingSheet")?.classList.contains("hidden")) {
+      document.body.classList.remove("sheet-open");
+    }
+    closeAppReturnFocus?.focus?.();
+    closeAppReturnFocus = null;
+  };
+  $("#profileCloseAppBtn")?.addEventListener("click", openCloseAppSheet);
+  $("#dismissCloseAppBtn")?.addEventListener("click", dismissCloseAppSheet);
+  $("#keepSyncTubeOpenBtn")?.addEventListener("click", dismissCloseAppSheet);
+  closeAppSheet.addEventListener("click", (event) => {
+    if (event.target === closeAppSheet) dismissCloseAppSheet();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !closeAppSheet.classList.contains("hidden")) {
+      dismissCloseAppSheet();
+    }
+  });
+  $("#confirmCloseAppBtn")?.addEventListener("click", () => {
+    const button = $("#confirmCloseAppBtn");
+    const fallback = $("#closeAppFallback");
+    button.disabled = true;
+    button.textContent = "Closing…";
+    // Call synchronously from the user's tap so Chrome retains user activation.
+    try { window.close(); } catch { /* The fallback below remains available. */ }
+    window.setTimeout(() => {
+      if (!document.hidden && document.visibilityState === "visible") {
+        fallback.hidden = false;
+        button.disabled = false;
+        button.textContent = "Try again";
+      }
+    }, 700);
+  });
 
   if (ownerPanel) admin.append(ownerPanel);
 
@@ -456,6 +660,7 @@ function setupAppScreens() {
     });
   };
   $("#roomDirectorySearch")?.addEventListener("input", filterRooms);
+  $("#roomsGoogleSearchInput")?.addEventListener("input", (event) => { const field = $("#roomDirectorySearch"); if (field) { field.value = event.target.value; filterRooms(); } });
   [$("#publicRoomList"), $("#privateRoomList")].filter(Boolean).forEach((list) => {
     new MutationObserver(filterRooms).observe(list, { childList: true, subtree: true });
   });
@@ -487,7 +692,11 @@ function setupAppScreens() {
     const button = $("#saveDisplayNameBtn");
     setBusy(button, true, "Saving…");
     try {
-      await set(ref(db, `memberDirectory/${currentUser.uid}`), { displayName, updatedAt: Date.now() + serverTimeOffset });
+      const profileRef=ref(db,`memberDirectory/${currentUser.uid}`),profileSnap=await get(profileRef),previous=profileSnap.val()||{};
+      const changed=previous.displayName!==displayName,last=Number(previous.nameChangedAt)||0,remaining=1800000-(Date.now()+serverTimeOffset-last);
+      if(changed&&last&&remaining>0&&!hasStaffPrivileges())throw new Error(`You can change your name again in about ${Math.ceil(remaining/60000)} minutes.`);
+      await set(profileRef,{displayName,updatedAt:serverTimestamp(),nameChangedAt:changed||!last?serverTimestamp():last});
+      memberProfile={...(memberProfile||{}),displayName,nameChangedAt:changed?Date.now()+serverTimeOffset:last};
       memberProfile = { ...(memberProfile || {}), displayName };
       try { await updateProfile(currentUser, { displayName }); }
       catch (profileError) { console.warn("Firebase Auth display name could not be refreshed; SyncTube profile is saved.", profileError); }
@@ -574,8 +783,10 @@ function navigateAppView(view) {
   });
   const bottomNavView = ["home", "watch", "chat", "profile"].includes(next) ? next :
     (["members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
+  document.body.classList.toggle("home-screen-active", next === "home");
+  document.body.classList.toggle("rooms-screen-active", next === "watch");
   document.querySelectorAll("[data-app-view]").forEach((button) => {
-    const active = button.dataset.appView === bottomNavView;
+    const active = button.dataset.appView === (button.classList.contains("owner-nav-item") && next === "admin" ? "admin" : bottomNavView);
     button.classList.toggle("active", active);
     if (button.classList.contains("nav-item")) button.classList.toggle("selected", active);
     button.setAttribute("aria-current", active ? "page" : "false");
@@ -636,29 +847,13 @@ function updateHomeCurrentRoom() {
   if (watch) watch.textContent = joined ? "Open Watch" : "Find a room";
   if (chat) chat.textContent = joined ? "Open live chat" : "Browse rooms";
 }
-const THEME_PREFERENCE_KEY = "synctube-theme";
-function getThemePreference() {
-  try {
-    const saved = localStorage.getItem(THEME_PREFERENCE_KEY);
-    return ["dark", "light", "system"].includes(saved) ? saved : "dark";
-  } catch { return "dark"; }
-}
-function applyTheme(preference = getThemePreference()) {
-  const selected = ["dark", "light", "system"].includes(preference) ? preference : "dark";
-  const systemPrefersLight = Boolean(window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
-  const theme = selected === "system" ? (systemPrefersLight ? "light" : "dark") : selected;
-  document.documentElement.dataset.theme = theme;
-  document.documentElement.dataset.themePreference = selected;
-  try { localStorage.setItem(THEME_PREFERENCE_KEY, selected); } catch {}
+function applyTheme() {
+  document.documentElement.dataset.theme = "dark";
+  document.documentElement.dataset.themePreference = "dark";
+  try { localStorage.setItem("synctube-theme", "dark"); } catch {}
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === "light" ? "#f5f6fa" : "#101116";
-  const selector = $("#themePreferenceSelect");
-  if (selector && selector.value !== selected) selector.value = selected;
+  if (meta) meta.content = "#0b111b";
 }
-const themePreferenceMedia = window.matchMedia?.("(prefers-color-scheme: light)");
-themePreferenceMedia?.addEventListener?.("change", () => {
-  if (getThemePreference() === "system") applyTheme("system");
-});
 document.querySelectorAll("[data-app-view]").forEach((button) => button.addEventListener("click", () => navigateAppView(button.dataset.appView)));
 try {
   setupAppScreens();
@@ -680,6 +875,7 @@ if (configReady) {
   $("#authSubmit").disabled = true;
   $("#signUpTab").disabled = true;
   $("#googleSignInBtn").disabled = true;
+  showGate("auth");
 }
 
 // Cloudflare Turnstile: client widget + same-origin Vercel Siteverify endpoint.
@@ -956,14 +1152,19 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     if (ownMembershipUnsub) { ownMembershipUnsub(); ownMembershipUnsub = null; }
     if (ownerRequestsUnsub) { ownerRequestsUnsub(); ownerRequestsUnsub = null; }
     activeRoomCode = null; roomMeta = null; sharedPlayback = null; memberProfile = null;
+    setAmbientMusicRoomState(false);
     activePresenceRef = null; activePresenceRoomCode = null; isOwner = false; latestParticipants = {}; latestPresence = {};
     showGate("auth");
     return;
   }
-  showGate("pending");
+  showGate("loading");
   
   try {
-    const snapshot = await get(ref(db, `members/${user.uid}`));
+    const snapshot = await withTimeout(
+      get(ref(db, `members/${user.uid}`)),
+      15000,
+      "Session check timed out."
+    );
     memberProfile = snapshot.exists() ? snapshot.val() : null;
     if (!memberProfile || memberProfile.active !== true) {
       $("#pendingDisplayNameInput").value = user.displayName || "";
@@ -992,8 +1193,8 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     memberProfile.displayName = memberProfile.displayName || user.displayName || user.email?.split("@")[0] || "Member";
     await openApp();
   } catch (error) {
-    setMessage("#pendingMessage", `Could not check membership: ${error.message}. Verify your Realtime Database rules.`, "error");
-    showGate("pending");
+    console.warn("[SyncTube] Session check failed.", error);
+    showGate("error");
   }
 });
 
@@ -1004,6 +1205,7 @@ async function openApp() {
   if ($("#profileDisplayName")) $("#profileDisplayName").textContent = name;
   if ($("#profileEmail")) $("#profileEmail").textContent = currentUser?.email || "Signed-in account";
   if ($("#profileAvatar")) $("#profileAvatar").textContent = initials(name);
+  updateHomePet();
   const profileRole = $("#profileRoleLabel");
   if (profileRole) profileRole.textContent = isOwner ? "ROOM OWNER" : "APPROVED MEMBER";
   $("#profileOwnerConsoleBtn")?.toggleAttribute("hidden", !isOwner);
@@ -1026,11 +1228,19 @@ async function openApp() {
   try { await restoreSavedRoom(); }
   finally { setRoomControlsBusy(false); }
   processIncomingShare();
-  let savedView = "home";
-  try { savedView = sessionStorage.getItem("synctube-active-view") || "home"; } catch {}
-  navigateAppView(savedView);
+  // Every fresh authenticated launch starts on Home, not a previously open panel.
+  navigateAppView("home");
 }
 
+
+function updateHomePet(){
+ const bar=$("#homePetEnergyBar"),value=$("#homePetEnergyValue"),mood=$("#homePetMood");if(!bar||!value||!mood||!currentUser)return;
+ const today=(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;})();
+ const key=`synctube-home-pup:${currentUser.uid}`;let pet={energy:75,lastLogin:""};
+ try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved&&typeof saved==="object")pet={...pet,...saved};}catch{}
+ if(pet.lastLogin!==today){if(pet.lastLogin){const [y,m,d]=String(pet.lastLogin).split("-").map(Number),prev=new Date(y,(m||1)-1,d||1),now=new Date();const days=Math.max(1,Math.round((new Date(now.getFullYear(),now.getMonth(),now.getDate())-prev)/86400000));pet.energy=Math.max(0,Math.min(100,(Number(pet.energy)||0)-Math.max(0,days-1)*12+15));}pet.lastLogin=today;try{localStorage.setItem(key,JSON.stringify(pet));}catch{}}
+ const energy=Math.max(0,Math.min(100,Math.round(Number(pet.energy)||0)));bar.style.width=`${energy}%`;value.textContent=`${energy}%`;mood.textContent=energy>=75?"Full of energy. Let's play!":energy>=35?"A little sleepy. Come back tomorrow.":"Your pup misses you. Daily visits help.";
+}
 
 function listenRoomDirectory() {
   if (!currentUser) return;
@@ -1046,6 +1256,37 @@ function listenRoomDirectory() {
   });
   privateRoomsUnsub = onValue(ref(db, `memberRooms/${currentUser.uid}`), (snapshot) => {
     latestPrivateRooms = snapshot.val() || {};
+    if (ownedRoomIndexMigratedFor !== currentUser.uid) {
+      ownedRoomIndexMigratedFor = currentUser.uid;
+      const legacyOwned=Object.entries(latestPrivateRooms)
+        .filter(([,room])=>room&&room.ownerUid===currentUser.uid&&room.status!=="closed"&&!room.ownedSlot)
+        .sort((a,b)=>(Number(a[1].createdAt)||0)-(Number(b[1].createdAt)||0));
+      if(legacyOwned.length){
+        (async()=>{
+          const ownedRef=ref(db,`ownedRooms/${currentUser.uid}`);
+          const snapshot=await get(ownedRef),existing=snapshot.val()||{};
+          const patches={};
+          for(const [roomId,room] of legacyOwned){
+            let chosen=Object.entries(existing).find(([,value])=>value===roomId)?.[0]||"";
+            if(!chosen){
+              chosen=["slot1","slot2","slot3"].find(slot=>!existing[slot]);
+              if(!chosen&&hasStaffPrivileges())chosen=`extra_${roomId}`;
+              if(!chosen)continue;
+              const reservation=await runTransaction(ref(db,`ownedRooms/${currentUser.uid}/${chosen}`),current=>{
+                if(current===null||current===roomId)return roomId;
+                return;
+              });
+              if(!reservation.committed||reservation.snapshot.val()!==roomId)continue;
+              existing[chosen]=roomId;
+            }
+            patches[`rooms/${roomId}/meta/ownedSlot`]=chosen;
+            patches[`memberRooms/${currentUser.uid}/${roomId}/ownedSlot`]=chosen;
+            if(room.visibility==="public")patches[`publicRooms/${roomId}/ownedSlot`]=chosen;
+          }
+          if(Object.keys(patches).length)await update(ref(db),patches);
+        })().catch(error=>console.warn("Could not migrate existing room ownership slots.",error));
+      }
+    }
     renderRoomDirectory();
   }, (error) => {
     console.warn("Your rooms could not be loaded", error);
@@ -1073,9 +1314,8 @@ async function ensureMemberDirectoryEntry() {
   const profileRef = ref(db, `memberDirectory/${currentUser.uid}`);
   try {
     const snapshot = await get(profileRef);
-    if (snapshot.val()?.displayName !== displayName) {
-      await set(profileRef, { displayName, updatedAt: serverTimestamp() });
-    }
+    const existing=snapshot.val()||{};
+    if(existing.displayName!==displayName||!Number(existing.nameChangedAt))await set(profileRef,{displayName,updatedAt:serverTimestamp(),nameChangedAt:Number(existing.nameChangedAt)||serverTimestamp()});
   } catch (error) {
     console.warn("Could not refresh approved member profile", error);
   }
@@ -1128,35 +1368,71 @@ function listenRoomDirectoryAndMembers() {
   listenMemberDirectory();
   void ensureMemberDirectoryEntry();
 }
+const roomCardUnsubs = new Map();
+function stopRoomCardListeners(roomId) {
+  const listeners = roomCardUnsubs.get(roomId);
+  if (listeners) listeners.forEach((unsub) => unsub());
+  roomCardUnsubs.delete(roomId);
+}
 function makeRoomDirectoryCard(room, visibility) {
   const card = document.createElement("article");
   card.className = "room-directory-card";
-  const head = document.createElement("div");
-  head.className = "room-directory-card-head";
-  const titleWrap = document.createElement("div");
+  card.dataset.roomId = room.roomId;
   const title = document.createElement("h3");
+  title.className = "room-card-title";
   title.textContent = boundedText(room.name, 40, "Watch room");
-  const owner = document.createElement("p");
-  owner.textContent = `Hosted by ${boundedText(room.ownerName, 32, "SyncTube member")}`;
-  titleWrap.append(title, owner);
+  const kind = ["live","chatting","scheduled"].includes(room.roomType) ? room.roomType : "live";
+  const startsAt = Number(room.scheduledAt) || 0;
+  const waiting = kind === "scheduled" && room.status === "scheduled" && startsAt > Date.now() + serverTimeOffset;
+  const poster = document.createElement("div");
+  poster.className = "room-card-poster";
+  const posterImage = document.createElement("img");
+  posterImage.alt = "";
+  posterImage.loading = "lazy";
+  posterImage.hidden = true;
+  const fallback = document.createElement("div");
+  fallback.className = "room-card-poster-fallback";
+  fallback.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 10.5 37 24 17 37.5v-27Z"/></svg><span>Waiting for the host to choose a video</span>';
+  poster.append(posterImage, fallback);
+  const footer = document.createElement("div");
+  footer.className = "room-card-footer";
+  const host = document.createElement("div");
+  host.className = "room-card-host";
+  const avatar = document.createElement("span");
+  avatar.className = "room-card-avatar";
+  const hostCopy = document.createElement("span");
+  hostCopy.className = "room-card-host-copy";
+  const hostName = document.createElement("strong");
+  const profile = latestMemberDirectory?.[room.ownerUid] || {};
+  hostName.textContent = boundedText(profile.displayName || room.ownerName, 32, "SyncTube member");
+  const hostLabel = document.createElement("small");
+  hostLabel.textContent = "HOST";
+  hostCopy.append(hostName, hostLabel);
+  host.append(avatar, hostCopy);
+  const avatarUrl = safeAvatarUrl(profile.photoURL || profile.avatarUrl || profile.photoUrl || "");
+  avatar.textContent = initials(profile.displayName || room.ownerName);
+  if (avatarUrl) { avatar.style.backgroundImage = `url("${avatarUrl}")`; avatar.classList.add("has-photo"); }
+  const online = document.createElement("span");
+  online.className = "room-card-online";
+  online.innerHTML = '<i aria-hidden="true"></i><span>Checking…</span>';
+  footer.append(host, online);
+  const actions = document.createElement("div");
+  actions.className = "room-card-actions";
   const tag = document.createElement("span");
   tag.className = "room-privacy-tag";
-  tag.textContent = visibility === "public" ? "PUBLIC" : "PRIVATE";
-  head.append(titleWrap, tag);
+  tag.textContent = waiting ? "SCHEDULED" : visibility === "private" ? "PRIVATE" : kind.toUpperCase();
   const join = document.createElement("button");
   join.type = "button";
   join.className = "btn btn-primary btn-small";
   const alreadyInside = activeRoomCode === room.roomId;
-  join.textContent = alreadyInside ? "You're here" : "Open room";
-  join.disabled = alreadyInside;
+  join.textContent = alreadyInside ? "You're here" : waiting && room.ownerUid !== currentUser?.uid ? "Not open yet" : "Join room";
+  join.disabled = alreadyInside || (waiting && room.ownerUid !== currentUser?.uid);
   join.addEventListener("click", async () => {
-    if (!room.roomId) return;
     join.disabled = true;
     const oldLabel = join.textContent;
-    join.textContent = "Opening…";
-    try {
-      await joinRoom(room.roomId);
-    } catch (error) {
+    join.textContent = "Joining…";
+    try { await joinRoom(room.roomId); }
+    catch (error) {
       if (/closed|no longer available|not found/i.test(error.message || "")) {
         try { await remove(ref(db, `memberRooms/${currentUser.uid}/${room.roomId}`)); } catch {}
       }
@@ -1165,36 +1441,46 @@ function makeRoomDirectoryCard(room, visibility) {
       join.textContent = oldLabel;
     }
   });
-  card.append(head, join);
+  actions.append(tag, join);
+  card.append(title, poster, footer, actions);
+  const playbackUnsub = onValue(ref(db, `rooms/${room.roomId}/playback`), (snapshot) => {
+    const playback = snapshot.val() || {};
+    const videoId = safeVideoId(playback.videoId);
+    if (playback.provider === "youtube" && videoId) {
+      posterImage.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      posterImage.hidden = false;
+      fallback.hidden = true;
+    } else {
+      posterImage.hidden = true;
+      fallback.hidden = false;
+      fallback.querySelector("span").textContent = playback.provider === "instagram" ? "Instagram video shared" : "Waiting for the host to choose a video";
+    }
+  }, () => { fallback.hidden = false; });
+  const presenceUnsub = onValue(ref(db, `rooms/${room.roomId}/presence`), (snapshot) => {
+    const sessions = snapshot.val() || {};
+    const count = Object.values(sessions).reduce((total, userSessions) => total + Object.values(userSessions || {}).filter((session) => session?.online === true).length, 0);
+    online.querySelector("span").textContent = `${count} online`;
+  }, () => { online.querySelector("span").textContent = "Online count unavailable"; });
+  roomCardUnsubs.set(`${visibility}:${room.roomId}`, [playbackUnsub, presenceUnsub]);
   return card;
 }
 function renderRoomDirectory() {
-  const publicList = $("#publicRoomList");
-  const privateList = $("#privateRoomList");
-  if (publicList) {
-    publicList.replaceChildren();
-    const rooms = Object.values(latestPublicRooms || {})
-      .filter((room) => room && room.visibility === "public" && room.roomId)
-      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  for (const roomId of [...roomCardUnsubs.keys()]) stopRoomCardListeners(roomId);
+  const publicList = $("#publicRoomList"), privateList = $("#privateRoomList");
+  const publicRooms = Object.values(latestPublicRooms || {}).filter((room) => room && room.visibility === "public" && room.roomId).sort((a,b) => Number(b.createdAt||0)-Number(a.createdAt||0));
+  const privateRooms = Object.values(latestPrivateRooms || {}).filter((room) => room && (room.visibility === "private" || room.visibility === "public") && room.roomId).sort((a,b) => Number(b.createdAt||0)-Number(a.createdAt||0));
+  const fill = (list, rooms, visibility, emptyText) => {
+    if (!list) return;
+    list.replaceChildren();
     if (!rooms.length) {
       const empty = document.createElement("div");
       empty.className = "directory-empty";
-      empty.textContent = "No public rooms are live right now. Create one and start a watch party.";
-      publicList.append(empty);
-    } else rooms.forEach((room) => publicList.append(makeRoomDirectoryCard(room, "public")));
-  }
-  if (privateList) {
-    privateList.replaceChildren();
-    const rooms = Object.values(latestPrivateRooms || {})
-      .filter((room) => room && (room.visibility === "private" || room.visibility === "public") && room.roomId)
-      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-    if (!rooms.length) {
-      const empty = document.createElement("div");
-      empty.className = "directory-empty";
-      empty.textContent = "Your rooms and private invitations will appear here.";
-      privateList.append(empty);
-    } else rooms.forEach((room) => privateList.append(makeRoomDirectoryCard(room, room.visibility === "private" ? "private" : "public")));
-  }
+      empty.textContent = emptyText;
+      list.append(empty);
+    } else rooms.forEach((room) => list.append(makeRoomDirectoryCard(room, visibility)));
+  };
+  fill(publicList, publicRooms, "public", "No public rooms are live right now. Start a watch party and invite your friends.");
+  fill(privateList, privateRooms, "private", "Your private rooms and invitations will appear here.");
 }
 function renderPrivateRoomAccess(access) {
   latestPrivateRoomAccess = access || {};
@@ -1216,6 +1502,15 @@ function renderPrivateRoomAccess(access) {
     list.append(item);
   });
 }
+async function deleteScheduledRoom(roomCode,roomInfo){
+ if(!currentUser||!roomInfo||roomInfo.roomType!=="scheduled"||(!hasStaffPrivileges()&&roomInfo.ownerUid!==currentUser.uid))throw new Error("Only the host or SyncTube staff can delete this scheduled room.");
+ await update(ref(db,`rooms/${roomCode}/meta`),{status:"closed",closedAt:serverTimestamp()});
+ if(roomInfo.visibility==="public"){try{await remove(ref(db,`publicRooms/${roomCode}`));}catch(error){console.warn("Public index cleanup failed.",error);}}
+ try{await remove(ref(db,`memberRooms/${roomInfo.ownerUid}/${roomCode}`));}catch(error){console.warn("Owner index cleanup failed.",error);}
+ if(roomInfo.ownedSlot){try{await remove(ref(db,`ownedRooms/${roomInfo.ownerUid}/${roomInfo.ownedSlot}`));}catch(error){console.warn("Owned-room slot cleanup failed.",error);}}
+ toast("Scheduled room deleted.");
+}
+
 async function addPrivateRoomMember(uidValue) {
   if (!canHostEditRoom() || roomMeta?.visibility !== "private") throw new Error("Only the owner can manage a private room.");
   const uid = String(uidValue || "").trim();
@@ -1235,7 +1530,10 @@ function roomDirectoryEntry(roomId, meta) {
     roomId, name: boundedText(meta?.name, 40, "Watch room"),
     ownerUid: meta?.ownerUid || "", ownerName: boundedText(meta?.ownerName, 32, "SyncTube member"),
     createdAt: Number(meta?.createdAt) || Date.now(),
-    visibility: meta?.visibility === "public" ? "public" : "private"
+    visibility: meta?.visibility === "public" ? "public" : "private",
+    roomType:["live","chatting","scheduled"].includes(meta?.roomType)?meta.roomType:"live",status:meta?.status||"active",
+    ...(meta?.ownedSlot?{ownedSlot:String(meta.ownedSlot)}:{}),
+    ...(Number(meta?.scheduledAt)>0?{scheduledAt:Number(meta.scheduledAt)}:{})
   };
 }
 function clearOwnerOfflineTimer(hideDialog = true) {
@@ -1336,7 +1634,7 @@ function startOwnerOfflineCountdown(roomCode) {
   }, delay);
 }
 function syncOwnerOfflineState(roomCode) {
-  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active") return;
+  if (!activeRoomCode || activeRoomCode !== roomCode || !roomMeta || roomMeta.status !== "active" || roomMeta.roomType === "scheduled") return;
   const ownerOnline = Object.values(latestOwnerPresence || {}).some((session) => session?.online === true);
   if (roomIsHost() || ownerOnline) {
     clearOwnerOfflineTimer();
@@ -2072,6 +2370,8 @@ function resetRoomUi() {
   clearOwnerOfflineTimer();
   if (document.body.classList.contains("player-fullscreen-active") || fullscreenChatPlaceholder) leaveCustomPlayerFullscreen();
   activeRoomCode = null; roomMeta = null; sharedPlayback = null;
+  setAmbientMusicRoomState(false);
+  document.body.classList.remove("chatting-room-active");
   activePresenceRef = null; activePresenceRoomCode = null; activePresenceSessionKey = null;
   latestParticipants = {}; latestPresence = {};
   hideInstagramEmbed();
@@ -2139,7 +2439,7 @@ async function enterRoom(code) {
   const base = `rooms/${code}`;
   const metaSnap = await get(ref(db, `${base}/meta`));
   const nextRoomMeta = metaSnap.val() || null;
-  if (!nextRoomMeta || (nextRoomMeta.status && nextRoomMeta.status !== "active")) throw new Error("This room has closed or is no longer available.");
+  if (!nextRoomMeta || (nextRoomMeta.status && nextRoomMeta.status !== "active" && !(nextRoomMeta.status === "scheduled" && nextRoomMeta.ownerUid === currentUser.uid))) throw new Error("This room has closed or is no longer available.");
 
   // A session per tab means closing one tab does not mark another as offline.
   const sessionKey = push(ref(db, `${base}/presence/${currentUser.uid}`)).key;
@@ -2165,13 +2465,18 @@ async function enterRoom(code) {
   }
 
   activeRoomCode = code;
+  setAmbientMusicRoomState(true);
   roomMeta = nextRoomMeta;
+  document.body.classList.toggle("chatting-room-active",nextRoomMeta.roomType==="chatting");
   roomUnsubs.push(onValue(ref(db, `${base}/meta`), (snap) => {
     roomMeta = snap.val() || null;
     if (!roomMeta || roomMeta.status === "closed") {
       const ownerLeftClosure = ownerOfflineRoomCode === code || Boolean(roomMeta?.closedAt);
+      const closedOwnerUid = roomMeta?.ownerUid || "";
+      const closedOwnerSlot = roomMeta?.ownedSlot || "";
       clearLastRoom(); cleanupRoomListeners(); clearOwnerOfflineTimer();
       void removePresenceSession(code).finally(async () => {
+        if (closedOwnerUid && closedOwnerSlot) { try { await remove(ref(db, `ownedRooms/${closedOwnerUid}/${closedOwnerSlot}`)); } catch { /* The owner slot can be cleaned by the room owner later. */ } }
         try { await remove(ref(db, `rooms/${code}/participants/${currentUser.uid}`)); } catch { /* Room closure may already have removed this path. */ }
         try { await remove(ref(db, `memberRooms/${currentUser.uid}/${code}`)); } catch { /* The account may not have an index entry. */ }
         if (activeRoomCode === code) resetRoomUi();
@@ -2243,7 +2548,8 @@ async function enterRoom(code) {
     latestOwnerPresence = snap.val() || {};
     syncOwnerOfflineState(code);
   }, (error) => handleRoomListenerError(code, error)));
-  roomUnsubs.push(onValue(query(ref(db, `${base}/chat`), limitToLast(35)), (snap) => renderChat(snap.val() || {}), (error) => handleRoomListenerError(code, error)));
+  const roomMessageWindow=nextRoomMeta.roomType==="chatting"?50:20;
+  roomUnsubs.push(onValue(query(ref(db,`${base}/chat`),limitToLast(roomMessageWindow)),snap=>renderChat(snap.val()||{}),error=>handleRoomListenerError(code,error)));
   if (roomIsHost() && nextRoomMeta.visibility === "private") {
     roomUnsubs.push(onValue(ref(db, `${base}/access`), (snap) => renderPrivateRoomAccess(snap.val() || {}), (error) => toast(`Private room access could not be loaded: ${error.message}`)));
   }
@@ -2255,9 +2561,9 @@ async function enterRoom(code) {
   updateRoomPageAvailability();
   renderRoomDirectory();
   $("#roomChip").classList.add("active");
-  $("#roomChipText").textContent = nextRoomMeta.visibility === "public" ? "Public room" : "Private room";
+  $("#roomChipText").textContent=nextRoomMeta.status==="scheduled"?"Scheduled room":nextRoomMeta.roomType==="chatting"?"Chatting room":nextRoomMeta.visibility==="public"?"Public room":"Private room";
   $("#roomStatus").classList.add("active");
-  $("#roomStatus").innerHTML = "<i></i> LIVE";
+  $("#roomStatus").innerHTML = nextRoomMeta.status === "scheduled" ? "<i></i> SCHEDULED" : "<i></i> LIVE";
   $("#roomFootPrivacy").textContent = nextRoomMeta.visibility === "public" ? "Anyone signed in can join" : "Only invited accounts can join";
   if (playerReady && hasPlaylistPlayback(sharedPlayback)) applyRemotePlayback(sharedPlayback);
   saveLastRoom(code);
@@ -2266,11 +2572,11 @@ async function enterRoom(code) {
 }
 
 
-async function createRoom(name, visibility = "private", invitedUids = []) {
-  if (!activeMember()) throw new Error("Sign in before creating a room.");
-  if (roomActionBusy) throw new Error("A room action is already in progress. Please wait.");
-
-  const roomVisibility = visibility === "public" ? "public" : "private";
+async function createRoom(name,visibility="private",invitedUids=[],roomType="live",scheduledAt=null){
+  if(!activeMember())throw new Error("Sign in before creating a room.");
+  if(roomActionBusy)throw new Error("A room action is already in progress. Please wait.");
+  const roomVisibility=visibility==="public"?"public":"private",roomKind=["live","chatting","scheduled"].includes(roomType)?roomType:"live",scheduledTime=Number(scheduledAt)||0;
+  if(roomKind==="scheduled"&&(!scheduledTime||scheduledTime<=Date.now()+serverTimeOffset))throw new Error("Choose a future start time for the scheduled room.");
   const roomName = String(name || "The Watch Lounge").trim().replace(/\s+/g, " ").slice(0, 40) || "The Watch Lounge";
   const inviteIds = roomVisibility === "private"
     ? [...new Set(invitedUids.map((uid) => String(uid).trim()).filter(Boolean))].filter((uid) => uid !== currentUser.uid)
@@ -2287,6 +2593,8 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
   setRoomControlsBusy(true);
   const code = makeRoomCode(); // Internal room identifier; never displayed or shared as a join code.
   let metaCreated = false;
+  let ownedRoomReserved = false;
+  let ownedSlotName = "";
   let participantAdded = false;
   let playbackCreated = false;
   const accessAdded = [];
@@ -2298,19 +2606,40 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
     ownerUid: currentUser.uid,
     ownerName: userName(),
     createdAt,
-    visibility: roomVisibility
+    visibility: roomVisibility, roomType:roomKind, status:roomKind==="scheduled"?"scheduled":"active",
+    ...(roomKind==="scheduled"?{scheduledAt:scheduledTime}:{})
   };
 
   try {
-    if (activeRoomCode) await leaveRoom(false);
+    const fixedSlots=["slot1","slot2","slot3"];
+    for (const slotName of fixedSlots) {
+      const reservation=await runTransaction(ref(db,`ownedRooms/${currentUser.uid}/${slotName}`),current=>{
+        if(current===null || current===code) return code;
+        return;
+      });
+      if(reservation.committed && reservation.snapshot.val()===code){ownedSlotName=slotName;break;}
+    }
+    if(!ownedSlotName && hasStaffPrivileges()){
+      const extraSlot=`extra_${code}`;
+      const reservation=await runTransaction(ref(db,`ownedRooms/${currentUser.uid}/${extraSlot}`),current=>{
+        if(current===null || current===code) return code;
+        return;
+      });
+      if(reservation.committed && reservation.snapshot.val()===code) ownedSlotName=extraSlot;
+    }
+    if(!ownedSlotName)throw new Error("Regular accounts can create or own up to 3 rooms. Delete one before creating another.");
+    ownedRoomReserved=true;
+    entry.ownedSlot=ownedSlotName;
+
+    if(activeRoomCode&&roomKind!=="scheduled")await leaveRoom(false);
 
     await set(ref(db, `rooms/${code}/meta`), {
       ownerUid: currentUser.uid,
       ownerName: userName(),
       name: roomName,
       createdAt: serverTimestamp(),
-      visibility: roomVisibility,
-      status: "active"
+      visibility: roomVisibility, status:roomKind==="scheduled"?"scheduled":"active", roomType:roomKind, ownedSlot:ownedSlotName,
+      ...(roomKind==="scheduled"?{scheduledAt:scheduledTime}:{})
     });
     metaCreated = true;
 
@@ -2350,7 +2679,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
 
     await enterRoom(code);
     navigateAppView("watch");
-    toast(`${roomVisibility === "public" ? "Public" : "Private"} room created`);
+    toast(roomKind==="scheduled"?"Scheduled room created. It will stay until you delete it.":`${roomVisibility==="public"?"Public":"Private"} room created`);
   } catch (error) {
     // Roll back only the paths created by this attempt; production data is untouched.
     if (playbackCreated) { try { await remove(ref(db, `rooms/${code}/playback`)); } catch {} }
@@ -2359,6 +2688,7 @@ async function createRoom(name, visibility = "private", invitedUids = []) {
     for (const uid of indexAdded) { try { await remove(ref(db, `memberRooms/${uid}/${code}`)); } catch {} }
     for (const uid of accessAdded) { try { await remove(ref(db, `rooms/${code}/access/${uid}`)); } catch {} }
     if (metaCreated) { try { await remove(ref(db, `rooms/${code}/meta`)); } catch {} }
+    if (ownedRoomReserved && ownedSlotName) { try { await remove(ref(db, `ownedRooms/${currentUser.uid}/${ownedSlotName}`)); } catch {} }
     throw error;
   } finally {
     roomActionBusy = false;
@@ -2379,8 +2709,20 @@ async function joinRoom(roomIdValue) {
   try {
     const metaSnap = await get(ref(db, `rooms/${code}/meta`));
     if (!metaSnap.exists()) throw new Error("This room has closed or is no longer available.");
-    const meta = metaSnap.val();
-    if (meta.status && meta.status !== "active") throw new Error("This room is closing or has already closed.");
+    let meta=metaSnap.val();
+    if(meta.status==="scheduled"){
+      const scheduledTime=Number(meta.scheduledAt)||0,now=Date.now()+serverTimeOffset;
+      if(!scheduledTime)throw new Error("This scheduled room has no valid start time.");
+      if(now<scheduledTime&&meta.ownerUid!==currentUser.uid)throw new Error(`This room opens ${new Date(scheduledTime).toLocaleString()}.`);
+      if(now>=scheduledTime){
+        const activation=await runTransaction(ref(db,`rooms/${code}/meta`),current=>{
+          if(!current||current.status!=="scheduled"||Number(current.scheduledAt)>Date.now()+serverTimeOffset)return;
+          return {...current,status:"active"};
+        });
+        if(activation.committed)meta=activation.snapshot.val();else{const fresh=await get(ref(db,`rooms/${code}/meta`));meta=fresh.val()||meta;}
+      }
+    }
+    if(meta.status!=="active"&&!(meta.status==="scheduled"&&meta.ownerUid===currentUser.uid))throw new Error("This room is not open yet or has already closed.");
 
     if (meta.visibility === "private" && meta.ownerUid !== currentUser.uid) {
       const accessSnap = await get(ref(db, `rooms/${code}/access/${currentUser.uid}`));
@@ -2455,7 +2797,7 @@ async function performLeaveRoom(showToast = true) {
 
     // The last participant closes an empty room immediately instead of leaving an orphan.
     // The RTDB rule independently confirms both presence and owner-presence are empty.
-    if (!hasAnyOnlinePresence(presence) && oldRoomMeta?.status === "active") {
+    if (!hasAnyOnlinePresence(presence) && oldRoomMeta?.status === "active" && oldRoomMeta?.roomType !== "scheduled") {
       try {
         const closeResult = await runTransaction(ref(db, `rooms/${oldCode}/meta`), (current) => {
           if (!current || current.status !== "active") return;
@@ -2473,6 +2815,7 @@ async function performLeaveRoom(showToast = true) {
       cleanup[`memberRooms/${currentUser.uid}/${oldCode}`] = null;
       try { await update(ref(db), cleanup); }
       catch (error) { console.warn("Room closed, but its discovery index needs cleanup.", error); }
+      if (oldRoomMeta?.ownerUid && oldRoomMeta?.ownedSlot) { try { await remove(ref(db, `ownedRooms/${oldRoomMeta.ownerUid}/${oldRoomMeta.ownedSlot}`)); } catch (error) { console.warn("Closed room ownership slot needs cleanup.", error); } }
     }
   } catch (error) {
     membershipRemoved = false;
@@ -2482,7 +2825,7 @@ async function performLeaveRoom(showToast = true) {
   if (membershipRemoved && !anotherTabIsPresent) {
     try { await remove(ref(db, `rooms/${oldCode}/participants/${currentUser.uid}`)); }
     catch (error) { membershipRemoved = false; console.warn("Could not revoke participant record; check the room rules.", error); }
-    if (oldVisibility === "public" || roomClosed) {
+    if ((oldVisibility === "public" && !(oldRoomMeta?.roomType === "scheduled" && oldRoomMeta?.ownerUid === currentUser.uid)) || roomClosed) {
       try { await remove(ref(db, `memberRooms/${currentUser.uid}/${oldCode}`)); } catch { /* The room may have closed. */ }
     }
   }
@@ -2502,9 +2845,9 @@ function renderRoomMeta() {
   const messagesSubtitle = $("#messagesRoomSubtitle");
   if (messagesTitle) messagesTitle.textContent = roomMeta?.name || "Your room chat";
   if (messagesSubtitle) messagesSubtitle.textContent = activeRoomCode ? "Open your current watch-party conversation" : "Join a watch party to start chatting";
-  $("#roomVisibilityLabel").textContent = roomMeta?.visibility === "public" ? "PUBLIC ROOM" : "PRIVATE ROOM";
-  $("#roomStatus").classList.add("active");
-  $("#roomStatus").innerHTML = "<i></i> LIVE";
+  $("#roomVisibilityLabel").textContent=`${(roomMeta?.roomType||"live").toUpperCase()} · ${roomMeta?.visibility==="public"?"PUBLIC ROOM":"PRIVATE ROOM"}`;
+  $("#roomStatus").classList.add("active");$("#roomStatus").innerHTML=roomMeta?.status==="scheduled"?"<i></i> SCHEDULED":"<i></i> LIVE";
+  $("#deleteScheduledRoomBtn")?.classList.toggle("hidden",!(roomMeta?.roomType==="scheduled"&&(roomIsHost()||hasStaffPrivileges())));
   $("#roomRoleValue").textContent = roomIsHost() ? "HOST" : "MEMBER";
   const accessCard = $("#roomAccessCard");
   if (accessCard) accessCard.classList.toggle("hidden", !(roomIsHost() && roomMeta?.visibility === "private"));
@@ -2604,7 +2947,7 @@ function openDirectMessage(otherUid) {
   $("#dmThreadHint").textContent="Private conversation · only you and this member";
   $("#dmInput").disabled=false; $("#dmForm button[type=submit]").disabled=false;
   renderDmContacts(); $("#dmMessages").textContent="Loading conversation…";
-  dmUnsub=onValue(query(ref(db,directMessagePath(otherUid)),limitToLast(50)),snapshot=>renderDmMessages(snapshot.val()||{}),error=>{
+  dmUnsub=onValue(query(ref(db,directMessagePath(otherUid)),limitToLast(70)),snapshot=>renderDmMessages(snapshot.val()||{}),error=>{
     console.warn("Private conversation unavailable",error);
     $("#dmMessages").textContent="Private messages are not enabled yet. The owner must apply the updated Realtime Database rules.";
   });
@@ -2657,6 +3000,7 @@ function openRoomModal(mode = "create") {
   $("#roomNameWrap").classList.toggle("hidden", legacy);
   $("#roomNameInput").required = !legacy;
   $("#roomCodeInput").required = legacy;
+  if(!legacy){$("#roomTypeSelect").value="live";$("#roomScheduleWrap")?.classList.add("hidden");}
   $("#roomVisibilityWrap").classList.toggle("hidden", legacy);
   $("#privateInviteWrap").classList.toggle("hidden", legacy || $("#roomVisibilitySelect").value !== "private");
   $("#roomCodeWrap").classList.toggle("hidden", !legacy);
@@ -2670,8 +3014,16 @@ bind("#createRoomBtn", "click", () => openRoomModal("create"));
 bind("#joinRoomBtn", "click", () => navigateAppView("explore"));
 bind("#roomJoinInline", "click", () => navigateAppView("explore"));
 bind("#roomVisibilitySelect", "change", () => {
-  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private");
+  $("#privateInviteWrap").classList.toggle("hidden", $("#roomVisibilitySelect").value !== "private" || $("#roomTypeSelect").value === "scheduled");
 });
+bind("#roomTypeSelect", "change", () => {
+  const type=$("#roomTypeSelect").value,scheduled=type==="scheduled";
+  $("#roomScheduleWrap")?.classList.toggle("hidden",!scheduled);
+  $("#privateInviteWrap")?.classList.toggle("hidden",scheduled||$("#roomVisibilitySelect").value!=="private");
+  $("#roomModalCopy").textContent=scheduled?"Choose when this room opens. It remains available until you delete it.":type==="chatting"?"A text-first room with a 50-message view. It closes when everyone leaves.":"A temporary watch room that closes when the last viewer leaves.";
+});
+bind("#deleteScheduledRoomBtn","click",async()=>{if(!activeRoomCode||roomMeta?.roomType!=="scheduled"||(!roomIsHost()&&!hasStaffPrivileges()))return;try{await deleteScheduledRoom(activeRoomCode,roomMeta);}catch(error){toast(error.message||"Could not delete this scheduled room.");}});
+
 bind("#roomAccessForm", "submit", async (event) => {
   event.preventDefault();
   const select = $("#roomAccessMemberSelect");
@@ -2693,7 +3045,9 @@ bind("#roomModalForm", "submit", async (event) => {
     if (roomModalMode === "legacy") await joinRoom($("#roomCodeInput").value.trim().toUpperCase());
     else {
       const invited = $$("#privateInvitePicker input[type=checkbox]:checked").map((input) => input.value);
-      await createRoom($("#roomNameInput").value.trim(), $("#roomVisibilitySelect").value, invited);
+      const roomType=$("#roomTypeSelect")?.value||"live";
+      const scheduledAt=roomType==="scheduled"?new Date($("#roomScheduleInput").value).getTime():null;
+      await createRoom($("#roomNameInput").value.trim(),$("#roomVisibilitySelect").value,invited,roomType,scheduledAt);
     }
     closeRoomModal();
   } catch (error) { setMessage("#roomModalMessage", error.message || "Room action failed.", "error"); }
@@ -3172,10 +3526,15 @@ async function listenOwnerMembers() {
     const members = snapshot.val() || {};
     const list = $("#memberList"); list.replaceChildren();
     Object.entries(members).slice(0, 30).forEach(([uid, member]) => {
-      const row = document.createElement("div"); row.className = "member-item";
-      const id = document.createElement("span"); id.textContent = member.displayName || member.email || "Member";
-      const role = document.createElement("span"); role.textContent = member.role === "owner" ? "OWNER" : member.active ? "ACTIVE" : "PAUSED";
-      row.append(id, role); list.append(row);
+      const row = document.createElement("div"); row.className = "member-item owner-member-item";
+      const identity = document.createElement("div"); identity.className = "approval-identity";
+      const name = document.createElement("strong"); name.textContent = member.displayName || member.email || "Member";
+      const detail = document.createElement("small"); detail.textContent = member.email || (member.role === "owner" ? "Workspace owner" : "Approved SyncTube account");
+      identity.append(name, detail);
+      const role = document.createElement("span"); role.className = `member-role-status ${member.active ? "is-active" : "is-paused"}`; role.textContent = member.role === "owner" ? "OWNER" : member.active ? "ACTIVE" : "PAUSED";
+      row.append(identity, role); list.append(row);
+      const query = ($("#ownerMemberSearch")?.value || "").trim().toLocaleLowerCase();
+      row.hidden = Boolean(query) && !row.textContent.toLocaleLowerCase().includes(query);
     });
   }, (error) => setMessage("#ownerMessage", `Member list error: ${error.message}`, "error"));
 }
@@ -3214,7 +3573,7 @@ window.addEventListener("appinstalled", () => {
 });
 
 // Initial UI state and basic keyboard conveniences.
-showGate("auth");
+showGate(auth ? "loading" : "auth");
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => { /* share-to-app requires an installable PWA; app remains usable without SW */ });
 }

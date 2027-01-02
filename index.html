@@ -2,30 +2,34 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="origin">
-  <meta name="theme-color" content="#101116">
+  <meta name="theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="SyncTube — private, synchronized YouTube watch rooms with shared playlists and room chat.">
   <title>SyncTube — Watch together</title>
-  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="./assets/app-icon-192.png">
+  <link rel="icon" href="./assets/synctube-orbit-mark.webp" type="image/webp">
+  <link rel="apple-touch-icon" href="./assets/synctube-orbit-mark.webp">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="https://cdn.plyr.io/3.8.5/plyr.css">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./product-ui.css">
-  <link rel="stylesheet" href="./sakura-artwork.css">
   <link rel="stylesheet" href="./turnstile.css">
 </head>
-<body data-gate="auth">
-  <div id="sakuraArtworkBackdrop" aria-hidden="true"><canvas id="sakuraArtworkEffects"></canvas></div>
-  
+<body data-gate="loading">
+  <div id="bootLoader" class="boot-loader" role="status" aria-live="polite">
+    <span class="boot-loader-mark" aria-hidden="true"><span></span></span>
+    <strong>SyncTube</strong>
+    <small id="bootLoaderMessage">Checking your session…</small>
+    <span class="boot-loader-progress" aria-hidden="true"><span></span></span>
+    <button id="bootLoaderRetry" class="btn btn-outline hidden" type="button">Retry</button>
+  </div>
 
-  <section id="authGate" class="gate-screen">
+  <section id="authGate" class="gate-screen hidden">
     <div class="gate-card">
       <div class="auth-intro">
         <a class="brand brand-large" href="#" aria-label="SyncTube home">
-          <span class="brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5 42 14.7v18.6L24 43.5 6 33.3V14.7L24 4.5Z" fill="none" stroke="#d8ded8" stroke-width="2.5"/><path d="M19 16.5 32 24l-13 7.5v-15Z" fill="#d8ded8"/></svg></span>
+          <span class="brand-mark"><img src="./assets/synctube-orbit-mark.webp" alt="" width="104" height="104"></span>
           <span class="brand-word">sync<span>tube</span></span>
         </a>
         <h1 id="authTitle">Watch videos together,<br><span>in sync.</span></h1>
@@ -52,7 +56,7 @@
         Continue with Google
       </button>
       <p id="authMessage" class="form-message" role="status"></p>
-      <div class="gate-foot">Accounts are approved by the SyncTube owner.</div>
+      <div class="gate-foot">Accounts are approved by the SyncTube owner.<span class="legal-links"><a href="./privacy-policy.html">Privacy Policy</a><a href="./terms.html">Terms</a></span></div>
       </div>
     </div>
   </section>
@@ -74,14 +78,14 @@
   <div id="appShell" class="app-shell hidden">
     <aside class="sidebar">
       <a class="brand" href="#top" aria-label="SyncTube home">
-        <span class="brand-mark"><img src="./assets/synctube-axolotl-mark.svg" alt="" width="104" height="104"></span>
+        <span class="brand-mark"><img src="./assets/synctube-orbit-mark.webp" alt="" width="104" height="104"></span>
         <span class="brand-word"><span class="brand-sync">Sync</span><span class="brand-tube">Tube</span></span>
       </a>
       <div class="side-label">WORKSPACE</div>
       <nav class="side-nav app-primary-nav" aria-label="Main navigation">
-        <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon">⌂</span> Home</button>
+        <button class="nav-item selected" type="button" data-app-view="home"><span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg></span> Home</button>
         <button class="nav-item" type="button" data-app-view="watch"><span class="nav-icon">▤</span> Rooms</button>
-        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon">☰</span> Messages</button>
+        <button class="nav-item" type="button" data-app-view="chat"><span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/></svg></span> Messages</button>
         <button class="nav-item" type="button" data-app-view="profile"><span class="nav-icon">●</span> Profile</button>
       </nav>
       <div class="side-divider"></div>
@@ -97,7 +101,7 @@
 
     <main id="top" class="main-area">
       <header class="topbar">
-        <div class="mobile-brand"><span class="brand-mark"><img src="./assets/synctube-axolotl-mark.svg" alt="" width="104" height="104"></span><span class="brand-word"><span class="brand-sync">Sync</span><span class="brand-tube">Tube</span></span></div>
+        <div class="mobile-brand"><span class="brand-mark"><img src="./assets/synctube-orbit-mark.webp" alt="" width="104" height="104"></span><span class="brand-word"><span class="brand-sync">Sync</span><span class="brand-tube">Tube</span></span></div>
         <form id="playlistForm" class="search-bar playlist-bar">
           <span class="search-icon">↗</span>
           <input id="playlistInput" type="url" maxlength="500" placeholder="Add a YouTube or Instagram link to the room…" aria-label="YouTube or Instagram URL for the shared room" autocomplete="off" required>
@@ -178,7 +182,7 @@
             <div class="room-card-head"><div><span class="eyebrow">YOUR WATCH PARTY</span><h2 id="roomTitle">No room active</h2></div><span id="roomStatus" class="room-status"><i></i> OFFLINE</span></div>
             <div class="room-empty" id="roomEmpty"><p>Create a room or browse public watch parties. Private rooms appear here after an owner invites your approved account.</p><div class="room-empty-actions"><button id="roomJoinInline" class="btn btn-outline btn-small" type="button">Browse rooms</button></div></div>
             <div id="roomActive" class="hidden">
-              <div class="room-session-actions"><span class="room-session-label">ROOM SESSION</span><button id="leaveRoomBtn" class="leave-room-button leave-room-prominent" type="button"><span class="leave-room-icon" aria-hidden="true">↗</span><span>Leave room</span></button></div>
+              <div class="room-session-actions"><span class="room-session-label">ROOM SESSION</span><button id="deleteScheduledRoomBtn" class="leave-room-button hidden" type="button">Delete scheduled room</button><button id="leaveRoomBtn" class="leave-room-button leave-room-prominent" type="button"><span class="leave-room-icon" aria-hidden="true">↗</span><span>Leave room</span></button></div>
               <div class="room-code-row"><div><span class="eyebrow">ROOM ACCESS</span><strong id="roomVisibilityLabel">PUBLIC ROOM</strong></div><span class="room-access-hint">No room codes needed</span></div>
               <div class="room-metrics"><div><strong id="onlineCount">1</strong><span>online now</span></div><div><strong id="memberCount">1</strong><span>room members</span></div><div><strong id="roomRoleValue">—</strong><span>your role</span></div></div>
               <section id="roomAccessCard" class="room-access-card hidden">
@@ -209,10 +213,10 @@
   </div>
 
   <nav class="mobile-bottom-nav social-bottom-nav" aria-label="Main navigation">
-    <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"/></svg></span><small>Home</small></button>
-    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Rooms"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7.5h16M4 12h16M4 16.5h16"/></svg></span><small>Rooms</small></button>
+    <button class="bottom-nav-item active" type="button" data-app-view="home" aria-label="Home"><span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 12l-2 0l9 -9l9 9l-2 0"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7"/><path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"/></svg></span><small>Home</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="watch" aria-label="Rooms"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.033 9.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56V7.648a.645.645 0 0 1 .967-.56z"/><path d="M7 21h10"/><rect width="20" height="14" x="2" y="3" rx="2"/></svg></span><small>Rooms</small></button>
     <button class="bottom-nav-create" id="mobileCreateRoomBtn" type="button" aria-label="Create room" title="Create room">＋</button>
-    <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Messages"><span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-8 8H5l-1.5 1.5v-5.2a8 8 0 1 1 17-4.3Z"/></svg></span><small>Messages</small></button>
+    <button class="bottom-nav-item" type="button" data-app-view="chat" aria-label="Messages"><span aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"/></svg></span><small>Messages</small></button>
     <button class="bottom-nav-item social-profile-nav" type="button" data-app-view="profile" aria-label="Profile"><span class="nav-profile-avatar" id="bottomProfileAvatar">S</span><small>Profile</small></button>
   </nav>
 
@@ -288,6 +292,16 @@
             <option value="private">Private · Only invited accounts</option>
           </select>
         </label>
+        <label class="field-wrap" id="roomTypeWrap">Room type
+          <select id="roomTypeSelect">
+            <option value="live" selected>Live room · closes when everyone leaves</option>
+            <option value="scheduled">Scheduled room · stays until deleted</option>
+            <option value="chatting">Chatting room · text-first, 50 recent messages</option>
+          </select>
+        </label>
+        <label class="field-wrap hidden" id="roomScheduleWrap">Scheduled start time
+          <input id="roomScheduleInput" type="datetime-local" autocomplete="off">
+        </label>
         <section class="field-wrap hidden" id="privateInviteWrap">
           <strong>Invite approved accounts</strong>
           <p class="field-help">Only accounts already approved for SyncTube can be invited. You can add more people later from the room.</p>
@@ -317,7 +331,5 @@
   <script src="./turnstile-config.js"></script>
   <script type="module" src="./app.js"></script>
   <script defer src="./motion-sounds.js"></script>
-  <script defer src="./assets/vendor/three.min.js"></script>
-  <script defer src="./sakura-artwork-loader.js"></script>
 </body>
 </html>
