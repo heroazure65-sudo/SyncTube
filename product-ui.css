@@ -1232,6 +1232,9 @@ input::placeholder, textarea::placeholder { color: #7f91a6; opacity: 1; }
   font-size: 12px;
   letter-spacing: .015em;
 }
+body[data-gate="error"] .boot-loader-progress { display: none; }
+.boot-loader > .btn { margin-top: 18px; min-width: 112px; }
+
 .boot-loader-progress {
   position: relative;
   display: block;
