@@ -91,6 +91,78 @@ function makeReport() {
   };
 }
 
+let turnstileLoadPromise = null;
+let turnstileWidgetId = null;
+let turnstileResolve = null;
+let turnstileMount = null;
+
+async function getTurnstileToken() {
+  const siteKey = String(window.SYNCTUBE_TURNSTILE_SITE_KEY || "").trim();
+  if (!siteKey) return "";
+
+  if (!window.turnstile) {
+    if (!turnstileLoadPromise) {
+      turnstileLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("Turnstile could not load"));
+        document.head.append(script);
+      });
+    }
+    try { await turnstileLoadPromise; }
+    catch { return ""; }
+  }
+
+  if (!window.turnstile || typeof window.turnstile.render !== "function") return "";
+
+  if (turnstileWidgetId === null) {
+    turnstileMount = document.createElement("div");
+    turnstileMount.id = "synctube-watchdog-turnstile";
+    turnstileMount.setAttribute("aria-label", "Security check");
+    turnstileMount.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483647";
+    document.body.append(turnstileMount);
+    try {
+      turnstileWidgetId = window.turnstile.render(turnstileMount, {
+        sitekey: siteKey,
+        action: "synctube_watchdog",
+        theme: "dark",
+        appearance: "interaction-only",
+        execution: "execute",
+        callback: (token) => turnstileResolve?.(token),
+        "expired-callback": () => turnstileResolve?.(""),
+        "error-callback": () => turnstileResolve?.("")
+      });
+    } catch {
+      turnstileWidgetId = null;
+      turnstileMount.remove();
+      turnstileMount = null;
+      return "";
+    }
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (token) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      turnstileResolve = null;
+      resolve(typeof token === "string" ? token : "");
+    };
+    const timeoutId = window.setTimeout(() => finish(""), 15000);
+    turnstileResolve = finish;
+    try {
+      window.turnstile.reset(turnstileWidgetId);
+      window.turnstile.execute(turnstileWidgetId);
+    } catch {
+      finish("");
+    }
+  });
+}
+
 async function sendIfDue() {
   if (!PREVIEW_HOSTS.has(location.hostname) || !navigator.onLine || document.visibilityState === "hidden") return;
   const now = Date.now();
@@ -99,10 +171,12 @@ async function sendIfDue() {
   lastAttemptAt = now;
 
   try {
+    const turnstileToken = await getTurnstileToken();
+    if (!turnstileToken) return;
     const response = await fetch(REPORT_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(makeReport()),
+      body: JSON.stringify({ ...makeReport(), turnstileToken }),
       cache: "no-store",
       credentials: "same-origin"
     });
