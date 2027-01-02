@@ -1487,3 +1487,48 @@ body.home-screen-active .workspace {
 .home-lyrics-track{color:rgba(255,255,255,.42);font-size:8px;font-weight:650;letter-spacing:.2em}
 .home-lyrics-line{min-height:1.5em;color:rgba(255,255,255,.92);font-size:clamp(15px,3.8vw,21px);font-weight:450;line-height:1.45;letter-spacing:-.025em;text-shadow:0 2px 14px rgba(0,0,0,.65)}
 @media(max-width:760px){#homeView > .home-lyrics{bottom:calc(82px + env(safe-area-inset-bottom));gap:7px}.home-lyrics-line{font-size:clamp(14px,4vw,18px)}}
+
+/* Rooms: keep the shared header and bottom navigation, with an empty black canvas. */
+body.rooms-screen-active .main-area,
+body.rooms-screen-active .workspace,
+body.rooms-screen-active #watchView {
+  background: #000000 !important;
+}
+body.rooms-screen-active .workspace {
+  width: 100%;
+  padding: 0 !important;
+}
+body.rooms-screen-active #watchView {
+  width: 100%;
+  min-height: calc(100svh - 132px);
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #000000 !important;
+}
+body.rooms-screen-active #watchView > * {
+  display: none !important;
+}
+body.rooms-screen-active .social-mobile-header {
+  background: #000000 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+body.rooms-screen-active .social-header-settings,
+body.rooms-screen-active #desktopSettingsBtn,
+body.rooms-screen-active .social-header-room {
+  display: none !important;
+}
+html:has(body.rooms-screen-active),
+body.rooms-screen-active {
+  height: 100% !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+body.rooms-screen-active .workspace {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
