@@ -94,7 +94,12 @@ function showGate(which) {
   // Set the page-level gate first. CSS uses this as a second, fail-safe
   // visibility boundary so stale app markup can never sit below login.
   document.body.dataset.gate = which;
-  $("#bootLoader")?.classList.toggle("hidden", which !== "loading");
+  $("#bootLoader")?.classList.toggle("hidden", which !== "loading" && which !== "error");
+  const loaderMessage = $("#bootLoaderMessage");
+  if (loaderMessage) loaderMessage.textContent = which === "error"
+    ? "SyncTube couldn't finish checking your session. Check your connection and retry."
+    : "Checking your session…";
+  $("#bootLoaderRetry")?.classList.toggle("hidden", which !== "error");
   $("#authGate").classList.toggle("hidden", which !== "auth");
   $("#pendingGate").classList.toggle("hidden", which !== "pending");
   $("#appShell").classList.toggle("hidden", which !== "app");
@@ -111,6 +116,15 @@ function showGate(which) {
     });
   }
 }
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+bind("#bootLoaderRetry", "click", () => window.location.reload());
+
 function setBusy(button, busy, label = "Working…") {
   if (!button) return;
   if (busy) { button.dataset.originalHtml = button.innerHTML; button.textContent = label; button.disabled = true; }
@@ -1145,7 +1159,11 @@ if (auth) onAuthStateChanged(auth, async (user) => {
   showGate("loading");
   
   try {
-    const snapshot = await get(ref(db, `members/${user.uid}`));
+    const snapshot = await withTimeout(
+      get(ref(db, `members/${user.uid}`)),
+      15000,
+      "Session check timed out."
+    );
     memberProfile = snapshot.exists() ? snapshot.val() : null;
     if (!memberProfile || memberProfile.active !== true) {
       $("#pendingDisplayNameInput").value = user.displayName || "";
@@ -1174,8 +1192,8 @@ if (auth) onAuthStateChanged(auth, async (user) => {
     memberProfile.displayName = memberProfile.displayName || user.displayName || user.email?.split("@")[0] || "Member";
     await openApp();
   } catch (error) {
-    setMessage("#pendingMessage", `Could not check membership: ${error.message}. Verify your Realtime Database rules.`, "error");
-    showGate("pending");
+    console.warn("[SyncTube] Session check failed.", error);
+    showGate("error");
   }
 });
 
