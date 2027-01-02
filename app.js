@@ -1,8 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
 import "./ambient-music.js";
-import { startWatchdog, recordWatchdogEvent, setWatchdogFirebaseState } from "./watchdog.js";
-
-startWatchdog();
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
@@ -823,11 +820,6 @@ if (configReady) {
   auth = getAuth(app);
   db = getDatabase(app);
   onValue(ref(db, ".info/serverTimeOffset"), (snapshot) => { serverTimeOffset = snapshot.val() || 0; });
-  onValue(
-    ref(db, ".info/connected"),
-    (snapshot) => setWatchdogFirebaseState(snapshot.val() === true),
-    () => recordWatchdogEvent("firebase", "connection_listener_error")
-  );
 } else {
   setMessage("#authMessage", "Setup required: add your Firebase web-app values in firebase-config.js, then reload.", "error");
   $("#authSubmit").disabled = true;
@@ -2042,8 +2034,6 @@ bind("#playbackSeek", "change", (event) => {
 });
 setInterval(() => { if (!document.hidden) syncHostPlaybackControls(); }, 1000);
 function onPlayerError(event) {
-  const playerCode = Number(event?.data);
-  recordWatchdogEvent("player", Number.isFinite(playerCode) ? `youtube_error_${playerCode}` : "youtube_error_unknown");
   const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open SyncTube directly in Chrome (not inside another app), then reload. If it still fails, send the error code to the host." };
   toast(messages[event.data] || `YouTube player error (${event.data}).`);
   setPlayerState("unavailable");
