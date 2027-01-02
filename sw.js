@@ -1,4 +1,4 @@
-const CACHE_NAME = "synctube-shell-v85";
+const CACHE_NAME = "synctube-shell-v86";
 const APP_FILES = [
   "./index.html",
   "./privacy-policy.html",
@@ -10,7 +10,6 @@ const APP_FILES = [
   "./motion-sounds.js",
   "./ambient-music.js",
   "./app.js",
-  "./watchdog.js",
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./assets/synctube-orbit-mark.webp",
