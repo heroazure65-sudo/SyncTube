@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const handler = require("../api/watchdog/report.js");
 
-const ORIGIN = "https://synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app";
+const HOSTNAME = "synctube-preview-git-git-experience-uns-e24308-heroazure65-7335.vercel.app";
+const ORIGIN = "https://" + HOSTNAME;
 
 function makePayload(overrides = {}) {
   return {
@@ -20,6 +21,7 @@ function makePayload(overrides = {}) {
       security: { status: "not_checked", count: 0, codes: [] }
     },
     summary: { status: "ok", issueCount: 0 },
+    turnstileToken: "single-use-test-proof",
     userId: "private-user-id",
     chatMessage: "private chat content",
     ...overrides
@@ -27,7 +29,7 @@ function makePayload(overrides = {}) {
 }
 
 function makeRequest(ip, body = makePayload(), origin = ORIGIN) {
-  return { method: "POST", headers: { origin, "x-forwarded-for": ip }, body };
+  return { method: "POST", headers: { origin, "x-real-ip": ip, "x-forwarded-for": ip }, body };
 }
 
 function makeResponse() {
@@ -41,17 +43,49 @@ function makeResponse() {
   };
 }
 
-test("stores a sanitized preview report without unapproved fields", async () => {
-  const previousToken = process.env.WATCHDOG_GITHUB_TOKEN;
-  const previousFetch = global.fetch;
-  process.env.WATCHDOG_GITHUB_TOKEN = "test-only-token";
-  let savedFile = null;
-  global.fetch = async (url, options) => {
+function setSecrets() {
+  const previous = {
+    github: process.env.WATCHDOG_GITHUB_TOKEN,
+    turnstile: process.env.TURNSTILE_SECRET_KEY
+  };
+  process.env.WATCHDOG_GITHUB_TOKEN = "test-only-github-token";
+  process.env.TURNSTILE_SECRET_KEY = "test-only-turnstile-secret";
+  return () => {
+    if (previous.github === undefined) delete process.env.WATCHDOG_GITHUB_TOKEN;
+    else process.env.WATCHDOG_GITHUB_TOKEN = previous.github;
+    if (previous.turnstile === undefined) delete process.env.TURNSTILE_SECRET_KEY;
+    else process.env.TURNSTILE_SECRET_KEY = previous.turnstile;
+  };
+}
+
+function mockVerifiedFetch(onStored) {
+  return async (url, options) => {
+    if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
+      const sent = JSON.parse(options.body);
+      assert.equal(sent.secret, "test-only-turnstile-secret");
+      assert.equal(sent.response, "single-use-test-proof");
+      return {
+        ok: true,
+        json: async () => ({ success: true, hostname: HOSTNAME, action: "synctube_watchdog" })
+      };
+    }
     assert.match(url, /^https:\/\/api\.github\.com\/repos\/heroazure65-sudo\/SyncTube-Watchdog\/contents\/reports\//);
     assert.equal(options.method, "PUT");
-    assert.equal(options.headers.Authorization, "Bearer test-only-token");
-    savedFile = JSON.parse(Buffer.from(JSON.parse(options.body).content, "base64").toString("utf8"));
+    assert.equal(options.headers.Authorization, "Bearer test-only-github-token");
+    const stored = JSON.parse(Buffer.from(JSON.parse(options.body).content, "base64").toString("utf8"));
+    onStored?.(stored);
     return { ok: true, status: 201 };
+  };
+}
+
+test("stores a sanitized preview report only after valid Turnstile verification", async () => {
+  const restoreSecrets = setSecrets();
+  const previousFetch = global.fetch;
+  let savedFile = null;
+  let calls = 0;
+  global.fetch = async (...args) => {
+    calls += 1;
+    return mockVerifiedFetch((stored) => { savedFile = stored; })(...args);
   };
 
   try {
@@ -59,23 +93,23 @@ test("stores a sanitized preview report without unapproved fields", async () => 
     await handler(makeRequest("198.51.100.201", makePayload()), response);
     assert.equal(response.statusCode, 201);
     assert.equal(response.body.success, true);
+    assert.equal(calls, 2);
     assert.equal(savedFile.app.environment, "preview");
     assert.deepEqual(savedFile.checks.website.codes, ["javascript_error", "asset_load_error"]);
     assert.equal(savedFile.summary.status, "warning");
     assert.equal("userId" in savedFile, false);
     assert.equal("chatMessage" in savedFile, false);
+    assert.equal("turnstileToken" in savedFile, false);
     assert.equal("privateDetail" in savedFile.checks.website, false);
   } finally {
     global.fetch = previousFetch;
-    if (previousToken === undefined) delete process.env.WATCHDOG_GITHUB_TOKEN;
-    else process.env.WATCHDOG_GITHUB_TOKEN = previousToken;
+    restoreSecrets();
   }
 });
 
 test("rejects requests from origins other than the fixed preview hostname", async () => {
-  const previousToken = process.env.WATCHDOG_GITHUB_TOKEN;
+  const restoreSecrets = setSecrets();
   const previousFetch = global.fetch;
-  process.env.WATCHDOG_GITHUB_TOKEN = "test-only-token";
   let fetchCalls = 0;
   global.fetch = async () => { fetchCalls += 1; return { ok: true }; };
 
@@ -86,60 +120,83 @@ test("rejects requests from origins other than the fixed preview hostname", asyn
     assert.equal(fetchCalls, 0);
   } finally {
     global.fetch = previousFetch;
-    if (previousToken === undefined) delete process.env.WATCHDOG_GITHUB_TOKEN;
-    else process.env.WATCHDOG_GITHUB_TOKEN = previousToken;
+    restoreSecrets();
   }
 });
 
-test("rejects malformed reports and reports when storage is not configured", async () => {
-  const previousToken = process.env.WATCHDOG_GITHUB_TOKEN;
+test("rejects invalid Turnstile proof without writing to GitHub", async () => {
+  const restoreSecrets = setSecrets();
   const previousFetch = global.fetch;
-  global.fetch = async () => { throw new Error("GitHub should not be called"); };
+  let githubCalls = 0;
+  global.fetch = async (url) => {
+    if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") {
+      return { ok: true, json: async () => ({ success: false, hostname: HOSTNAME, action: "synctube_watchdog" }) };
+    }
+    githubCalls += 1;
+    return { ok: true };
+  };
 
   try {
-    process.env.WATCHDOG_GITHUB_TOKEN = "test-only-token";
+    const response = makeResponse();
+    await handler(makeRequest("198.51.100.207"), response);
+    assert.equal(response.statusCode, 403);
+    assert.equal(githubCalls, 0);
+  } finally {
+    global.fetch = previousFetch;
+    restoreSecrets();
+  }
+});
+
+test("rejects malformed reports and fails closed when protection or storage is unconfigured", async () => {
+  const restoreSecrets = setSecrets();
+  const previousFetch = global.fetch;
+  global.fetch = async () => { throw new Error("External services should not be called"); };
+
+  try {
     const invalid = makeResponse();
     await handler(makeRequest("198.51.100.203", { schemaVersion: "bad" }), invalid);
     assert.equal(invalid.statusCode, 400);
 
+    delete process.env.TURNSTILE_SECRET_KEY;
+    const noProtection = makeResponse();
+    await handler(makeRequest("198.51.100.208"), noProtection);
+    assert.equal(noProtection.statusCode, 503);
+
+    process.env.TURNSTILE_SECRET_KEY = "test-only-turnstile-secret";
     delete process.env.WATCHDOG_GITHUB_TOKEN;
-    const unconfigured = makeResponse();
-    await handler(makeRequest("198.51.100.204"), unconfigured);
-    assert.equal(unconfigured.statusCode, 503);
+    const noStorage = makeResponse();
+    await handler(makeRequest("198.51.100.204"), noStorage);
+    assert.equal(noStorage.statusCode, 503);
   } finally {
     global.fetch = previousFetch;
-    if (previousToken === undefined) delete process.env.WATCHDOG_GITHUB_TOKEN;
-    else process.env.WATCHDOG_GITHUB_TOKEN = previousToken;
+    restoreSecrets();
   }
 });
 
 test("applies a best-effort per-IP burst limit", async () => {
-  const previousToken = process.env.WATCHDOG_GITHUB_TOKEN;
+  const restoreSecrets = setSecrets();
   const previousFetch = global.fetch;
-  process.env.WATCHDOG_GITHUB_TOKEN = "test-only-token";
-  global.fetch = async () => ({ ok: true, status: 201 });
+  global.fetch = mockVerifiedFetch();
 
   try {
     for (let index = 0; index < 12; index += 1) {
       const response = makeResponse();
-      await handler(makeRequest("198.51.100.205", makePayload()), response);
+      await handler(makeRequest("198.51.100.205"), response);
       assert.equal(response.statusCode, 201);
     }
     const limited = makeResponse();
-    await handler(makeRequest("198.51.100.205", makePayload()), limited);
+    await handler(makeRequest("198.51.100.205"), limited);
     assert.equal(limited.statusCode, 429);
   } finally {
     global.fetch = previousFetch;
-    if (previousToken === undefined) delete process.env.WATCHDOG_GITHUB_TOKEN;
-    else process.env.WATCHDOG_GITHUB_TOKEN = previousToken;
+    restoreSecrets();
   }
 });
 
 test("rejects reports outside the allowed timestamp window", async () => {
-  const previousToken = process.env.WATCHDOG_GITHUB_TOKEN;
+  const restoreSecrets = setSecrets();
   const previousFetch = global.fetch;
-  process.env.WATCHDOG_GITHUB_TOKEN = "test-only-token";
-  global.fetch = async () => { throw new Error("GitHub should not be called"); };
+  global.fetch = async () => { throw new Error("External services should not be called"); };
 
   try {
     const stale = makePayload();
@@ -149,7 +206,6 @@ test("rejects reports outside the allowed timestamp window", async () => {
     assert.equal(response.statusCode, 400);
   } finally {
     global.fetch = previousFetch;
-    if (previousToken === undefined) delete process.env.WATCHDOG_GITHUB_TOKEN;
-    else process.env.WATCHDOG_GITHUB_TOKEN = previousToken;
+    restoreSecrets();
   }
 });
