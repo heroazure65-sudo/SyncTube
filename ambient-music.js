@@ -22,10 +22,15 @@ function chooseTrack() {
   return next;
 }
 
+const LYRICS_DHOOP = [[11.3,"Dhoop aayi khidki pe dabi paon si"],[17,"Lakdi ke farsh pe dhoor ke sitaare"],[22.6,"Chup chap betha hoon main yahaan pe"],[28.2,"Zindagi ruki hai is ek mod pe"],[33.9,"Sab kuch shaant hai"],[39.5,"Bas ye subah hai"],[45.2,"Kuch na maangoon main"],[50.8,"Bas ye pal mera hai"],[56.5,"Hawa mein tairte chhote se tinke"],[62.1,"Meri hi tarah thode be-parwaah hain"],[67.8,"Koi jaldi nahi koi fikar nahi"],[73.4,"Ye thahra sa pal mera rasta hai"],[79.1,"Sab kuch shaant hai"],[84.8,"Bas ye subah hai"],[90.4,"Kuch na maangoon main"],[96.1,"Bas ye pal mera hai"],[112.9,"Bas ye subah hai..."],[118.8,"Mera hi pal hai..."],[124.7,"(Shaant hai sab kuch)"],[130,"Khidki ki dhoop ki tarah..."]];
+function publishTrackState() {
+  window.dispatchEvent(new CustomEvent("synctube:ambient-track", { detail: { trackIndex: currentTrack } }));
+}
 function loadNextTrack() {
   currentTrack = chooseTrack();
   audio.src = TRACKS[currentTrack];
   audio.load();
+  publishTrackState();
 }
 
 async function playAmbient() {
@@ -46,6 +51,14 @@ function syncRoomState(active) {
   }
   void playAmbient();
 }
+
+let lastLyricTick = 0;
+audio.addEventListener("timeupdate", () => {
+  const now = performance.now();
+  if (now - lastLyricTick < 180) return;
+  lastLyricTick = now;
+  window.dispatchEvent(new CustomEvent("synctube:ambient-time", { detail: { trackIndex: currentTrack, currentTime: audio.currentTime || 0 } }));
+});
 
 audio.addEventListener("ended", () => {
   if (roomActive) return;
