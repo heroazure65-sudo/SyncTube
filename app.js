@@ -735,6 +735,7 @@ function navigateAppView(view) {
   const bottomNavView = ["home", "watch", "chat", "profile"].includes(next) ? next :
     (["members"].includes(next) ? "watch" : (next === "admin" ? "profile" : "home"));
   document.body.classList.toggle("home-screen-active", next === "home");
+  document.body.classList.toggle("rooms-screen-active", next === "watch");
   document.querySelectorAll("[data-app-view]").forEach((button) => {
     const active = button.dataset.appView === (button.classList.contains("owner-nav-item") && next === "admin" ? "admin" : bottomNavView);
     button.classList.toggle("active", active);
