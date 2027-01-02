@@ -2042,9 +2042,9 @@ bind("#playbackSeek", "change", (event) => {
 });
 setInterval(() => { if (!document.hidden) syncHostPlaybackControls(); }, 1000);
 function onPlayerError(event) {
-  const messages = {
   const playerCode = Number(event?.data);
-  recordWatchdogEvent("player", Number.isFinite(playerCode) ? `youtube_error_${playerCode}` : "youtube_error_unknown"); 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open SyncTube directly in Chrome (not inside another app), then reload. If it still fails, send the error code to the host." };
+  recordWatchdogEvent("player", Number.isFinite(playerCode) ? `youtube_error_${playerCode}` : "youtube_error_unknown");
+  const messages = { 2: "Invalid YouTube video or playlist.", 5: "This video cannot be played in the HTML5 player.", 100: "This video is unavailable or was removed.", 101: "The owner does not allow this video to be embedded.", 150: "The owner does not allow this video to be embedded.", 153: "YouTube did not receive the page referrer. Open SyncTube directly in Chrome (not inside another app), then reload. If it still fails, send the error code to the host." };
   toast(messages[event.data] || `YouTube player error (${event.data}).`);
   setPlayerState("unavailable");
 }
