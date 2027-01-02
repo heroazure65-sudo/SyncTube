@@ -341,6 +341,11 @@ function setupAppScreens() {
   window.addEventListener("synctube:ambient-time", (event) => updateHomeLyrics(event.detail?.trackIndex ?? -1, event.detail?.currentTime ?? 0));
   // Home uses a plain black background; no WebGL scene is mounted.
   const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
+  const roomsSearch = document.createElement("label");
+  roomsSearch.className = "rooms-google-search";
+  roomsSearch.setAttribute("role", "search");
+  roomsSearch.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 4.2 4.2"></path></svg><input id="roomsGoogleSearchInput" type="search" placeholder="Search SyncTube" aria-label="Search SyncTube" autocomplete="off" enterkeyhint="search">';
+
   const rooms = document.createElement("section");
   rooms.id = "watchRoomsGate";
   rooms.className = "watch-rooms-gate";
@@ -474,7 +479,7 @@ function setupAppScreens() {
   if (queuePanel) watchQueuePanel.append(queuePanel);
   if (footer) watchQueuePanel.append(footer);
   watchSession.append(playerCard, watchTabs, liveChatPanel, watchQueuePanel, roomPanel);
-  watchView.append(rooms, watchSession);
+  watchView.append(roomsSearch, rooms, watchSession);
   const setWatchContent = (tab) => {
     const showQueue = tab === "queue";
     liveChatPanel.hidden = showQueue;
