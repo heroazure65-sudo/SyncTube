@@ -1581,3 +1581,12 @@ body.rooms-screen-active .rooms-google-search:focus-within {
 .rooms-google-search input::placeholder { color: #a5a9af; opacity: 1; }
 .rooms-google-search input::-webkit-search-cancel-button { cursor: pointer; filter: grayscale(1); }
 
+/* Keep the system keyboard clear of SyncTube's own bottom navigation. */
+@media (max-width: 760px) {
+  body.rooms-keyboard-open .social-bottom-nav {
+    display: none !important;
+  }
+  body.rooms-keyboard-open[data-gate="app"] {
+    padding-bottom: 0 !important;
+  }
+}
