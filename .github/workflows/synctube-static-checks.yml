@@ -134,16 +134,14 @@ jobs:
             console.log(marker + ": " + source.includes(marker));
           }
           NODE
-      - name: Check SyncTube axolotl brand asset and wordmark
+      - name: Check SyncTube orbital brand mark and wordmark
         run: |
-          test -s assets/synctube-axolotl-mark.svg
-          grep -q 'data:image/webp;base64,' assets/synctube-axolotl-mark.svg
-          grep -q 'assets/synctube-axolotl-mark.svg' index.html
-          grep -q 'assets/synctube-axolotl-mark.svg' app.js
+          test -s assets/synctube-orbit-mark.webp
+          grep -q 'assets/synctube-orbit-mark.webp' index.html
+          grep -q 'brand-sync' index.html
+          grep -q 'brand-tube' index.html
           grep -q 'brand-sync' app.js
           grep -q 'brand-tube' app.js
-          grep -q '#339cff' styles.css
-          grep -q '#ff4058' styles.css
       - name: Check HTML IDs are unique
         run: |
           python3 - <<'PY'
