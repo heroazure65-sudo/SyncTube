@@ -76,6 +76,9 @@ jobs:
           node --check sakura-scene-controller.js
           node --check motion-sounds.js
           node --check sw.js
+      - name: Test Watchdog report validation and privacy controls
+        run: node --test tests/watchdog-reporter.test.cjs
+
       - name: Check bundled 3D scene script syntax
         run: |
           node <<'NODE'
