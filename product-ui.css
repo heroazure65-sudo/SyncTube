@@ -221,7 +221,7 @@ input::placeholder, textarea::placeholder { color: #7f91a6; opacity: 1; }
   min-height: calc(100svh - 132px);
   padding: 4px 0 18px;
 }
-#homeView > :not(#sakuraArtworkBackdrop) { position: relative; z-index: 2; }
+#homeView > :not(#sakuraArtworkBackdrop):not(.home-lyrics) { position: relative; z-index: 2; }
 .home-intro {
   display: flex;
   flex-direction: column;
