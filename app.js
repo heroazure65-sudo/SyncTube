@@ -480,6 +480,35 @@ function setupAppScreens() {
   if (footer) watchQueuePanel.append(footer);
   watchSession.append(playerCard, watchTabs, liveChatPanel, watchQueuePanel, roomPanel);
   watchView.append(roomsSearch, rooms, watchSession);
+
+  // Hide SyncTube's own bottom navigation while the mobile search keyboard is open.
+  const roomsSearchInput = roomsSearch.querySelector("#roomsGoogleSearchInput");
+  if (roomsSearchInput) {
+    const visualViewport = window.visualViewport;
+    let roomsViewportBaseline = Math.max(window.innerHeight, visualViewport?.height || 0);
+    const updateRoomsKeyboardState = () => {
+      const focused = document.activeElement === roomsSearchInput;
+      const currentHeight = visualViewport?.height || window.innerHeight;
+      if (!focused) {
+        document.body.classList.remove("rooms-keyboard-open");
+        roomsViewportBaseline = Math.max(window.innerHeight, currentHeight);
+        return;
+      }
+      const keyboardOpen = window.matchMedia("(max-width: 760px)").matches
+        && (roomsViewportBaseline - currentHeight > 110);
+      document.body.classList.toggle("rooms-keyboard-open", keyboardOpen);
+    };
+    roomsSearchInput.addEventListener("focus", () => {
+      roomsViewportBaseline = Math.max(window.innerHeight, visualViewport?.height || 0);
+      requestAnimationFrame(updateRoomsKeyboardState);
+      window.setTimeout(updateRoomsKeyboardState, 180);
+      window.setTimeout(updateRoomsKeyboardState, 420);
+    });
+    roomsSearchInput.addEventListener("blur", () => window.setTimeout(updateRoomsKeyboardState, 80));
+    visualViewport?.addEventListener("resize", updateRoomsKeyboardState);
+    window.addEventListener("resize", updateRoomsKeyboardState);
+    document.addEventListener("visibilitychange", updateRoomsKeyboardState);
+  }
   const setWatchContent = (tab) => {
     const showQueue = tab === "queue";
     liveChatPanel.hidden = showQueue;
