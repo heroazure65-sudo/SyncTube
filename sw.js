@@ -44,7 +44,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  const isCriticalModule = /\/(app\.js|firebase-config|watchdog\.js)$/.test(url.pathname);
+  const isCriticalModule = /\/(app\.js|firebase-config\.js|watchdog\.js)$/.test(url.pathname);
   const isAppShellAsset = /\/(index\.html|styles\.css|product-ui\.css|turnstile\.css|turnstile-config\.js|motion-sounds\.js)$/.test(url.pathname);
 
   if (request.mode === "navigate") {
