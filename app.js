@@ -1461,7 +1461,7 @@ function makeRoomDirectoryCard(room, visibility) {
     const count = Object.values(sessions).reduce((total, userSessions) => total + Object.values(userSessions || {}).filter((session) => session?.online === true).length, 0);
     online.querySelector("span").textContent = `${count} online`;
   }, () => { online.querySelector("span").textContent = "Online count unavailable"; });
-  roomCardUnsubs.set(room.roomId, [playbackUnsub, presenceUnsub]);
+  roomCardUnsubs.set(`${visibility}:${room.roomId}`, [playbackUnsub, presenceUnsub]);
   return card;
 }
 function renderRoomDirectory() {
