@@ -286,6 +286,37 @@ function setupAppScreens() {
   const roomMetrics = $("#roomActive .room-metrics"), roomPeople = $("#roomPeople"), chatBox = $(".chat-box");
   const home = makeAppView("home", "Home", "");
   home.querySelector(".view-heading")?.remove();
+  const homeLyrics = document.createElement("div");
+  homeLyrics.className = "home-lyrics hidden";
+  homeLyrics.id = "homeAmbientLyrics";
+  homeLyrics.setAttribute("role", "status");
+  homeLyrics.setAttribute("aria-live", "off");
+  homeLyrics.innerHTML = '<span class="home-lyrics-track">DHOOP KA EK PAL</span><span class="home-lyrics-line"></span>';
+  home.append(homeLyrics);
+  const lyricsLine = homeLyrics.querySelector(".home-lyrics-line");
+  let lyricsTrackIndex = -1;
+  const dhoopLyrics = [[11.3,"Dhoop aayi khidki pe dabi paon si"],[17,"Lakdi ke farsh pe dhoor ke sitaare"],[22.6,"Chup chap betha hoon main yahaan pe"],[28.2,"Zindagi ruki hai is ek mod pe"],[33.9,"Sab kuch shaant hai"],[39.5,"Bas ye subah hai"],[45.2,"Kuch na maangoon main"],[50.8,"Bas ye pal mera hai"],[56.5,"Hawa mein tairte chhote se tinke"],[62.1,"Meri hi tarah thode be-parwaah hain"],[67.8,"Koi jaldi nahi koi fikar nahi"],[73.4,"Ye thahra sa pal mera rasta hai"],[79.1,"Sab kuch shaant hai"],[84.8,"Bas ye subah hai"],[90.4,"Kuch na maangoon main"],[96.1,"Bas ye pal mera hai"],[112.9,"Bas ye subah hai..."],[118.8,"Mera hi pal hai..."],[124.7,"(Shaant hai sab kuch)"],[130,"Khidki ki dhoop ki tarah..."]];
+  const updateHomeLyrics = (trackIndex, currentTime = 0) => {
+    if (trackIndex !== 1) {
+      homeLyrics.classList.add("hidden");
+      lyricsTrackIndex = trackIndex;
+      return;
+    }
+    const active = [...dhoopLyrics].reverse().find(([start]) => currentTime >= start);
+    const nextText = active ? active[1] : "";
+    if (lyricsTrackIndex !== trackIndex) lyricsLine.textContent = "";
+    lyricsTrackIndex = trackIndex;
+    if (lyricsLine.textContent !== nextText) {
+      homeLyrics.classList.remove("is-visible");
+      window.setTimeout(() => {
+        lyricsLine.textContent = nextText;
+        homeLyrics.classList.toggle("hidden", !nextText);
+        requestAnimationFrame(() => homeLyrics.classList.toggle("is-visible", Boolean(nextText)));
+      }, 160);
+    }
+  };
+  window.addEventListener("synctube:ambient-track", (event) => updateHomeLyrics(event.detail?.trackIndex ?? -1, 0));
+  window.addEventListener("synctube:ambient-time", (event) => updateHomeLyrics(event.detail?.trackIndex ?? -1, event.detail?.currentTime ?? 0));
   // Home uses a plain black background; no WebGL scene is mounted.
   const watchView = makeAppView("watch", "Rooms", "Discover a public watch party or return to a room you have joined.");
   const rooms = document.createElement("section");
